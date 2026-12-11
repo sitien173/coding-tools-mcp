@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /** Gemini Apps only accepts a publicly reachable HTTPS Streamable HTTP MCP URL. */
 export const GEMINI_APP_URL = "https://gemini.google.com/";
 export const GEMINI_DEVELOPER_MODE_URL = "https://gemini.google.com/devmode";
@@ -44,13 +46,13 @@ export function assessGeminiLocalConnection(input: GeminiLocalConnectionInput) {
   const authSupported = input.authType === "oauth" || input.authType === "noauth";
   const bridgePrepared = input.binaryReady !== false && input.credentialsReady !== false;
   const issues: string[] = [];
-  if (!command) issues.push("本地 MCP 地址必须是 127.0.0.1 或 localhost 的 HTTP /mcp 端点（含端口）。");
-  if (!input.mcpRunning) issues.push("请先启动 Global MCP 服务，本地桥接不会单独启动桌面应用。");
-  if (input.authType === "bearer") issues.push("当前是 Bearer 模式；为避免在命令中暴露密钥，不自动生成带 Token 的配置。可使用 OAuth，或手动配置安全的凭据文件。");
-  if (!input.authType) issues.push("尚未读取到 Global MCP 认证模式，请先刷新连接状态。");
-  if (input.authType === "noauth") issues.push("当前为无认证模式，仅适用于可信本机环境；建议使用 OAuth。");
+  if (!command) issues.push(t("gemini.local.issueInvalidEndpoint"));
+  if (!input.mcpRunning) issues.push(t("gemini.local.issueMcpStopped"));
+  if (input.authType === "bearer") issues.push(t("gemini.local.issueBearerUnsupported"));
+  if (!input.authType) issues.push(t("gemini.local.issueAuthUnknown"));
+  if (input.authType === "noauth") issues.push(t("gemini.local.issueNoauthWarning"));
   if (authSupported && !bridgePrepared) {
-    issues.push(input.bridgeIssue?.trim() || "尚未准备本地桥接入口或 OAuth 凭据，请点击“生成凭据并复制”。");
+    issues.push(input.bridgeIssue?.trim() || t("gemini.local.issueBridgeUnprepared"));
   }
   return {
     command,
@@ -97,13 +99,13 @@ export function validGeminiMcpEndpoint(input: string): boolean {
 export function assessGeminiConnection(input: GeminiConnectionInput) {
   const validEndpoint = validGeminiMcpEndpoint(input.endpoint);
   const issues: string[] = [];
-  if (!input.publicEnabled) issues.push("请先启用公网连接，并配置 Cloudflare、FRP 或自己的 HTTPS 反向代理。");
-  if (!validEndpoint) issues.push("需要公网可访问的 HTTPS /mcp 地址，不能使用本地或内网地址。");
-  if (!input.mcpRunning) issues.push("请先启动 Global MCP 服务。");
-  if (input.authType !== "oauth") issues.push("请在应用设置 → 连接 → 认证与访问范围中选择 OAuth（保存后自动热更新生效）。Gemini 自定义应用优先使用 OAuth/DCR。");
-  if (input.configDirty) issues.push("公网配置尚未保存，请先保存并应用配置后再复制地址。");
-  if (input.publicHealth === "failed") issues.push("公网健康检查失败，请修复后再尝试连接 Gemini。");
-  if (input.publicHealth === "unchecked") issues.push("尚未验证公网端点，建议先点击连接健康中的健康检查。");
+  if (!input.publicEnabled) issues.push(t("gemini.cloud.issuePublicDisabled"));
+  if (!validEndpoint) issues.push(t("gemini.cloud.issueInvalidEndpoint"));
+  if (!input.mcpRunning) issues.push(t("gemini.cloud.issueMcpStopped"));
+  if (input.authType !== "oauth") issues.push(t("gemini.cloud.issueRequireOauth"));
+  if (input.configDirty) issues.push(t("gemini.cloud.issueConfigDirty"));
+  if (input.publicHealth === "failed") issues.push(t("gemini.cloud.issueHealthFailed"));
+  if (input.publicHealth === "unchecked") issues.push(t("gemini.cloud.issueHealthUnchecked"));
   return {
     validEndpoint,
     canCopy: input.publicEnabled && validEndpoint && !input.configDirty,

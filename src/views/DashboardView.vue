@@ -17,6 +17,7 @@ import { getLastWorkspaceId } from "$lib/api/settings";
 import { getServiceUsageStats, type ServiceUsageStats } from "$lib/api/usage";
 import { openWorkspaceDirectory } from "$lib/api/workspaces";
 import { useClipboard } from "$lib/composables/use-clipboard";
+import { t } from "$lib/i18n";
 import { APP_EVENTS, dispatchAppEvent } from "$lib/events";
 import { buildUsageChart, buildUsagePoint, summarizeUsage, type UsagePoint } from "$lib/dashboard";
 import {
@@ -114,8 +115,8 @@ const attention = computed<DashboardAttentionItem[]>(() =>
     if (row.query.error || row.query.stale) {
       result.push({
         key: id + "fetch",
-        title: row.workspace.name + " · 状态待更新",
-        detail: row.query.error || "上次数据已过期，正在重新检查。",
+        title: t("dashboard.attention.statusStaleTitle", { name: row.workspace.name }),
+        detail: row.query.error || t("dashboard.attention.statusStaleDetail"),
         path: `/workspace/${id}/planning`,
       });
     }
@@ -123,7 +124,7 @@ const attention = computed<DashboardAttentionItem[]>(() =>
       if (item.status !== "awaiting_acceptance") continue;
       result.push({
         key: id + item.id,
-        title: row.workspace.name + " · 待验收",
+        title: t("dashboard.attention.awaitingAcceptanceTitle", { name: row.workspace.name }),
         detail: item.title,
         path: `/workspace/${id}/planning`,
         query: { item: item.id },
@@ -132,8 +133,8 @@ const attention = computed<DashboardAttentionItem[]>(() =>
     if (row.state?.execution.last_error || ["blocked", "failed", "error"].includes(row.state?.execution.state ?? "")) {
       result.push({
         key: id + "error",
-        title: row.workspace.name + " · 执行需要处理",
-        detail: row.state?.execution.last_error || "执行已阻塞，请查看诊断。",
+        title: t("dashboard.attention.executionIssueTitle", { name: row.workspace.name }),
+        detail: row.state?.execution.last_error || t("dashboard.attention.executionBlockedDetail"),
         path: `/workspace/${id}/diagnostics`,
       });
     }
@@ -269,7 +270,7 @@ async function reveal(path: string) {
 }
 
 async function copy(path: string) {
-  await copyText(path, { key: path, label: "路径" });
+  await copyText(path, { key: path, label: t("common.path") });
 }
 
 watch(
@@ -323,11 +324,11 @@ onUnmounted(() => {
 <template>
   <section class="page-scroll" :data-density="dashboardPreferences.density">
     <PageShell>
-      <PageHeader kicker="AI 开发工作台" title="工作台" description="添加项目、连接 AI，开始开发。">
+      <PageHeader :kicker="t('shell.status.workbench')" :title="t('shell.nav.dashboard')" :description="t('dashboard.header.description')">
         <template #actions>
           <BaseButton variant="secondary" size="sm" @click="refresh">
             <RefreshCw :size="14" />
-            <span>刷新</span>
+            <span>{{ t("common.refresh") }}</span>
           </BaseButton>
           <DashboardPreferencesPopover
             :open="preferencesOpen"
@@ -344,9 +345,9 @@ onUnmounted(() => {
 
       <div class="ui-subnav-layout">
         <!-- Left Secondary Dashboard View Rail -->
-        <aside class="ui-subnav-rail" aria-label="工作台总览分区">
+        <aside class="ui-subnav-rail" :aria-label="t('dashboard.nav.ariaLabel')">
           <div class="ui-subnav-group">
-            <div class="ui-subnav-group__title">开发工作</div>
+            <div class="ui-subnav-group__title">{{ t("dashboard.nav.groupWork") }}</div>
             <button
               type="button"
               class="ui-subnav-item"
@@ -354,7 +355,7 @@ onUnmounted(() => {
               @click="selectPane('focus')"
             >
               <Sparkles :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">任务与待处理</span>
+              <span class="flex-1 truncate">{{ t("dashboard.nav.focusAndAttention") }}</span>
               <span
                 v-if="attentionTotal > 0"
                 class="rounded-full bg-[var(--ui-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--ui-warning)]"
@@ -371,7 +372,7 @@ onUnmounted(() => {
               @click="selectPane('workspaces')"
             >
               <FolderGit2 :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">我的项目</span>
+              <span class="flex-1 truncate">{{ t("shell.nav.myProjects") }}</span>
               <span class="rounded-full bg-[var(--ui-surface-subtle)] px-1.5 py-0.5 text-[10.5px] tabular-nums text-[var(--ui-text-muted)]">
                 {{ ordered.length }}
               </span>
@@ -385,7 +386,7 @@ onUnmounted(() => {
               @click="selectPane('activity')"
             >
               <History :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">最近开发会话</span>
+              <span class="flex-1 truncate">{{ t("dashboard.nav.recentSessions") }}</span>
             </button>
 
             <button
@@ -396,14 +397,14 @@ onUnmounted(() => {
               @click="selectPane('usage')"
             >
               <Activity :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">用量统计</span>
+              <span class="flex-1 truncate">{{ t("dashboard.nav.usageStats") }}</span>
             </button>
           </div>
 
           <div class="mt-3 border-t border-[var(--ui-line)] pt-3">
             <button type="button" class="ui-subnav-item text-[var(--ui-accent)]" @click="addWorkspace">
               <Plus :size="15" class="shrink-0" />
-              <span class="truncate">添加新工作区…</span>
+              <span class="truncate">{{ t("dashboard.nav.addWorkspace") }}</span>
             </button>
           </div>
         </aside>
@@ -450,12 +451,12 @@ onUnmounted(() => {
           <GlassCard v-else-if="activePane === 'activity'">
             <div class="ui-section-heading">
               <div>
-                <h2>最近开发会话</h2>
-                <p>汇总各工作区最近归档的上下文检查点，点击直达对应项目的会话历史。</p>
+                <h2>{{ t("dashboard.nav.recentSessions") }}</h2>
+                <p>{{ t("dashboard.activity.description") }}</p>
               </div>
-              <span class="ui-muted">最新 {{ activities.length }} 条</span>
+              <span class="ui-muted">{{ t("dashboard.activity.latestCount", { n: activities.length }) }}</span>
             </div>
-            <p v-if="auxiliaryError" role="alert" class="ui-danger text-xs">历史加载失败：{{ auxiliaryError }}</p>
+            <p v-if="auxiliaryError" role="alert" class="ui-danger text-xs">{{ t("dashboard.activity.loadError", { error: auxiliaryError }) }}</p>
             <div class="space-y-1">
               <button
                 v-for="item in activities"
@@ -464,16 +465,16 @@ onUnmounted(() => {
                 @click="router.push(`/workspace/${item.workspace.id}/history`)"
               >
                 <span>
-                  <strong>{{ item.workspace.name }} · {{ item.session.title || "开发会话" }}</strong>
-                  <small class="line-clamp-2">{{ item.session.latest_focus || "查看会话摘要与关联变更" }}</small>
+                  <strong>{{ item.workspace.name }} · {{ item.session.title || t("dashboard.activity.defaultTitle") }}</strong>
+                  <small class="line-clamp-2">{{ item.session.latest_focus || t("dashboard.activity.defaultFocus") }}</small>
                 </span>
-                <span>查看会话 →</span>
+                <span>{{ t("dashboard.activity.viewSession") }}</span>
               </button>
             </div>
             <EmptyState
               v-if="!activities.length && !auxiliaryError"
-              title="暂无归档会话活动"
-              description="在工作区开启历史记录后，AI 提交的会话检查点会汇总在此处。"
+              :title="t('dashboard.activity.emptyTitle')"
+              :description="t('dashboard.activity.emptyDescription')"
             />
           </GlassCard>
 

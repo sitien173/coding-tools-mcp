@@ -10,23 +10,24 @@ import TextField from "$src/components/ui/TextField.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import { AGENT_SOURCE_OPTIONS, isSourceRestricted, toggleSource } from "$lib/agent-context";
 import { scanAgentContext, type AgentContextSnapshotDto } from "$lib/api/agent-context";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import type { RuntimePolicyDraft } from "$lib/workspace-page";
 
-const TOOL_OPTIONS = [
-  { value: "compact", label: "精简开发（推荐）" },
-  { value: "core", label: "兼容核心" },
-  { value: "advanced", label: "完整工具" },
-  { value: "read-only", label: "只读工具" },
-  { value: "compat-readonly-all", label: "兼容只读" },
-];
+const toolOptions = computed(() => [
+  { value: "compact", label: t("workspace.policy.toolCompact") },
+  { value: "core", label: t("workspace.policy.toolCore") },
+  { value: "advanced", label: t("workspace.policy.toolAdvanced") },
+  { value: "read-only", label: t("workspace.policy.toolReadOnly") },
+  { value: "compat-readonly-all", label: t("workspace.policy.toolCompatReadOnly") },
+]);
 
-const PERMISSION_OPTIONS = [
-  { value: "trusted", label: "可信命令（推荐）" },
-  { value: "safe", label: "安全受限" },
-  { value: "dangerous", label: "全命令权限（工作区）" },
-];
+const permissionOptions = computed(() => [
+  { value: "trusted", label: t("workspace.policy.permTrusted") },
+  { value: "safe", label: t("workspace.policy.permSafe") },
+  { value: "dangerous", label: t("workspace.policy.permDangerous") },
+]);
 
 function clonePolicyDraft(source: RuntimePolicyDraft): RuntimePolicyDraft {
   return {
@@ -187,7 +188,7 @@ async function save() {
   saveError.value = "";
   try {
     if (await persist()) {
-      showToast("工作区执行策略已保存，将从下一次工具调用起生效。", { kind: "success" });
+      showToast(t("workspace.policy.savedToast"), { kind: "success" });
     }
     return true;
   } catch (error) {
@@ -199,7 +200,7 @@ async function save() {
 async function scan() {
   if (scanning.value) return;
   if (sourcePathsDirty.value) {
-    scanError.value = "来源目录或自定义路径已修改，请先保存策略再重新扫描。";
+    scanError.value = t("workspace.policy.rescanDirtyError");
     return;
   }
   scanning.value = true;
@@ -219,81 +220,81 @@ onMounted(() => {
   }
 });
 
-useUnsavedChanges("工作区执行策略", dirty, save);
+useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
 </script>
 
 <template>
   <fieldset :disabled="saving">
     <form class="grid gap-4" @submit.prevent="save">
-      <!-- 权限、命令白名单与本地脚本入口 -->
+      <!-- Permissions, command allowlist, and local script entrypoints -->
       <template v-if="section === 'all' || section === 'policy'">
         <div class="ui-inset p-3.5">
           <ToggleSwitch
             v-model="draft.inheritGlobalExecutionPolicy"
-            label="继承全局执行权限"
-            description="使用「应用设置 → 默认权限与命令白名单」中的全局权限模式与白名单；关闭后可为当前工作区单独覆盖。"
+            :label="t('workspace.policy.inheritLabel')"
+            :description="t('workspace.policy.inheritDesc')"
           />
         </div>
         <div class="runtime-two-col">
           <SelectField
             v-model="draft.permissionMode"
-            label="权限模式"
-            :options="PERMISSION_OPTIONS"
+            :label="t('workspace.policy.permModeLabel')"
+            :options="permissionOptions"
             :disabled="draft.inheritGlobalExecutionPolicy"
-            :hint="draft.inheritGlobalExecutionPolicy ? '当前由全局执行权限控制。' : undefined"
+            :hint="draft.inheritGlobalExecutionPolicy ? t('workspace.policy.controlledByGlobal') : undefined"
           />
         </div>
         <div
           v-if="!draft.inheritGlobalExecutionPolicy && draft.permissionMode === 'dangerous'"
           class="ui-banner ui-banner--warning text-xs leading-5"
         >
-          全命令权限无需添加命令白名单；程序仍须存在于 PATH 或有效的工作区入口。此模式不会授权工作区以外的目录或 Shell 组合语法。
+          {{ t("workspace.policy.dangerousBanner") }}
         </div>
         <button type="button" class="ui-list-action" :aria-expanded="showAdvancedExecution" @click="showAdvancedExecution = !showAdvancedExecution">
-          <span>{{ showAdvancedExecution ? "收起高级执行配置" : "高级执行配置（工具、命令、PATH）" }}</span>
+          <span>{{ showAdvancedExecution ? t("workspace.policy.collapseAdvancedExec") : t("workspace.policy.expandAdvancedExec") }}</span>
           <ChevronDown v-if="showAdvancedExecution" :size="15" /><ChevronRight v-else :size="15" />
         </button>
         <div v-show="showAdvancedExecution" class="space-y-4">
-        <SelectField v-model="draft.toolProfile" label="工具档位" :options="TOOL_OPTIONS" />
+        <SelectField v-model="draft.toolProfile" :label="t('workspace.policy.toolProfileLabel')" :options="toolOptions" />
         <TextField
           v-if="draft.inheritGlobalExecutionPolicy || draft.permissionMode !== 'dangerous'"
           v-model="draft.allowedCommands"
-          label="允许执行的系统命令（逗号分隔）"
+          :label="t('workspace.policy.allowedCommandsLabel')"
           placeholder="python,git,gh,aws,cargo,..."
           :disabled="draft.inheritGlobalExecutionPolicy"
-          :hint="draft.inheritGlobalExecutionPolicy ? '当前继承全局命令白名单。' : undefined"
+          :hint="draft.inheritGlobalExecutionPolicy ? t('workspace.policy.inheritedAllowlistHint') : undefined"
         />
         <TextAreaField
           v-model="draft.executablePaths"
-          label="额外可执行 PATH（每行一个目录）"
+          :label="t('workspace.policy.extraPathLabel')"
           :rows="4"
           mono
           placeholder="/opt/homebrew/bin&#10;/usr/local/bin&#10;~/.cargo/bin"
-          hint="工作区 PATH 优先于全局 PATH，再回退系统 PATH；仅受限权限模式需要命令白名单。"
+          :hint="t('workspace.policy.extraPathHint')"
         />
         <div class="ui-inset p-3.5">
           <ToggleSwitch
             v-model="draft.workspaceLocalEntries"
-            label="允许执行工作区内本地脚本入口"
-            description="允许通过项目相对路径直接执行仓库内部构建脚本与本地工具。"
+            :label="t('workspace.policy.localEntriesLabel')"
+            :description="t('workspace.policy.localEntriesDesc')"
           />
         </div>
         <TextField
           v-model="draft.workspaceScriptExtensions"
-          label="本地脚本扩展名（逗号分隔）"
+          :label="t('workspace.policy.scriptExtLabel')"
           placeholder=".exe,.bat,.cmd,.ps1"
           :disabled="!draft.workspaceLocalEntries"
         />
         </div>
       </template>
 
-      <!-- AI 指令与 Skills 勾选注入 -->
+      <!-- AI instructions and Skills checkboxes -->
       <template v-if="section === 'all' || section === 'context'">
         <TextAreaField
           v-model="draft.aiInstructions"
-          label="工作区专属 AI 指令"
+          :label="t('workspace.policy.aiInstructionsLabel')"
           :rows="4"
-          placeholder="例如：修改代码必须遵循 Clean Code；运行测试通过后再提交验收。"
+          :placeholder="t('workspace.policy.aiInstructionsPlaceholder')"
         />
 
         <p v-if="scanError" class="text-xs text-[var(--ui-danger)]">{{ scanError }}</p>
@@ -307,13 +308,13 @@ useUnsavedChanges("工作区执行策略", dirty, save);
           :globally-disabled-skill-ids="scanResult?.globallyDisabledSkillIds ?? []"
           :scanning="scanning"
           :has-scanned="scanResult !== null"
-          empty-hint="未在当前工作区或全局目录扫描到 Skills 与 Agents 指令，可在下方高级选项中补充自定义路径。"
+          :empty-hint="t('workspace.policy.emptyContextHint')"
           @update:disabled-instruction-ids="draft.disabledInstructionIds = $event"
           @update:disabled-skill-ids="draft.disabledSkillIds = $event"
           @rescan="scan"
         />
 
-        <!-- 高级选项：默认收起，隐藏客户端 Harness 列表与自定义路径 -->
+        <!-- Advanced options: collapsed by default to hide harness list and custom paths -->
         <div class="ui-inset overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
             <button
@@ -324,34 +325,34 @@ useUnsavedChanges("工作区执行策略", dirty, save);
             >
               <ChevronDown v-if="showAdvancedSources" :size="14" />
               <ChevronRight v-else :size="14" />
-              <span>高级：工作区来源目录筛选与自定义路径</span>
+              <span>{{ t("workspace.policy.advancedSourcesBtn") }}</span>
             </button>
 
             <div v-if="hasRestrictedSources" class="flex items-center gap-2">
               <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                已覆盖来源筛选
+                {{ t("workspace.policy.overriddenBadge") }}
               </span>
               <BaseButton variant="ghost" size="sm" @click="resetSourcesToInherit">
-                恢复继承全局
+                {{ t("workspace.policy.resetToInherit") }}
               </BaseButton>
             </div>
           </div>
 
           <div v-if="showAdvancedSources" class="space-y-4 border-t border-[var(--ui-line)] p-4">
             <p class="text-xs leading-5 text-[var(--ui-text-muted)]">
-              未勾选时自动继承全局来源；如需针对当前仓库单独指定目录或客户端来源，可在此调整。
+              {{ t("workspace.policy.advancedSourcesDesc") }}
             </p>
 
             <div class="runtime-two-col">
               <TextAreaField
                 v-model="draft.customInstructionPaths"
-                label="自定义 Instructions 文件"
+                :label="t('workspace.policy.customInstructionsLabel')"
                 mono
                 placeholder="docs/AI_RULES.md"
               />
               <TextAreaField
                 v-model="draft.customSkillPaths"
-                label="自定义 Skills 根目录"
+                :label="t('workspace.policy.customSkillsLabel')"
                 mono
                 placeholder=".my-agent/skills"
               />
@@ -359,7 +360,7 @@ useUnsavedChanges("工作区执行策略", dirty, save);
 
             <div class="runtime-two-col border-t border-[var(--ui-line)] pt-3">
               <div>
-                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">指令来源（Instructions）</p>
+                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("workspace.policy.instructionSourcesTitle") }}</p>
                 <label
                   v-for="option in AGENT_SOURCE_OPTIONS"
                   :key="option.value"
@@ -377,7 +378,7 @@ useUnsavedChanges("工作区执行策略", dirty, save);
                 </label>
               </div>
               <div>
-                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">技能来源（Skills）</p>
+                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("workspace.policy.skillSourcesTitle") }}</p>
                 <label
                   v-for="option in AGENT_SOURCE_OPTIONS"
                   :key="option.value"
@@ -399,7 +400,7 @@ useUnsavedChanges("工作区执行策略", dirty, save);
         </div>
       </template>
 
-      <SaveBar :dirty="dirty" :busy="saving" :error="saveError" label="保存策略" @save="save" />
+      <SaveBar :dirty="dirty" :busy="saving" :error="saveError" :label="t('workspace.policy.saveLabel')" @save="save" />
     </form>
   </fieldset>
 </template>

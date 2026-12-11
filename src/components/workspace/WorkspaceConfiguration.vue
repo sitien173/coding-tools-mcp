@@ -5,6 +5,7 @@ import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import SaveBar from "../ui/SaveBar.vue";
 import WorkspaceSettings from "./WorkspaceSettings.vue";
 import RuntimePolicyPanel from "./RuntimePolicyPanel.vue";
+import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import type { WorkspaceProfile } from "$lib/types";
 import type { RuntimePolicyDraft } from "$lib/workspace-page";
@@ -69,12 +70,12 @@ async function save() {
   }
 }
 
-useUnsavedChanges("工作区历史记录", dirty, save);
+useUnsavedChanges(() => t("workspace.configuration.unsavedLabel"), dirty, save);
 </script>
 
 <template>
   <div class="ui-stack animate-fade-in-up">
-    <!-- 子页 1：项目信息、仓库保护与启动提示词 -->
+    <!-- Subpage 1: Project info, repository protection, and starter prompt -->
     <WorkspaceSettings
       v-if="panel === 'project'"
       :profile="profile"
@@ -82,12 +83,12 @@ useUnsavedChanges("工作区历史记录", dirty, save);
       @delete="$emit('delete')"
     />
 
-    <!-- 子页 2：执行权限与命令白名单 -->
+    <!-- Subpage 2: Execution permissions and command allowlist -->
     <GlassCard v-else-if="panel === 'policy'">
       <div class="ui-section-heading">
         <div>
-          <h2>执行权限与命令策略</h2>
-          <p>仅作用于当前工作区；开启「继承全局执行权限」时自动与全局白名单保持同步。</p>
+          <h2>{{ t("workspace.configuration.policyTitle") }}</h2>
+          <p>{{ t("workspace.configuration.policyDesc") }}</p>
         </div>
       </div>
       <RuntimePolicyPanel
@@ -98,13 +99,13 @@ useUnsavedChanges("工作区历史记录", dirty, save);
       />
     </GlassCard>
 
-    <!-- 子页 3：AI 指令、技能源与开发历史记录 -->
+    <!-- Subpage 3: AI instructions, skill sources, and dev history recording -->
     <template v-else>
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>AI 指令与技能上下文</h2>
-            <p>管理当前仓库专属规则提示词，并扫描项目内与全局生效的技能目录。</p>
+            <h2>{{ t("workspace.configuration.contextTitle") }}</h2>
+            <p>{{ t("workspace.configuration.contextDesc") }}</p>
           </div>
         </div>
         <RuntimePolicyPanel
@@ -118,15 +119,15 @@ useUnsavedChanges("工作区历史记录", dirty, save);
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>开发历史归档</h2>
-            <p>开启后自动记录会话过程与变更摘要，可在「历史会话上下文」页勾选注入给后续 AI 会话。</p>
+            <h2>{{ t("workspace.configuration.archiveTitle") }}</h2>
+            <p>{{ t("workspace.configuration.archiveDesc") }}</p>
           </div>
         </div>
         <ToggleSwitch
           v-model="recording"
           :disabled="busy"
-          label="记录开发历史"
-          description="将开发过程持久化保存在项目配置内，便于跨会话回溯。"
+          :label="t('workspace.configuration.recordHistoryLabel')"
+          :description="t('workspace.configuration.recordHistoryDesc')"
         />
         <SaveBar :dirty="dirty" :busy="busy" :error="error" @save="save" />
       </GlassCard>

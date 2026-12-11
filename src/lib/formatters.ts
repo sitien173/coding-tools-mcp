@@ -1,37 +1,60 @@
-const FULL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
+import { locale, t, type Locale } from "./i18n";
 
-const SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
+type DateFormatKind = "fullDateTime" | "shortDateTime" | "shortMonthDay" | "timeOnly";
 
-const SHORT_MONTH_DAY_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
-  month: "2-digit",
-  day: "2-digit",
-});
+const DATE_FORMAT_OPTIONS: Record<DateFormatKind, Intl.DateTimeFormatOptions> = {
+  fullDateTime: {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  },
+  shortDateTime: {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  },
+  shortMonthDay: {
+    month: "2-digit",
+    day: "2-digit",
+  },
+  timeOnly: {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  },
+};
 
-const TIME_ONLY_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const compactNumberFormatters = new Map<Locale, Intl.NumberFormat>();
 
-const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+function getDateFormatter(kind: DateFormatKind, activeLocale: Locale = locale.value): Intl.DateTimeFormat {
+  const cacheKey = `${activeLocale}:${kind}`;
+  let formatter = dateFormatters.get(cacheKey);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(activeLocale, DATE_FORMAT_OPTIONS[kind]);
+    dateFormatters.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
+function getCompactNumberFormatter(activeLocale: Locale = locale.value): Intl.NumberFormat {
+  let formatter = compactNumberFormatters.get(activeLocale);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(activeLocale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    compactNumberFormatters.set(activeLocale, formatter);
+  }
+  return formatter;
+}
 
 function toValidDate(value: string | number | Date): Date | null {
   const date = value instanceof Date ? value : new Date(value);
@@ -40,38 +63,38 @@ function toValidDate(value: string | number | Date): Date | null {
 
 export function formatFullDateTime(value: string | number | Date): string {
   const date = toValidDate(value);
-  return date ? FULL_DATE_TIME_FORMATTER.format(date) : String(value);
+  return date ? getDateFormatter("fullDateTime").format(date) : String(value);
 }
 
 export function formatShortDateTime(value: string | number | Date): string {
   const date = toValidDate(value);
-  return date ? SHORT_DATE_TIME_FORMATTER.format(date) : String(value);
+  return date ? getDateFormatter("shortDateTime").format(date) : String(value);
 }
 
 export function formatShortMonthDay(value: string | number | Date): string {
   const date = toValidDate(value);
-  return date ? SHORT_MONTH_DAY_FORMATTER.format(date) : String(value);
+  return date ? getDateFormatter("shortMonthDay").format(date) : String(value);
 }
 
 export function formatTimeOnly(value: string | number | Date): string {
   const date = toValidDate(value);
-  return date ? TIME_ONLY_FORMATTER.format(date) : String(value);
+  return date ? getDateFormatter("timeOnly").format(date) : String(value);
 }
 
 export function formatCompactNumber(value: number): string {
-  return COMPACT_NUMBER_FORMATTER.format(value);
+  return getCompactNumberFormatter().format(value);
 }
 
 export function formatRelativeTime(timestampMs: number): string {
   const diffSec = Math.floor((Date.now() - timestampMs) / 1000);
-  if (diffSec < 15) return "刚刚";
-  if (diffSec < 60) return `${diffSec}秒前`;
+  if (diffSec < 15) return t("time.justNow");
+  if (diffSec < 60) return t("time.secondsAgo", { n: diffSec });
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}分钟前`;
+  if (diffMin < 60) return t("time.minutesAgo", { n: diffMin });
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}小时前`;
+  if (diffHours < 24) return t("time.hoursAgo", { n: diffHours });
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays}天前`;
+  if (diffDays < 30) return t("time.daysAgo", { n: diffDays });
   return formatShortMonthDay(timestampMs);
 }
 

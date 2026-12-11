@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import BaseButton from "./BaseButton.vue";
+import { t } from "$lib/i18n";
 
-withDefaults(
-  defineProps<{
-    dirty: boolean;
-    busy?: boolean;
-    error?: string;
-    label?: string;
-  }>(),
-  { label: "保存更改" },
-);
+defineProps<{
+  dirty: boolean;
+  busy?: boolean;
+  error?: string;
+  label?: string;
+}>();
 defineEmits<{ save: [] }>();
 </script>
 
@@ -27,8 +25,8 @@ defineEmits<{ save: [] }>();
         "
         aria-hidden="true"
       />
-      <span>{{ error || (busy ? "正在保存…" : dirty ? "有未保存的更改" : "所有更改已保存") }}</span>
+      <span>{{ error || (busy ? t("saveBar.saving") : dirty ? t("saveBar.dirty") : t("saveBar.saved")) }}</span>
     </span>
-    <BaseButton size="sm" :busy="busy" :disabled="!dirty" @click="$emit('save')">{{ label }}</BaseButton>
+    <BaseButton size="sm" :busy="busy" :disabled="!dirty" @click="$emit('save')">{{ label ?? t("common.saveChanges") }}</BaseButton>
   </div>
 </template>

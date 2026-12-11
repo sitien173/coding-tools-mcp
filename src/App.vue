@@ -24,6 +24,7 @@ import { showToast } from "$lib/stores/toast";
 import { startUiMemoryGuard } from "$lib/ui-memory-guard";
 import { startCloseGuard } from "$lib/close-guard";
 import { APP_EVENTS, dispatchAppEvent } from "$lib/events";
+import { t } from "$lib/i18n";
 import { enterCompactMode } from "$lib/api/window-chrome";
 import {
   dashboardPreferences,
@@ -117,7 +118,7 @@ async function compactUi() {
   try {
     await enterCompactMode();
   } catch (error) {
-    showToast(String(error), { title: "进入轻量模式失败", kind: "error" });
+    showToast(String(error), { title: t("app.toast.compactFailed"), kind: "error" });
   }
 }
 
@@ -130,7 +131,7 @@ async function addWorkspace(stayInGuide = false) {
     if (!stayInGuide) await router.push(`/workspace/${profile.id}`);
   } catch (error) {
     showToast(String(error), {
-      title: "添加工作区失败",
+      title: t("app.toast.addWorkspaceFailed"),
       kind: "error",
       duration: 8000,
     });
@@ -209,7 +210,7 @@ onMounted(() => {
       await restoreRuntimeState();
     } catch (error) {
       showToast(String(error), {
-        title: "恢复上次运行状态失败",
+        title: t("app.toast.restoreRuntimeFailed"),
         kind: "warning",
         duration: 8000,
       });
@@ -220,7 +221,7 @@ onMounted(() => {
         welcomeOpen.value = true;
       }
     } catch (error) {
-      showToast(String(error), { title: "加载工作区失败", kind: "error" });
+      showToast(String(error), { title: t("app.toast.loadWorkspacesFailed"), kind: "error" });
     }
   })();
 });
@@ -268,16 +269,16 @@ onUnmounted(() => {
             v-if="workspaceFilter && !sidebarWorkspaces.length"
             class="px-3 py-3 text-center text-xs text-[var(--ui-text-muted)]"
           >
-            无匹配工作区
+            {{ t("app.sidebar.noMatchingWorkspaces") }}
           </p>
         </div>
       </template>
 
       <div class="flex h-full min-h-0 flex-col">
         <div v-if="workspaceLoadError" class="ui-banner ui-banner--warning m-4" role="alert">
-          <span>工作区列表加载失败：{{ workspaceLoadError }}</span>
+          <span>{{ t("app.error.loadWorkspacesFailed", { error: workspaceLoadError }) }}</span>
           <BaseButton variant="secondary" size="sm" :busy="workspaceLoadBusy" @click="refreshWorkspaces().catch(() => {})">
-            重试
+            {{ t("common.retry") }}
           </BaseButton>
         </div>
         <div class="min-h-0 flex-1">

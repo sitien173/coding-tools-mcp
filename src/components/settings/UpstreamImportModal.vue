@@ -16,6 +16,7 @@ import {
   transportLabel,
   type ImportCandidateSelectionDraft,
 } from "$lib/upstream-mcp/use-upstream-mcp";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   open: boolean;
@@ -51,16 +52,16 @@ const emit = defineEmits<{
   "submit-import": [];
 }>();
 
-const TAB_ITEMS = [
-  { value: "scan", label: "扫描本机客户端" },
-  { value: "json", label: "粘贴 mcpServers JSON" },
-];
+const TAB_ITEMS = computed(() => [
+  { value: "scan", label: t("upstream.import.tabScan") },
+  { value: "json", label: t("upstream.import.tabJson") },
+]);
 
-const CONNECT_MODE_ITEMS = [
-  { value: "auto", label: "自动最佳" },
-  { value: "http", label: "本机 HTTP" },
-  { value: "stdio", label: "mcp-stdio 桥接" },
-];
+const CONNECT_MODE_ITEMS = computed(() => [
+  { value: "auto", label: t("upstream.import.connectAuto") },
+  { value: "http", label: t("upstream.import.connectHttp") },
+  { value: "stdio", label: t("upstream.import.connectStdio") },
+]);
 
 const expandedPreviewKey = ref<string | null>(null);
 
@@ -90,8 +91,8 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
 <template>
   <ModalDialog
     :open="open"
-    title="导入上游 MCP 配置"
-    description="支持只读扫描 Claude / Cursor / Antigravity / Gemini / Codex / OpenCode 本地配置，或直接粘贴标准 mcpServers JSON；敏感 Token 会自动归入加密存储。"
+    :title="t('upstream.import.title')"
+    :description="t('upstream.import.desc')"
     :dismissible="!importing"
     @close="emit('close')"
   >
@@ -100,7 +101,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <SegmentedControl
           :items="TAB_ITEMS"
           :model-value="tab"
-          aria-label="选择导入方式"
+          :aria-label="t('upstream.import.tabAria')"
           @update:model-value="emit('update:tab', $event as 'scan' | 'json')"
         />
         <BaseButton
@@ -111,14 +112,14 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
           @click="emit('rescan')"
         >
           <Radar v-if="!scanning" :size="13" />
-          重新扫描
+          {{ t("upstream.import.rescan") }}
         </BaseButton>
       </div>
 
       <div v-if="tab === 'json'" class="space-y-2">
         <TextAreaField
           :model-value="jsonText"
-          label="粘贴 mcpServers / servers JSON"
+          :label="t('upstream.import.jsonLabel')"
           placeholder='{&#10;  "mcpServers": {&#10;    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }&#10;  }&#10;}'
           :rows="6"
           @update:model-value="emit('update:jsonText', $event)"
@@ -126,7 +127,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <div class="flex justify-end">
           <BaseButton variant="secondary" size="sm" :busy="parsing" @click="emit('parse-json')">
             <FileJson v-if="!parsing" :size="13" />
-            解析并预览
+            {{ t("upstream.import.parseJson") }}
           </BaseButton>
         </div>
       </div>
@@ -140,14 +141,14 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
       </div>
 
       <p v-if="tab === 'scan' && scanning" class="py-6 text-center text-xs text-[var(--ui-text-muted)]">
-        正在只读扫描本机 AI 客户端 MCP 配置…
+        {{ t("upstream.import.scanning") }}
       </p>
 
       <p
         v-else-if="!candidates.length"
         class="rounded-[var(--ui-radius-control)] border border-dashed border-[var(--ui-line)] py-6 text-center text-xs text-[var(--ui-text-muted)]"
       >
-        {{ tab === 'scan' ? '未在本机常见客户端目录发现可导入的 MCP 配置，可切换到“粘贴 JSON”手动导入。' : '粘贴 JSON 后点击“解析并预览”查看待导入条目。' }}
+        {{ tab === 'scan' ? t("upstream.import.emptyScan") : t("upstream.import.emptyJson") }}
       </p>
 
       <div v-else class="space-y-2.5">
@@ -185,7 +186,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="inline-flex items-center gap-0.5 rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] text-[var(--ui-accent)]"
                 >
                   <Lock :size="10" />
-                  自动加密 {{ item.secretEnvKeys.length + item.secretHeaderKeys.length + (item.hasBearerToken ? 1 : 0) }} 项密钥
+                  {{ t("upstream.import.autoEncryptCount", { count: item.secretEnvKeys.length + item.secretHeaderKeys.length + (item.hasBearerToken ? 1 : 0) }) }}
                 </span>
               </div>
 
@@ -193,7 +194,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                 {{ item.summaryTarget }}
               </p>
               <p v-if="item.sourcePath" class="font-mono text-[10px] text-[var(--ui-text-muted)]">
-                来源：{{ item.sourcePath }}
+                {{ t("upstream.import.sourcePath", { path: item.sourcePath }) }}
               </p>
 
               <div
@@ -209,7 +210,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                 class="flex flex-wrap items-center gap-2 pt-1"
               >
                 <label class="flex items-center gap-1.5 text-xs text-[var(--ui-text-secondary)]">
-                  <span>别名</span>
+                  <span>{{ t("upstream.import.aliasLabel") }}</span>
                   <input
                     type="text"
                     :value="selections[item.candidateId]?.alias ?? item.suggestedAlias"
@@ -222,11 +223,11 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="h-7 rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 text-xs text-[var(--ui-text)] outline-none"
                   @change="setSelectionField(item.candidateId, 'exposeMode', ($event.target as HTMLSelectElement).value as UpstreamExposeMode)"
                 >
-                  <option value="direct">直出（前缀）</option>
-                  <option value="proxy">懒加载代理</option>
+                  <option value="direct">{{ t("upstream.import.modeDirectOption") }}</option>
+                  <option value="proxy">{{ t("upstream.import.modeProxyOption") }}</option>
                 </select>
                 <span v-if="item.alreadyExistsAlias" class="text-[11px] text-[var(--ui-warning)]">
-                  原别名已存在，已自动建议新别名
+                  {{ t("upstream.import.aliasExistsHint") }}
                 </span>
               </div>
             </div>
@@ -247,8 +248,8 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <ToggleSwitch
           :model-value="replaceSourceConfigs"
           :disabled="importing"
-          label="聚合并替换原客户端配置（自动备份，可一键还原）"
-          description="从所选客户端移除上述被接管的旧 MCP（保留未勾选 MCP 与其他所有配置/注释），并写入统一的 Coding Tools MCP 入口"
+          :label="t('upstream.import.replaceToggleLabel')"
+          :description="t('upstream.import.replaceToggleDesc')"
           @update:model-value="emit('update:replaceSourceConfigs', $event)"
         />
 
@@ -256,19 +257,19 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-2.5">
             <span class="flex items-center gap-1.5 text-xs font-medium text-[var(--ui-text-secondary)]">
               <ArrowRightLeft :size="13" class="text-[var(--ui-accent)]" />
-              替换写入的接入方式
+              {{ t("upstream.import.replaceConnectMode") }}
             </span>
             <SegmentedControl
               :items="CONNECT_MODE_ITEMS"
               :model-value="connectMode"
               :disabled="importing"
-              aria-label="选择替换写入的接入方式"
+              :aria-label="t('upstream.import.replaceConnectModeAria')"
               @update:model-value="emit('update:connectMode', $event as TakeoverConnectMode)"
             />
           </div>
 
           <p v-if="loadingTakeoverPreview" class="text-xs text-[var(--ui-text-muted)]">
-            正在生成原配置文件变更预览…
+            {{ t("upstream.import.loadingPreview") }}
           </p>
 
           <div v-else-if="takeoverPreview.length" class="space-y-2">
@@ -282,7 +283,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   <span class="font-semibold text-[var(--ui-text)]">{{ plan.sourceLabel }}</span>
                   <span class="font-mono text-[11px] text-[var(--ui-text-muted)]">{{ plan.displayPath }}</span>
                   <span class="rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ui-accent)]">
-                    {{ plan.effectiveMode === 'http' ? '本机 HTTP 直连' : 'mcp-stdio 桥接' }}
+                    {{ plan.effectiveMode === 'http' ? t("upstream.import.effectiveHttp") : t("upstream.import.effectiveStdio") }}
                   </span>
                 </div>
                 <button
@@ -290,7 +291,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="flex items-center gap-0.5 text-[11px] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   @click="expandedPreviewKey = expandedPreviewKey === plan.sourceClient ? null : plan.sourceClient"
                 >
-                  <span>配置片段</span>
+                  <span>{{ t("upstream.import.configSnippet") }}</span>
                   <ChevronDown v-if="expandedPreviewKey === plan.sourceClient" :size="12" />
                   <ChevronRight v-else :size="12" />
                 </button>
@@ -298,10 +299,10 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
 
               <div class="mt-1.5 space-y-0.5 font-mono text-[11px]">
                 <div class="text-[var(--ui-danger)]">
-                  - 移除：{{ plan.removedKeys.join(', ') }}
+                  {{ t("upstream.import.previewRemoved", { keys: plan.removedKeys.join(', ') }) }}
                 </div>
                 <div class="text-[var(--ui-success)]">
-                  + {{ plan.alreadyHasCodingTools ? `保留已有入口：${plan.injectedKey}` : `写入统一入口：${plan.injectedKey}` }}
+                  + {{ plan.alreadyHasCodingTools ? t("upstream.import.previewKeepExisting", { key: plan.injectedKey }) : t("upstream.import.previewWriteUnified", { key: plan.injectedKey }) }}
                 </div>
               </div>
 
@@ -323,16 +324,16 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
       </div>
 
       <div class="flex items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-4">
-        <span class="text-xs text-[var(--ui-text-muted)]">已选 {{ selectedCount }} 项</span>
+        <span class="text-xs text-[var(--ui-text-muted)]">{{ t("upstream.import.selectedCount", { count: selectedCount }) }}</span>
         <div class="flex items-center gap-2">
-          <BaseButton variant="secondary" :disabled="importing" @click="emit('close')">取消</BaseButton>
+          <BaseButton variant="secondary" :disabled="importing" @click="emit('close')">{{ t("common.cancel") }}</BaseButton>
           <BaseButton
             variant="primary"
             :disabled="selectedCount === 0 || hasBlockingPreviewWarning"
             :busy="importing"
             @click="emit('submit-import')"
           >
-            {{ tab === 'scan' && replaceSourceConfigs ? `聚合并替换 (${selectedCount})` : `确认导入 (${selectedCount})` }}
+            {{ tab === 'scan' && replaceSourceConfigs ? t("upstream.import.submitReplace", { count: selectedCount }) : t("upstream.import.submitImport", { count: selectedCount }) }}
           </BaseButton>
         </div>
       </div>

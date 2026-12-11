@@ -24,6 +24,7 @@ import {
   type PlanningStateDto,
 } from "$lib/api/planning";
 import { getCachedPlanningState, setCachedPlanningState, useWorkspaceStatus } from "$lib/workspace-status-cache";
+import { t } from "$lib/i18n";
 import { planProgress, statusPresentation, taskFocus } from "$lib/ui-model";
 
 const props = defineProps<{
@@ -46,11 +47,11 @@ const resetOpen = ref(false);
 const deleting = ref("");
 const reverseVerification = ref(true);
 
-const modes = [
-  { value: "direct", label: "直接执行" },
-  { value: "plan", label: "按计划执行" },
-  { value: "goal", label: "按目标执行" },
-];
+const modes = computed(() => [
+  { value: "direct", label: t("workspace.planning.modeDirect") },
+  { value: "plan", label: t("workspace.planning.modePlan") },
+  { value: "goal", label: t("workspace.planning.modeGoal") },
+]);
 
 const entries = computed(() => [
   ...(state.value?.plans ?? []).map((item) => ({ kind: "plan" as const, item })),
@@ -144,7 +145,7 @@ async function action(run: () => Promise<PlanningStateDto | PlanDto | GoalDto>) 
     }
     return true;
   } catch (e) {
-    error.value = saved ? `操作已保存，状态刷新失败。请刷新查看最新状态：${String(e)}` : String(e);
+    error.value = saved ? t("workspace.planning.savedRefreshFailed", { error: String(e) }) : String(e);
     return false;
   } finally {
     busy.value = false;
@@ -160,7 +161,7 @@ async function review(accept: boolean) {
   if (!target) return;
   const text = feedback.value[target.item.id]?.trim();
   if (!accept && !text) {
-    error.value = "请填写具体修改意见。";
+    error.value = t("workspace.planning.feedbackRequired");
     return;
   }
   const ok = await action(() =>
@@ -193,29 +194,29 @@ async function remove() {
     <GlassCard>
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2>执行模式与任务门禁</h2>
+          <h2>{{ t("workspace.planning.headerTitle") }}</h2>
           <p class="mt-1 text-xs text-[var(--ui-text-muted)]">
             {{
               state?.mode === "direct"
-                ? "直接执行允许 AI 按当前权限直接修改代码与运行命令。"
+                ? t("workspace.planning.modeDirectDesc")
                 : state?.mode === "plan"
-                  ? "按计划执行要求代码写操作必须关联激活计划与步骤。"
-                  : "按目标执行要求写操作关联当前激活目标及其下属计划。"
+                  ? t("workspace.planning.modePlanDesc")
+                  : t("workspace.planning.modeGoalDesc")
             }}
           </p>
         </div>
         <div class="ui-actions">
-          <SegmentedControl :items="modes" :model-value="state?.mode ?? 'direct'" aria-label="执行模式" :disabled="busy || !state" @update:model-value="changeMode" />
+          <SegmentedControl :items="modes" :model-value="state?.mode ?? 'direct'" :aria-label="t('workspace.planning.modeAria')" :disabled="busy || !state" @update:model-value="changeMode" />
           <BaseButton variant="ghost" size="sm" @click="refresh">
-            <RefreshCw :size="13" /> 刷新
+            <RefreshCw :size="13" /> {{ t("common.refresh") }}
           </BaseButton>
         </div>
       </div>
     </GlassCard>
 
     <div v-if="query.error || query.stale" class="ui-banner ui-banner--warning" role="status">
-      <span>{{ query.error ? "任务更新失败：" + query.error : "任务数据已过期，正在重新检查。" }}</span>
-      <BaseButton variant="secondary" size="sm" @click="refresh">重试</BaseButton>
+      <span>{{ query.error ? t("workspace.planning.taskUpdateFailed", { error: query.error }) : t("workspace.planning.taskDataStale") }}</span>
+      <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("common.retry") }}</BaseButton>
     </div>
     <p v-if="error && selected?.item.status !== 'awaiting_acceptance'" class="ui-danger text-xs" role="alert">{{ error }}</p>
 
@@ -225,9 +226,9 @@ async function remove() {
           <SelectField
             v-model="filter"
             :options="[
-              { value: 'unfinished', label: '当前与未结束' },
-              { value: 'review', label: '待验收（' + pendingCount + '）' },
-              { value: 'ended', label: '已完成、归档与取消' },
+              { value: 'unfinished', label: t('workspace.planning.filterUnfinished') },
+              { value: 'review', label: t('workspace.planning.filterReview', { n: pendingCount }) },
+              { value: 'ended', label: t('workspace.planning.filterEnded') },
             ]"
           />
           <div class="relative">
@@ -235,7 +236,7 @@ async function remove() {
             <input
               v-model="taskSearch"
               type="text"
-              placeholder="搜索任务或目标…"
+              :placeholder="t('workspace.planning.searchPlaceholder')"
               class="h-9 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-9 pr-3 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface-raised)]"
             />
           </div>
@@ -251,7 +252,7 @@ async function remove() {
           >
             <div class="flex items-center justify-between gap-2">
               <span class="rounded-full bg-[var(--ui-surface)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ui-text-muted)]">
-                {{ entry.kind === "plan" ? "计划" : "目标" }}
+                {{ entry.kind === "plan" ? t("workspace.historyPanel.kindPlan") : t("workspace.historyPanel.kindGoal") }}
               </span>
               <StatusPill :status="entry.item.status" />
             </div>
@@ -260,8 +261,8 @@ async function remove() {
 
           <EmptyState
             v-if="!filteredVisible.length"
-            :title="taskSearch ? '没有匹配的任务' : '暂无任务'"
-            :description="taskSearch ? '尝试修改搜索关键词或切换筛选范围。' : '通过 AI 会话创建目标或计划后会自动显示在此处。'"
+            :title="taskSearch ? t('workspace.planning.emptySearchTitle') : t('workspace.planning.emptyTitle')"
+            :description="taskSearch ? t('workspace.planning.emptySearchDesc') : t('workspace.planning.emptyDesc')"
           />
         </div>
       </GlassCard>
@@ -270,17 +271,17 @@ async function remove() {
         <div class="ui-section-heading flex-wrap">
           <div class="min-w-0 flex-1">
             <span class="inline-block rounded-full bg-[var(--ui-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ui-accent)]">
-              {{ selected.kind === "plan" ? "执行计划 · Plan" : "项目目标 · Goal" }}
+              {{ selected.kind === "plan" ? t("workspace.planning.badgePlan") : t("workspace.planning.badgeGoal") }}
             </span>
             <h2 class="mt-2 break-words text-lg font-semibold">{{ selected.item.title }}</h2>
           </div>
           <StatusPill :status="selected.item.status" />
         </div>
 
-        <p v-if="parentGoal" class="ui-secondary mb-3 text-xs">关联目标：{{ parentGoal.title }}</p>
+        <p v-if="parentGoal" class="ui-secondary mb-3 text-xs">{{ t("workspace.planning.linkedGoal", { title: parentGoal.title }) }}</p>
 
         <details class="ui-disclosure">
-          <summary class="cursor-pointer text-xs">任务目标说明</summary>
+          <summary class="cursor-pointer text-xs">{{ t("workspace.planning.objectiveSummary") }}</summary>
           <p class="ui-disclosure-body whitespace-pre-wrap text-xs leading-relaxed text-[var(--ui-text-secondary)]">{{ selected.item.objective }}</p>
         </details>
 
@@ -305,7 +306,7 @@ async function remove() {
 
               <details v-if="step.notes" class="mt-2.5 min-w-0 rounded-[14px] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)]">
                 <summary class="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[11px] text-[var(--ui-text-muted)]">
-                  <FileText :size="12" class="shrink-0 text-[var(--ui-accent)]" />步骤备注 · 点击展开
+                  <FileText :size="12" class="shrink-0 text-[var(--ui-accent)]" />{{ t("workspace.planning.stepNotesSummary") }}
                 </summary>
                 <p class="whitespace-pre-wrap break-words border-t border-[var(--ui-line)] px-3 py-2.5 text-[11.5px] leading-5 text-[var(--ui-text-secondary)]">
                   {{ step.notes }}
@@ -316,7 +317,7 @@ async function remove() {
         </template>
 
         <template v-if="selectedGoal">
-          <h3 class="mt-5 text-sm font-semibold">目标验收条件</h3>
+          <h3 class="mt-5 text-sm font-semibold">{{ t("workspace.planning.goalCriteriaTitle") }}</h3>
           <div class="mt-2">
             <div v-for="criterion in selectedGoal.success_criteria" :key="criterion.id" class="ui-data-row text-xs">
               <span class="min-w-0 flex-1 break-words">{{ criterion.text }}</span>
@@ -324,7 +325,7 @@ async function remove() {
             </div>
           </div>
           <details v-if="selectedGoal.constraints.length" class="ui-disclosure mt-3">
-            <summary class="cursor-pointer text-xs">约束条件</summary>
+            <summary class="cursor-pointer text-xs">{{ t("workspace.planning.constraintsSummary") }}</summary>
             <ul class="ui-disclosure-body list-disc pl-5 text-xs">
               <li v-for="constraint in selectedGoal.constraints" :key="constraint">{{ constraint }}</li>
             </ul>
@@ -332,24 +333,24 @@ async function remove() {
         </template>
 
         <div class="ui-actions mt-5">
-          <BaseButton variant="secondary" size="sm" @click="emit('navigate', 'changes')">查看变更快照</BaseButton>
-          <BaseButton variant="ghost" size="sm" @click="emit('navigate', 'diagnostics')">查看执行日志</BaseButton>
+          <BaseButton variant="secondary" size="sm" @click="emit('navigate', 'changes')">{{ t("workspace.planning.viewChanges") }}</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="emit('navigate', 'diagnostics')">{{ t("workspace.planning.viewDiagnostics") }}</BaseButton>
         </div>
 
         <div v-if="executionMatches" class="ui-inset mt-5 p-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3>执行与验证记录</h3>
+            <h3>{{ t("workspace.planning.execRecordsTitle") }}</h3>
             <button
               type="button"
               class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ui-accent)] hover:underline"
               @click="reverseVerification = !reverseVerification"
             >
-              <ArrowUpDown :size="12" />{{ reverseVerification ? "最新在前" : "最早在前" }}
+              <ArrowUpDown :size="12" />{{ reverseVerification ? t("workspace.planning.sortNewestFirst") : t("workspace.planning.sortOldestFirst") }}
             </button>
           </div>
-          <p class="ui-secondary mt-1.5 text-xs">当前执行状态：{{ statusPresentation(state?.execution.state).label }}</p>
+          <p class="ui-secondary mt-1.5 text-xs">{{ t("workspace.planning.currentExecStatus", { label: statusPresentation(state?.execution.state).label }) }}</p>
           <p v-if="state?.execution.last_error" class="ui-danger mt-1 break-words text-xs" role="alert">{{ state.execution.last_error }}</p>
-          <p class="ui-muted mt-1.5 text-xs">共 {{ state?.execution.verification.length ?? 0 }} 条验证证据。</p>
+          <p class="ui-muted mt-1.5 text-xs">{{ t("workspace.planning.verificationCount", { n: state?.execution.verification.length ?? 0 }) }}</p>
           <ul class="mt-3 space-y-2">
             <li
               v-for="record in displayedVerification"
@@ -358,39 +359,39 @@ async function remove() {
             >
               <div class="mb-1 flex items-center gap-2 text-[10.5px] text-[var(--ui-text-muted)]">
                 <span class="font-mono font-semibold text-[var(--ui-accent)]">#{{ record.originalIndex + 1 }}</span>
-                <span v-if="record.isLatest" class="rounded-full bg-[var(--ui-success-soft)] px-2 py-0.5 font-semibold text-[var(--ui-success)]">最新验证</span>
+                <span v-if="record.isLatest" class="rounded-full bg-[var(--ui-success-soft)] px-2 py-0.5 font-semibold text-[var(--ui-success)]">{{ t("workspace.planning.latestVerification") }}</span>
               </div>
               <div class="text-[11.5px] leading-relaxed text-[var(--ui-text-secondary)]">{{ record.text }}</div>
             </li>
           </ul>
         </div>
-        <p v-else class="ui-muted mt-4">当前任务暂无直接关联的执行记录；可前往历史或变更页追溯。</p>
+        <p v-else class="ui-muted mt-4">{{ t("workspace.planning.noExecRecords") }}</p>
 
         <div v-if="selected.item.status === 'awaiting_acceptance'" class="ui-review-box mt-5">
-          <h3>人工验收确认</h3>
+          <h3>{{ t("workspace.planning.reviewTitle") }}</h3>
           <p v-if="error" class="ui-danger mt-2 text-xs" role="alert">{{ error }}</p>
-          <p class="ui-secondary mt-1.5 text-xs leading-5">{{ selected.item.review_summary || "请复核任务说明、代码变更与验证记录后给出结论。" }}</p>
+          <p class="ui-secondary mt-1.5 text-xs leading-5">{{ selected.item.review_summary || t("workspace.planning.reviewDefaultSummary") }}</p>
           <TextAreaField
             v-model="feedback[selected.item.id]"
-            label="修改意见（打回重做时必填）"
-            hint="提交修改意见后任务将重新激活，供 AI 继续改进。"
+            :label="t('workspace.planning.feedbackLabel')"
+            :hint="t('workspace.planning.feedbackHint')"
             :disabled="busy"
           />
           <div class="ui-actions mt-4">
-            <BaseButton :busy="busy" @click="review(true)">验收通过</BaseButton>
-            <BaseButton variant="secondary" :disabled="busy" @click="review(false)">打回并提交意见</BaseButton>
+            <BaseButton :busy="busy" @click="review(true)">{{ t("workspace.planning.acceptBtn") }}</BaseButton>
+            <BaseButton variant="secondary" :disabled="busy" @click="review(false)">{{ t("workspace.planning.rejectBtn") }}</BaseButton>
           </div>
         </div>
 
         <details class="ui-disclosure mt-5">
-          <summary class="cursor-pointer text-xs">任务记录管理</summary>
+          <summary class="cursor-pointer text-xs">{{ t("workspace.planning.manageTitle") }}</summary>
           <div class="ui-disclosure-body">
-            <p class="ui-muted">删除计划或重置任务状态仅清理 Planning 记录，不会影响源码文件或历史会话。</p>
+            <p class="ui-muted">{{ t("workspace.planning.manageDesc") }}</p>
             <div class="ui-actions">
               <BaseButton v-if="selected.kind === 'plan'" variant="danger" size="sm" :disabled="busy" @click="deleting = selected.item.id">
-                删除此计划
+                {{ t("workspace.planning.deletePlanBtn") }}
               </BaseButton>
-              <BaseButton variant="danger" size="sm" :disabled="busy" @click="resetOpen = true">重置全部任务状态</BaseButton>
+              <BaseButton variant="danger" size="sm" :disabled="busy" @click="resetOpen = true">{{ t("workspace.planning.resetAllBtn") }}</BaseButton>
             </div>
           </div>
         </details>
@@ -398,13 +399,13 @@ async function remove() {
 
       <GlassCard v-else class="min-w-0">
         <EmptyState
-          :title="query.loading ? '正在加载任务' : '选择左侧任务查看详情'"
-          description="目标和计划由 AI 会话发起创建，你可以在此处审查步骤进度、验证证据并完成人工验收。"
+          :title="query.loading ? t('workspace.overview.loadingTasks') : t('workspace.planning.selectTaskTitle')"
+          :description="t('workspace.planning.selectTaskDesc')"
         />
         <details class="ui-disclosure mt-4">
-          <summary class="cursor-pointer text-xs">任务记录管理</summary>
+          <summary class="cursor-pointer text-xs">{{ t("workspace.planning.manageTitle") }}</summary>
           <div class="ui-disclosure-body">
-            <BaseButton variant="danger" size="sm" @click="resetOpen = true">重置全部任务状态</BaseButton>
+            <BaseButton variant="danger" size="sm" @click="resetOpen = true">{{ t("workspace.planning.resetAllBtn") }}</BaseButton>
           </div>
         </details>
       </GlassCard>
@@ -412,8 +413,8 @@ async function remove() {
 
     <ConfirmDialog
       :open="resetOpen"
-      title="重置任务状态"
-      message="清空当前工作区的目标、计划与执行状态。源码和历史会话保持不变。"
+      :title="t('workspace.planning.resetDialogTitle')"
+      :message="t('workspace.planning.resetDialogMessage')"
       severity="danger"
       :busy="busy"
       @confirm="reset"
@@ -421,8 +422,8 @@ async function remove() {
     />
     <ConfirmDialog
       :open="!!deleting"
-      title="删除计划"
-      message="删除此计划及其步骤记录，不修改源码和历史会话。"
+      :title="t('workspace.planning.deleteDialogTitle')"
+      :message="t('workspace.planning.deleteDialogMessage')"
       severity="danger"
       :busy="busy"
       @confirm="remove"

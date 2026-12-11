@@ -4,6 +4,7 @@ import { Folder, GitBranch } from "@lucide/vue";
 import type { WorkspaceProfile } from "$lib/types";
 import { peekCachedPlanningState, peekCachedWorkspaceGitSummary } from "$lib/workspace-status-cache";
 import { statusPresentation, taskFocus } from "$lib/ui-model";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   workspace: WorkspaceProfile;
@@ -17,7 +18,7 @@ const planning = computed(() => peekCachedPlanningState(props.workspace.id));
 const git = computed(() => peekCachedWorkspaceGitSummary(props.workspace.id));
 const focus = computed(() => taskFocus(planning.value));
 const statePresentation = computed(() =>
-  planning.value ? statusPresentation(planning.value.execution.state) : { label: "打开后加载状态", tone: "neutral" },
+  planning.value ? statusPresentation(planning.value.execution.state) : { label: t("workspaceNav.loadOnOpen"), tone: "neutral" },
 );
 const dotColor = computed(() => {
   if (!planning.value) return "bg-[var(--ui-line-strong)]";
@@ -33,7 +34,7 @@ const gitMeta = computed(() => {
     const branch = git.value.branch || "HEAD";
     return git.value.changedFiles > 0 ? `${branch} · ${git.value.changedFiles}` : branch;
   }
-  if (git.value.subRepositories.length) return `${git.value.subRepositories.length} 子仓库`;
+  if (git.value.subRepositories.length) return t("workspaceNav.subRepos", { n: git.value.subRepositories.length });
   return null;
 });
 const subtitle = computed(() => {

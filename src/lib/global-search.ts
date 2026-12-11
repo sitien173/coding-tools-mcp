@@ -1,10 +1,13 @@
+import { t } from "./i18n";
+import { en, type MessageKey } from "../locales/en";
+import { zhCN } from "../locales/zh-CN";
 import type { WorkspaceProfile } from "./types";
 
-export type SearchCategory = "设置页面" | "工作区" | "页面与操作";
+export type SearchCategory = string;
 
 interface PrecomputedSearchIndex {
-  titleLower: string;
-  subLower: string;
+  titleVariants: string[];
+  subVariants: string[];
   kwJoined: string;
   kwExact: Set<string>;
   haystack: string;
@@ -16,6 +19,10 @@ export interface GlobalSearchEntry {
   title: string;
   subtitle: string;
   keywords: string[];
+  keys?: MessageKey[];
+  titleKey?: MessageKey;
+  subtitleKey?: MessageKey;
+  keywordKeys?: MessageKey[];
   badge?: string;
   to?: { path: string; query?: Record<string, string> };
   action?: "add-workspace" | "toggle-theme" | "compact-ui";
@@ -23,17 +30,45 @@ export interface GlobalSearchEntry {
   _index?: PrecomputedSearchIndex;
 }
 
-function computeSearchIndex(entry: Pick<GlobalSearchEntry, "title" | "subtitle" | "keywords">): PrecomputedSearchIndex {
-  const titleLower = entry.title.toLowerCase();
-  const subLower = entry.subtitle.toLowerCase();
-  const lowerKeywords = entry.keywords.map((keyword) => keyword.toLowerCase());
+function splitKeywords(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function bilingualTexts(key: MessageKey | undefined): string[] {
+  if (!key) return [];
+  return [en[key].toLowerCase(), zhCN[key].toLowerCase()];
+}
+
+function computeSearchIndex(
+  entry: Pick<GlobalSearchEntry, "title" | "subtitle" | "keywords" | "keys" | "titleKey" | "subtitleKey" | "keywordKeys">,
+): PrecomputedSearchIndex {
+  const titleVariants = [...new Set([entry.title.toLowerCase(), ...bilingualTexts(entry.titleKey)])];
+  const subVariants = [...new Set([entry.subtitle.toLowerCase(), ...bilingualTexts(entry.subtitleKey)])];
+
+  const keywordSet = new Set<string>(entry.keywords.map((keyword) => keyword.toLowerCase()));
+  const keywordKeySet = new Set<MessageKey>(entry.keywordKeys ?? []);
+  for (const key of keywordKeySet) {
+    for (const phrase of splitKeywords(en[key])) keywordSet.add(phrase);
+    for (const phrase of splitKeywords(zhCN[key])) keywordSet.add(phrase);
+  }
+
+  const extraKeyTexts: string[] = [];
+  for (const key of entry.keys ?? []) {
+    if (key === entry.titleKey || key === entry.subtitleKey || keywordKeySet.has(key)) continue;
+    extraKeyTexts.push(en[key].toLowerCase(), zhCN[key].toLowerCase());
+  }
+
+  const lowerKeywords = [...keywordSet, ...extraKeyTexts];
   const kwJoined = lowerKeywords.join(" ");
   return {
-    titleLower,
-    subLower,
+    titleVariants,
+    subVariants,
     kwJoined,
     kwExact: new Set(lowerKeywords),
-    haystack: `${titleLower} ${subLower} ${kwJoined}`,
+    haystack: [...titleVariants, ...subVariants, kwJoined].join(" "),
   };
 }
 
@@ -41,200 +76,317 @@ export interface SettingsNavItem {
   id: string;
   section: "general" | "connection" | "execution" | "computer" | "tools" | "about";
   panel?: string;
-  label: string;
-  subtitle: string;
+  labelKey: MessageKey;
+  subtitleKey: MessageKey;
+  keywordsKey: MessageKey;
+  readonly label: string;
+  readonly subtitle: string;
   keywords: string[];
 }
 
 export interface SettingsNavGroup {
-  group: string;
+  groupKey?: MessageKey;
+  readonly group: string;
   items: SettingsNavItem[];
 }
 
+function makeSettingsItem(
+  item: Omit<SettingsNavItem, "label" | "subtitle">,
+): SettingsNavItem {
+  return {
+    ...item,
+    get label() {
+      return t(item.labelKey);
+    },
+    get subtitle() {
+      return t(item.subtitleKey);
+    },
+  };
+}
+
+function makeSettingsGroup(groupKey: MessageKey, items: SettingsNavItem[]): SettingsNavGroup {
+  return {
+    groupKey,
+    get group() {
+      return t(groupKey);
+    },
+    items,
+  };
+}
+
 export const SETTINGS_SIDEBAR_GROUPS: SettingsNavGroup[] = [
-  {
-    group: "连接与多机互联",
-    items: [
-      {
-        id: "gateway",
-        section: "connection",
-        panel: "gateway",
-        label: "连接 AI 客户端",
-        subtitle: "启动 MCP、复制连接地址，按需设置公网访问与健康检查",
-        keywords: ["mcp", "gateway", "port", "端口", "公网", "隧道", "cloudflare", "健康检查", "health", "endpoint", "端点"],
-      },
-      {
-        id: "upstream-mcp",
-        section: "connection",
-        panel: "upstream-mcp",
-        label: "MCP 聚合中心",
-        subtitle: "挂载其他 Stdio / HTTP / SSE MCP 服务，通过单一入口直出或懒加载代理调用",
-        keywords: ["mcp", "聚合", "hub", "upstream", "proxy", "stdio", "sse", "http", "代理", "导入", "mcpServers", "第三方"],
-      },
-      {
-        id: "gemini",
-        section: "connection",
-        panel: "gemini",
-        label: "Gemini 接入向导",
-        subtitle: "Gemini 云端 HTTPS OAuth 与本机 Local MCP stdio 桥接向导",
-        keywords: ["gemini", "google", "stdio", "local mcp", "bridge", "桥接", "connected apps", "dcr"],
-      },
-      {
-        id: "auth",
-        section: "connection",
-        panel: "auth",
-        label: "服务名与访问控制",
-        subtitle: "自定义 MCP 服务名、认证模式、本机免授权与局域网直连开关",
-        keywords: ["名称", "名字", "server name", "自定义", "oauth", "bearer", "noauth", "免授权", "允许局域网访问", "lan", "127.0.0.1"],
-      },
-      {
-        id: "lan",
-        section: "connection",
-        panel: "lan",
-        label: "本机共享与配对",
-        subtitle: "生成 6 位配对码、本机设备名、工作区共享范围与 EasyTier 网段",
-        keywords: ["局域网", "配对码", "pin", "easytier", "tailscale", "zerotier", "wireguard", "cidr", "共享工作区", "本机设备"],
-      },
-      {
-        id: "lan-peers",
-        section: "connection",
-        panel: "lan-peers",
-        label: "设备发现与管理",
-        subtitle: "扫描附近电脑、手动探测 IP 节点与管理已配对跨平台设备",
-        keywords: ["局域网", "扫描", "发现", "已配对", "远端设备", "mac mini", "windows", "peer", "多机", "联邦", "探测"],
-      },
-      {
-        id: "keys",
-        section: "connection",
-        panel: "keys",
-        label: "共享认证密钥",
-        subtitle: "管理 OAuth Client ID / Secret 与 Bearer Token 凭据",
-        keywords: ["密钥", "key", "secret", "token", "bearer", "client id", "凭据", "密码"],
-      },
-      {
-        id: "frp",
-        section: "connection",
-        panel: "frp",
-        label: "FRP 服务器档案",
-        subtitle: "新增与编辑自建 FRP 服务端地址、端口与子域名配置",
-        keywords: ["frp", "frps", "frpc", "内网穿透", "服务器", "子域名", "subdomain"],
-      },
-    ],
-  },
-  {
-    group: "执行与桌面操控",
-    items: [
-      {
-        id: "permissions",
-        section: "execution",
-        panel: "permissions",
-        label: "权限与命令白名单",
-        subtitle: "新工作区默认权限模式、允许执行的系统命令与全局 PATH",
-        keywords: ["权限", "受信任", "安全受限", "白名单", "命令", "command", "path", "环境变量", "执行路径"],
-      },
-      {
-        id: "context",
-        section: "execution",
-        panel: "context",
-        label: "AI 指令与 Skills",
-        subtitle: "全局 AI 规则提示词及本机 Skills / Agents 扫描与勾选注入",
-        keywords: ["ai 指令", "instructions", "skills", "agents", "技能", "注入", "antigravity", "gemini", "claude", "cursor", "codex", "opencode", "提示词", "扫描"],
-      },
-      {
-        id: "computer-control",
-        section: "computer",
-        panel: "control",
-        label: "桌面屏幕授权",
-        subtitle: "屏幕录制与辅助功能权限预检、本机主动授权与高风险动作审批",
-        keywords: ["computer use", "屏幕", "录屏", "截图", "辅助功能", "accessibility", "桌面控制", "点击", "授权"],
-      },
-      {
-        id: "computer-audit",
-        section: "computer",
-        panel: "audit",
-        label: "桌面操控记录",
-        subtitle: "独立查看近期屏幕查看与桌面操控调用审计明细",
-        keywords: ["computer use", "computer audit", "屏幕审计", "操控记录", "截图日志"],
-      },
-    ],
-  },
-  {
-    group: "网络与工具组件",
-    items: [
-      {
-        id: "proxy",
-        section: "tools",
-        panel: "proxy",
-        label: "网络代理",
-        subtitle: "配置系统代理或自定义 HTTP / HTTPS / SOCKS5 代理地址",
-        keywords: ["代理", "proxy", "socks5", "http", "7890", "网络"],
-      },
-      {
-        id: "software",
-        section: "tools",
-        panel: "software",
-        label: "内置隧道组件",
-        subtitle: "按需下载、检查或更新 cloudflared 与 frpc 客户端二进制",
-        keywords: ["cloudflared", "frpc", "二进制", "组件", "下载", "安装", "software"],
-      },
-    ],
-  },
-  {
-    group: "偏好与系统",
-    items: [
-      {
-        id: "general",
-        section: "general",
-        label: "外观与启动",
-        subtitle: "界面品牌强调色主题、开机自动启动、开机轻量启动与自动恢复 MCP 服务",
-        keywords: ["外观", "主题", "颜色", "强调色", "palette", "启动", "开机", "开机自启", "开机自动启动", "轻量启动", "autostart", "恢复"],
-      },
-      {
-        id: "about",
-        section: "about",
-        label: "关于与系统维护",
-        subtitle: "检查新版本更新、采样释放 WebView 界面内存与轻量驻留",
-        keywords: ["关于", "版本", "更新", "update", "内存", "webview", "释放内存", "轻量驻留", "菜单栏"],
-      },
-    ],
-  },
+  makeSettingsGroup("globalSearch.settingsGroup.connection", [
+    makeSettingsItem({
+      id: "gateway",
+      section: "connection",
+      panel: "gateway",
+      labelKey: "globalSearch.settings.gateway.label",
+      subtitleKey: "globalSearch.settings.gateway.subtitle",
+      keywordsKey: "globalSearch.settings.gateway.keywords",
+      keywords: ["mcp", "gateway", "port", "cloudflare", "health", "endpoint"],
+    }),
+    makeSettingsItem({
+      id: "upstream-mcp",
+      section: "connection",
+      panel: "upstream-mcp",
+      labelKey: "globalSearch.settings.upstreamMcp.label",
+      subtitleKey: "globalSearch.settings.upstreamMcp.subtitle",
+      keywordsKey: "globalSearch.settings.upstreamMcp.keywords",
+      keywords: ["mcp", "hub", "upstream", "proxy", "stdio", "sse", "http", "mcpServers"],
+    }),
+    makeSettingsItem({
+      id: "gemini",
+      section: "connection",
+      panel: "gemini",
+      labelKey: "globalSearch.settings.gemini.label",
+      subtitleKey: "globalSearch.settings.gemini.subtitle",
+      keywordsKey: "globalSearch.settings.gemini.keywords",
+      keywords: ["gemini", "google", "stdio", "local mcp", "bridge", "connected apps", "dcr"],
+    }),
+    makeSettingsItem({
+      id: "auth",
+      section: "connection",
+      panel: "auth",
+      labelKey: "globalSearch.settings.auth.label",
+      subtitleKey: "globalSearch.settings.auth.subtitle",
+      keywordsKey: "globalSearch.settings.auth.keywords",
+      keywords: ["server name", "oauth", "bearer", "noauth", "lan", "127.0.0.1"],
+    }),
+    makeSettingsItem({
+      id: "lan",
+      section: "connection",
+      panel: "lan",
+      labelKey: "globalSearch.settings.lan.label",
+      subtitleKey: "globalSearch.settings.lan.subtitle",
+      keywordsKey: "globalSearch.settings.lan.keywords",
+      keywords: ["pin", "easytier", "tailscale", "zerotier", "wireguard", "cidr"],
+    }),
+    makeSettingsItem({
+      id: "lan-peers",
+      section: "connection",
+      panel: "lan-peers",
+      labelKey: "globalSearch.settings.lanPeers.label",
+      subtitleKey: "globalSearch.settings.lanPeers.subtitle",
+      keywordsKey: "globalSearch.settings.lanPeers.keywords",
+      keywords: ["mac mini", "windows", "peer"],
+    }),
+    makeSettingsItem({
+      id: "keys",
+      section: "connection",
+      panel: "keys",
+      labelKey: "globalSearch.settings.keys.label",
+      subtitleKey: "globalSearch.settings.keys.subtitle",
+      keywordsKey: "globalSearch.settings.keys.keywords",
+      keywords: ["key", "secret", "token", "bearer", "client id"],
+    }),
+    makeSettingsItem({
+      id: "frp",
+      section: "connection",
+      panel: "frp",
+      labelKey: "globalSearch.settings.frp.label",
+      subtitleKey: "globalSearch.settings.frp.subtitle",
+      keywordsKey: "globalSearch.settings.frp.keywords",
+      keywords: ["frp", "frps", "frpc", "subdomain"],
+    }),
+  ]),
+  makeSettingsGroup("globalSearch.settingsGroup.execution", [
+    makeSettingsItem({
+      id: "permissions",
+      section: "execution",
+      panel: "permissions",
+      labelKey: "globalSearch.settings.permissions.label",
+      subtitleKey: "globalSearch.settings.permissions.subtitle",
+      keywordsKey: "globalSearch.settings.permissions.keywords",
+      keywords: ["command", "path"],
+    }),
+    makeSettingsItem({
+      id: "context",
+      section: "execution",
+      panel: "context",
+      labelKey: "globalSearch.settings.context.label",
+      subtitleKey: "globalSearch.settings.context.subtitle",
+      keywordsKey: "globalSearch.settings.context.keywords",
+      keywords: ["instructions", "skills", "agents", "antigravity", "gemini", "claude", "cursor", "codex", "opencode"],
+    }),
+    makeSettingsItem({
+      id: "computer-control",
+      section: "computer",
+      panel: "control",
+      labelKey: "globalSearch.settings.computerControl.label",
+      subtitleKey: "globalSearch.settings.computerControl.subtitle",
+      keywordsKey: "globalSearch.settings.computerControl.keywords",
+      keywords: ["computer use", "accessibility"],
+    }),
+    makeSettingsItem({
+      id: "computer-audit",
+      section: "computer",
+      panel: "audit",
+      labelKey: "globalSearch.settings.computerAudit.label",
+      subtitleKey: "globalSearch.settings.computerAudit.subtitle",
+      keywordsKey: "globalSearch.settings.computerAudit.keywords",
+      keywords: ["computer use", "computer audit"],
+    }),
+  ]),
+  makeSettingsGroup("globalSearch.settingsGroup.tools", [
+    makeSettingsItem({
+      id: "proxy",
+      section: "tools",
+      panel: "proxy",
+      labelKey: "globalSearch.settings.proxy.label",
+      subtitleKey: "globalSearch.settings.proxy.subtitle",
+      keywordsKey: "globalSearch.settings.proxy.keywords",
+      keywords: ["proxy", "socks5", "http", "7890"],
+    }),
+    makeSettingsItem({
+      id: "software",
+      section: "tools",
+      panel: "software",
+      labelKey: "globalSearch.settings.software.label",
+      subtitleKey: "globalSearch.settings.software.subtitle",
+      keywordsKey: "globalSearch.settings.software.keywords",
+      keywords: ["cloudflared", "frpc", "software"],
+    }),
+  ]),
+  makeSettingsGroup("globalSearch.settingsGroup.system", [
+    makeSettingsItem({
+      id: "general",
+      section: "general",
+      labelKey: "globalSearch.settings.general.label",
+      subtitleKey: "globalSearch.settings.general.subtitle",
+      keywordsKey: "globalSearch.settings.general.keywords",
+      keywords: ["palette", "autostart"],
+    }),
+    makeSettingsItem({
+      id: "about",
+      section: "about",
+      labelKey: "globalSearch.settings.about.label",
+      subtitleKey: "globalSearch.settings.about.subtitle",
+      keywordsKey: "globalSearch.settings.about.keywords",
+      keywords: ["update", "webview"],
+    }),
+  ]),
 ];
 
 export function workspaceNavigationGroups(showAdvanced: boolean, activeId: string) {
   const common = new Set(["overview", "planning", "changes", "history", "settings-project"]);
-  const items = WORKSPACE_SIDEBAR_GROUPS.flatMap(group => group.items);
+  const items = WORKSPACE_SIDEBAR_GROUPS.flatMap((group) => group.items);
   return [
-    { group: "日常开发", items: items.filter(item => common.has(item.id)) },
-    { group: "高级配置", items: items.filter(item => !common.has(item.id) && (showAdvanced || item.id === activeId)) },
-  ].filter(group => group.items.length);
+    { group: t("globalSearch.workspaceGroup.daily"), items: items.filter((item) => common.has(item.id)) },
+    {
+      group: t("globalSearch.workspaceGroup.advanced"),
+      items: items.filter((item) => !common.has(item.id) && (showAdvanced || item.id === activeId)),
+    },
+  ].filter((group) => group.items.length);
 }
 
 export interface WorkspaceSubNavItem {
   id: string;
   tab: "overview" | "planning" | "changes" | "history" | "diagnostics" | "settings";
   panel?: "project" | "policy" | "context";
-  label: string;
-  subtitle: string;
+  labelKey: MessageKey;
+  subtitleKey: MessageKey;
+  keywordsKey: MessageKey;
+  readonly label: string;
+  readonly subtitle: string;
   keywords: string[];
 }
 
-export const WORKSPACE_SIDEBAR_GROUPS: Array<{ group: string; items: WorkspaceSubNavItem[] }> = [
+function makeWorkspaceItem(
+  item: Omit<WorkspaceSubNavItem, "label" | "subtitle">,
+): WorkspaceSubNavItem {
+  return {
+    ...item,
+    get label() {
+      return t(item.labelKey);
+    },
+    get subtitle() {
+      return t(item.subtitleKey);
+    },
+  };
+}
+
+export const WORKSPACE_SIDEBAR_GROUPS: Array<{ groupKey: MessageKey; readonly group: string; items: WorkspaceSubNavItem[] }> = [
   {
-    group: "开发与审阅",
+    groupKey: "globalSearch.workspaceGroup.devAndReview",
+    get group() {
+      return t("globalSearch.workspaceGroup.devAndReview");
+    },
     items: [
-      { id: "overview", tab: "overview", label: "工作区概览", subtitle: "当前焦点目标、Git 状态与快速入口", keywords: ["overview", "概览", "状态", "分支"] },
-      { id: "planning", tab: "planning", label: "任务与验收", subtitle: "目标（Goal）、计划（Plan）步骤进度与人工验收", keywords: ["planning", "任务", "计划", "目标", "验收", "goal", "plan"] },
-      { id: "changes", tab: "changes", label: "代码变更审阅", subtitle: "工作树未提交文件与 AI 修改前后 Diff 快照对比", keywords: ["changes", "变更", "diff", "git", "代码审查", "review"] },
-      { id: "history", tab: "history", label: "历史会话上下文", subtitle: "历史检查点归档与跨会话上下文注入选择", keywords: ["history", "历史", "会话", "checkpoint", "上下文"] },
-      { id: "diagnostics", tab: "diagnostics", label: "运行诊断日志", subtitle: "工作区运行时事件流与终端异常排查", keywords: ["diagnostics", "诊断", "日志", "log", "报错", "错误"] },
+      makeWorkspaceItem({
+        id: "overview",
+        tab: "overview",
+        labelKey: "globalSearch.workspace.overview.label",
+        subtitleKey: "globalSearch.workspace.overview.subtitle",
+        keywordsKey: "globalSearch.workspace.overview.keywords",
+        keywords: ["overview"],
+      }),
+      makeWorkspaceItem({
+        id: "planning",
+        tab: "planning",
+        labelKey: "globalSearch.workspace.planning.label",
+        subtitleKey: "globalSearch.workspace.planning.subtitle",
+        keywordsKey: "globalSearch.workspace.planning.keywords",
+        keywords: ["planning", "goal", "plan"],
+      }),
+      makeWorkspaceItem({
+        id: "changes",
+        tab: "changes",
+        labelKey: "globalSearch.workspace.changes.label",
+        subtitleKey: "globalSearch.workspace.changes.subtitle",
+        keywordsKey: "globalSearch.workspace.changes.keywords",
+        keywords: ["changes", "diff", "git", "review"],
+      }),
+      makeWorkspaceItem({
+        id: "history",
+        tab: "history",
+        labelKey: "globalSearch.workspace.history.label",
+        subtitleKey: "globalSearch.workspace.history.subtitle",
+        keywordsKey: "globalSearch.workspace.history.keywords",
+        keywords: ["history", "checkpoint"],
+      }),
+      makeWorkspaceItem({
+        id: "diagnostics",
+        tab: "diagnostics",
+        labelKey: "globalSearch.workspace.diagnostics.label",
+        subtitleKey: "globalSearch.workspace.diagnostics.subtitle",
+        keywordsKey: "globalSearch.workspace.diagnostics.keywords",
+        keywords: ["diagnostics", "log"],
+      }),
     ],
   },
   {
-    group: "工作区配置",
+    groupKey: "globalSearch.workspaceGroup.config",
+    get group() {
+      return t("globalSearch.workspaceGroup.config");
+    },
     items: [
-      { id: "settings-project", tab: "settings", panel: "project", label: "项目信息与保护", subtitle: "显示名称、目录路径、高风险文件保护与移除工作区", keywords: ["项目", "路径", "名称", "高风险", "保护", "删除", "提示词", "chatgpt"] },
-      { id: "settings-policy", tab: "settings", panel: "policy", label: "执行权限与命令", subtitle: "工具档位、权限覆盖、命令白名单、PATH 与本地脚本", keywords: ["权限", "白名单", "命令", "path", "脚本", "档位", "compact"] },
-      { id: "settings-context", tab: "settings", panel: "context", label: "AI 指令与历史记录", subtitle: "工作区专属规则、技能来源扫描与历史记录开关", keywords: ["ai 指令", "技能", "skills", "扫描", "记录历史"] },
+      makeWorkspaceItem({
+        id: "settings-project",
+        tab: "settings",
+        panel: "project",
+        labelKey: "globalSearch.workspace.settingsProject.label",
+        subtitleKey: "globalSearch.workspace.settingsProject.subtitle",
+        keywordsKey: "globalSearch.workspace.settingsProject.keywords",
+        keywords: ["chatgpt"],
+      }),
+      makeWorkspaceItem({
+        id: "settings-policy",
+        tab: "settings",
+        panel: "policy",
+        labelKey: "globalSearch.workspace.settingsPolicy.label",
+        subtitleKey: "globalSearch.workspace.settingsPolicy.subtitle",
+        keywordsKey: "globalSearch.workspace.settingsPolicy.keywords",
+        keywords: ["path", "compact"],
+      }),
+      makeWorkspaceItem({
+        id: "settings-context",
+        tab: "settings",
+        panel: "context",
+        labelKey: "globalSearch.workspace.settingsContext.label",
+        subtitleKey: "globalSearch.workspace.settingsContext.subtitle",
+        keywordsKey: "globalSearch.workspace.settingsContext.keywords",
+        keywords: ["skills"],
+      }),
     ],
   },
 ];
@@ -260,6 +412,14 @@ export function resolveActiveSettingsItemId(section: string, panel?: string): st
   return "general";
 }
 
+function isCategory(entry: GlobalSearchEntry, key: "search.category.workspaces" | "search.category.settings" | "search.category.pagesAndActions"): boolean {
+  return entry.category === en[key] || entry.category === zhCN[key] || entry.category === key;
+}
+
+function isOverviewBadge(entry: GlobalSearchEntry): boolean {
+  return entry.badge === en["globalSearch.badge.overview"] || entry.badge === zhCN["globalSearch.badge.overview"];
+}
+
 export function buildGlobalSearchEntries(
   workspaces: WorkspaceProfile[],
   options: { canCompact?: boolean } = {},
@@ -267,38 +427,74 @@ export function buildGlobalSearchEntries(
   const entries: GlobalSearchEntry[] = [
     {
       id: "page-dashboard",
-      category: "页面与操作",
-      title: "工作台总览",
-      subtitle: "查看当前焦点任务、待验收事项与全部工作区卡片",
-      keywords: ["首页", "总览", "dashboard", "home", "工作台"],
-      badge: "页面",
+      category: t("search.category.pagesAndActions"),
+      title: t("globalSearch.page.dashboard.title"),
+      subtitle: t("globalSearch.page.dashboard.subtitle"),
+      titleKey: "globalSearch.page.dashboard.title",
+      subtitleKey: "globalSearch.page.dashboard.subtitle",
+      keywordKeys: ["globalSearch.page.dashboard.keywords"],
+      keys: [
+        "globalSearch.page.dashboard.title",
+        "globalSearch.page.dashboard.subtitle",
+        "globalSearch.page.dashboard.keywords",
+        "globalSearch.badge.page",
+      ],
+      keywords: ["dashboard", "home"],
+      badge: t("globalSearch.badge.page"),
       to: { path: "/" },
     },
     {
       id: "page-audit",
-      category: "页面与操作",
-      title: "工具调用审计",
-      subtitle: "检索全局工具调用记录、耗时、跨机路由与清理策略",
-      keywords: ["审计", "日志", "audit", "log", "调用记录", "历史调用"],
-      badge: "页面",
+      category: t("search.category.pagesAndActions"),
+      title: t("globalSearch.page.audit.title"),
+      subtitle: t("globalSearch.page.audit.subtitle"),
+      titleKey: "globalSearch.page.audit.title",
+      subtitleKey: "globalSearch.page.audit.subtitle",
+      keywordKeys: ["globalSearch.page.audit.keywords"],
+      keys: [
+        "globalSearch.page.audit.title",
+        "globalSearch.page.audit.subtitle",
+        "globalSearch.page.audit.keywords",
+        "globalSearch.badge.page",
+      ],
+      keywords: ["audit", "log"],
+      badge: t("globalSearch.badge.page"),
       to: { path: "/audit" },
     },
     {
       id: "action-add-workspace",
-      category: "页面与操作",
-      title: "添加新工作区…",
-      subtitle: "选择本地代码仓库目录并注册到 Coding Tools MCP",
-      keywords: ["添加", "新增", "新建", "导入", "workspace", "项目", "仓库"],
-      badge: "操作",
+      category: t("search.category.pagesAndActions"),
+      title: t("globalSearch.action.addWorkspace.title"),
+      subtitle: t("globalSearch.action.addWorkspace.subtitle"),
+      titleKey: "globalSearch.action.addWorkspace.title",
+      subtitleKey: "globalSearch.action.addWorkspace.subtitle",
+      keywordKeys: ["globalSearch.action.addWorkspace.keywords"],
+      keys: [
+        "globalSearch.action.addWorkspace.title",
+        "globalSearch.action.addWorkspace.subtitle",
+        "globalSearch.action.addWorkspace.keywords",
+        "globalSearch.badge.action",
+      ],
+      keywords: ["workspace"],
+      badge: t("globalSearch.badge.action"),
       action: "add-workspace",
     },
     {
       id: "action-toggle-theme",
-      category: "页面与操作",
-      title: "切换浅色 / 深色外观模式",
-      subtitle: "立即切换全局雾面毛玻璃深浅色主题",
-      keywords: ["深色", "浅色", "暗黑", "夜间", "dark", "light", "theme", "主题切换"],
-      badge: "操作",
+      category: t("search.category.pagesAndActions"),
+      title: t("globalSearch.action.toggleTheme.title"),
+      subtitle: t("globalSearch.action.toggleTheme.subtitle"),
+      titleKey: "globalSearch.action.toggleTheme.title",
+      subtitleKey: "globalSearch.action.toggleTheme.subtitle",
+      keywordKeys: ["globalSearch.action.toggleTheme.keywords"],
+      keys: [
+        "globalSearch.action.toggleTheme.title",
+        "globalSearch.action.toggleTheme.subtitle",
+        "globalSearch.action.toggleTheme.keywords",
+        "globalSearch.badge.action",
+      ],
+      keywords: ["dark", "light", "theme"],
+      badge: t("globalSearch.badge.action"),
       action: "toggle-theme",
     },
   ];
@@ -306,23 +502,38 @@ export function buildGlobalSearchEntries(
   if (options.canCompact) {
     entries.push({
       id: "action-compact-ui",
-      category: "页面与操作",
-      title: "进入轻量驻留（释放主窗口界面内存）",
-      subtitle: "关闭界面窗口并在 macOS 菜单栏保持后台 MCP 服务运行",
-      keywords: ["轻量驻留", "后台", "菜单栏", "托盘", "compact", "省内存"],
-      badge: "操作",
+      category: t("search.category.pagesAndActions"),
+      title: t("globalSearch.action.compactUi.title"),
+      subtitle: t("globalSearch.action.compactUi.subtitle"),
+      titleKey: "globalSearch.action.compactUi.title",
+      subtitleKey: "globalSearch.action.compactUi.subtitle",
+      keywordKeys: ["globalSearch.action.compactUi.keywords"],
+      keys: [
+        "globalSearch.action.compactUi.title",
+        "globalSearch.action.compactUi.subtitle",
+        "globalSearch.action.compactUi.keywords",
+        "globalSearch.badge.action",
+      ],
+      keywords: ["compact"],
+      badge: t("globalSearch.badge.action"),
       action: "compact-ui",
     });
   }
 
   for (const group of SETTINGS_SIDEBAR_GROUPS) {
     for (const item of group.items) {
+      const keys: MessageKey[] = [item.labelKey, item.subtitleKey, item.keywordsKey];
+      if (group.groupKey) keys.push(group.groupKey);
       entries.push({
         id: `settings-${item.id}`,
-        category: "设置页面",
+        category: t("search.category.settings"),
         title: item.label,
         subtitle: item.subtitle,
-        keywords: [group.group, ...item.keywords],
+        titleKey: item.labelKey,
+        subtitleKey: item.subtitleKey,
+        keywordKeys: [item.keywordsKey],
+        keys,
+        keywords: [...item.keywords],
         badge: group.group,
         to: {
           path: `/settings/${item.section}`,
@@ -335,11 +546,13 @@ export function buildGlobalSearchEntries(
   for (const ws of workspaces) {
     entries.push({
       id: `ws-${ws.id}`,
-      category: "工作区",
+      category: t("search.category.workspaces"),
       title: ws.name,
       subtitle: ws.path,
-      keywords: [ws.name, ws.path, "workspace", "工作区", "项目"],
-      badge: "概览",
+      keywordKeys: ["globalSearch.workspace.keywords"],
+      keys: ["globalSearch.workspace.keywords", "globalSearch.badge.overview"],
+      keywords: [ws.name, ws.path, "workspace"],
+      badge: t("globalSearch.badge.overview"),
       to: { path: `/workspace/${ws.id}/overview` },
     });
 
@@ -348,10 +561,14 @@ export function buildGlobalSearchEntries(
         if (sub.id === "overview") continue;
         entries.push({
           id: `ws-${ws.id}-${sub.id}`,
-          category: "工作区",
+          category: t("search.category.workspaces"),
           title: `${ws.name} · ${sub.label}`,
-          subtitle: `${sub.subtitle}（${ws.path}）`,
-          keywords: [ws.name, ws.path, sub.label, ...sub.keywords],
+          subtitle: `${sub.subtitle} (${ws.path})`,
+          titleKey: sub.labelKey,
+          subtitleKey: sub.subtitleKey,
+          keywordKeys: [sub.keywordsKey],
+          keys: [sub.labelKey, sub.subtitleKey, sub.keywordsKey, group.groupKey],
+          keywords: [ws.name, ws.path, ...sub.keywords],
           badge: group.group,
           to: {
             path: `/workspace/${ws.id}/${sub.tab}`,
@@ -381,14 +598,26 @@ const BASIC_SETTINGS_IDS = new Set(["gateway", "gemini", "lan", "lan-peers", "ge
 
 export function settingsNavigationGroups(showAdvanced: boolean, activeId: string, rawQuery = ""): SettingsNavGroup[] {
   const query = rawQuery.trim().toLowerCase();
-  const all = SETTINGS_SIDEBAR_GROUPS.flatMap(group => group.items);
-  const matches = (item: SettingsNavItem) => !query || [item.label, item.subtitle, ...item.keywords].some(value => value.toLowerCase().includes(query));
-  const basic = all.filter(item => BASIC_SETTINGS_IDS.has(item.id) && matches(item));
-  const advanced = SETTINGS_SIDEBAR_GROUPS.map(group => ({
+  const all = SETTINGS_SIDEBAR_GROUPS.flatMap((group) => group.items);
+  const matches = (item: SettingsNavItem) =>
+    !query ||
+    [
+      item.label,
+      item.subtitle,
+      ...item.keywords,
+      ...bilingualTexts(item.labelKey),
+      ...bilingualTexts(item.subtitleKey),
+      ...bilingualTexts(item.keywordsKey),
+    ].some((value) => value.toLowerCase().includes(query));
+  const basic = all.filter((item) => BASIC_SETTINGS_IDS.has(item.id) && matches(item));
+  const advanced = SETTINGS_SIDEBAR_GROUPS.map((group) => ({
+    groupKey: group.groupKey,
     group: group.group,
-    items: group.items.filter(item => !BASIC_SETTINGS_IDS.has(item.id) && matches(item) && (showAdvanced || !!query || item.id === activeId)),
-  })).filter(group => group.items.length);
-  return [...(basic.length ? [{ group: "常用设置", items: basic }] : []), ...advanced];
+    items: group.items.filter(
+      (item) => !BASIC_SETTINGS_IDS.has(item.id) && matches(item) && (showAdvanced || !!query || item.id === activeId),
+    ),
+  })).filter((group) => group.items.length);
+  return [...(basic.length ? [{ group: t("globalSearch.settingsGroup.common"), items: basic }] : []), ...advanced];
 }
 
 export function filterGlobalSearchEntries(
@@ -401,8 +630,8 @@ export function filterGlobalSearchEntries(
     // Default zero-query view: top quick pages/actions + primary workspaces + top settings
     const primary = entries.filter(
       (item) =>
-        item.category === "页面与操作" ||
-        (item.category === "工作区" && item.badge === "概览") ||
+        isCategory(item, "search.category.pagesAndActions") ||
+        (isCategory(item, "search.category.workspaces") && isOverviewBadge(item)) ||
         DEFAULT_FEATURED_SETTINGS_IDS.has(item.id),
     );
     return primary.slice(0, limit);
@@ -417,16 +646,16 @@ export function filterGlobalSearchEntries(
 
     let score = 0;
     for (const token of tokens) {
-      if (idx.titleLower === token) score += 120;
-      else if (idx.titleLower.startsWith(token)) score += 80;
-      else if (idx.titleLower.includes(token)) score += 50;
+      if (idx.titleVariants.some((value) => value === token)) score += 120;
+      else if (idx.titleVariants.some((value) => value.startsWith(token))) score += 80;
+      else if (idx.titleVariants.some((value) => value.includes(token))) score += 50;
       if (idx.kwExact.has(token)) score += 60;
       else if (idx.kwJoined.includes(token)) score += 30;
-      if (idx.subLower.includes(token)) score += 15;
+      if (idx.subVariants.some((value) => value.includes(token))) score += 15;
     }
     // Prefer primary workspace overview over deep sub-tabs when query only names the workspace
-    if (entry.category === "工作区" && entry.badge === "概览") score += 12;
-    if (entry.category === "设置页面") score += 8;
+    if (isCategory(entry, "search.category.workspaces") && isOverviewBadge(entry)) score += 12;
+    if (isCategory(entry, "search.category.settings")) score += 8;
 
     scored.push({ entry, score });
   }

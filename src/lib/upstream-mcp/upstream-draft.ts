@@ -3,6 +3,7 @@ import type {
   UpstreamSecretPatch,
   UpstreamServerConfig,
 } from "$lib/api/upstream-mcp";
+import { t } from "../i18n";
 
 export interface KeyValueDraftRow {
   key: string;
@@ -269,14 +270,14 @@ export function transportLabel(kind: string): string {
 export function upstreamStatusForPill(status: string): { status: string; label: string } {
   switch (status) {
     case "connected":
-      return { status: "running", label: "已连接" };
+      return { status: "running", label: t("upstream.status.connected") };
     case "connecting":
-      return { status: "starting", label: "连接中" };
+      return { status: "starting", label: t("upstream.status.connecting") };
     case "error":
-      return { status: "error", label: "异常" };
+      return { status: "error", label: t("upstream.status.error") };
     case "disabled":
-      return { status: "stopped", label: "已停用" };
+      return { status: "stopped", label: t("upstream.status.disabled") };
     default:
-      return { status: "idle", label: "待命（懒启动）" };
+      return { status: "idle", label: t("upstream.status.idle") };
   }
 }

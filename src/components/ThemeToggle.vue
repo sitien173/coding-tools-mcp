@@ -2,6 +2,7 @@
 import { Moon, Sun } from "@lucide/vue";
 import { onMounted, onUnmounted, ref } from "vue";
 import { APP_EVENTS } from "$lib/events";
+import { t } from "$lib/i18n";
 
 const dark = ref(false);
 
@@ -42,8 +43,8 @@ onUnmounted(() => {
   <button
     type="button"
     class="ui-icon-button"
-    :aria-label="dark ? '切换到浅色模式' : '切换到深色模式'"
-    :title="dark ? '切换到浅色模式' : '切换到深色模式'"
+    :aria-label="dark ? t('theme.switchToLight') : t('theme.switchToDark')"
+    :title="dark ? t('theme.switchToLight') : t('theme.switchToDark')"
     @click="applyTheme(!dark)"
   >
     <Sun v-if="dark" :size="14" />

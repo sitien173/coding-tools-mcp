@@ -163,9 +163,10 @@
         "src/components/settings/UpstreamImportModal.vue",
         "src/components/settings/UpstreamServerEditorModal.vue",
         "src/components/settings/UpstreamServerListCard.vue",
-        "src/views/ComponentGalleryView.vue"
+        "src/views/ComponentGalleryView.vue",
+        "src/views/settings/GeneralSettingsView.vue"
       ],
-      "count": 5
+      "count": 6
     },
     {
       "name": "SelectField",

@@ -2,7 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { CornerDownLeft, FolderGit2, Layers, Search, SlidersHorizontal, X } from "@lucide/vue";
 import type { GlobalSearchEntry, SearchCategory } from "$lib/global-search";
+import { t } from "$lib/i18n";
 import { searchShortcutLabel } from "$lib/platform";
+import { en } from "$src/locales/en";
+import { zhCN } from "$src/locales/zh-CN";
 
 const props = defineProps<{
   open: boolean;
@@ -30,12 +33,40 @@ function focusableElements(): HTMLElement[] {
   ];
 }
 
+type SearchCategoryKey =
+  | "search.category.workspaces"
+  | "search.category.settings"
+  | "search.category.pagesAndActions";
+
+function categoryKey(category: SearchCategory): SearchCategoryKey {
+  const value = String(category);
+  if (
+    value === zhCN["search.category.workspaces"] ||
+    value === en["search.category.workspaces"] ||
+    value === "search.category.workspaces"
+  ) {
+    return "search.category.workspaces";
+  }
+  if (
+    value === zhCN["search.category.settings"] ||
+    value === en["search.category.settings"] ||
+    value === "search.category.settings"
+  ) {
+    return "search.category.settings";
+  }
+  return "search.category.pagesAndActions";
+}
+
 const groupedEntries = computed(() => {
-  const order: SearchCategory[] = ["工作区", "设置页面", "页面与操作"];
-  const groups: Array<{ category: SearchCategory; items: Array<{ entry: GlobalSearchEntry; flatIndex: number }> }> = [];
+  const order: SearchCategoryKey[] = [
+    "search.category.workspaces",
+    "search.category.settings",
+    "search.category.pagesAndActions",
+  ];
+  const groups: Array<{ category: SearchCategoryKey; items: Array<{ entry: GlobalSearchEntry; flatIndex: number }> }> = [];
   let cursor = 0;
   for (const cat of order) {
-    const matched = props.entries.filter((e) => e.category === cat);
+    const matched = props.entries.filter((e) => categoryKey(e.category) === cat);
     if (!matched.length) continue;
     groups.push({
       category: cat,
@@ -110,9 +141,9 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-function categoryIcon(category: SearchCategory) {
-  if (category === "工作区") return FolderGit2;
-  if (category === "设置页面") return SlidersHorizontal;
+function categoryIcon(category: SearchCategoryKey) {
+  if (category === "search.category.workspaces") return FolderGit2;
+  if (category === "search.category.settings") return SlidersHorizontal;
   return Layers;
 }
 </script>
@@ -128,7 +159,7 @@ function categoryIcon(category: SearchCategory) {
         ref="dialogRef"
         role="dialog"
         aria-modal="true"
-        aria-label="全局搜索与快捷跳转"
+        :aria-label="t('search.dialog.ariaLabel')"
         tabindex="-1"
         class="ui-overlay w-full max-w-[640px] overflow-hidden outline-none"
         @keydown="handleKeydown"
@@ -140,15 +171,15 @@ function categoryIcon(category: SearchCategory) {
             ref="inputRef"
             v-model="query"
             type="text"
-            aria-label="全局搜索"
-            placeholder="搜索工作区、设置项（如：端口、Gemini、局域网、白名单、代理）或页面…"
+            :aria-label="t('search.input.ariaLabel')"
+            :placeholder="t('search.input.placeholder')"
             class="h-7 min-w-0 flex-1 bg-transparent text-[14.5px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
           />
           <button
             v-if="query"
             type="button"
             class="ui-icon-button h-6 w-6"
-            aria-label="清空关键词"
+            :aria-label="t('search.input.clearAria')"
             @click="query = ''; inputRef?.focus()"
           >
             <X :size="13" />
@@ -161,13 +192,13 @@ function categoryIcon(category: SearchCategory) {
         <!-- Grouped Results -->
         <div class="max-h-[58vh] overflow-y-auto p-2.5">
           <div v-if="!groupedEntries.length" class="py-12 text-center">
-            <p class="text-sm font-medium text-[var(--ui-text-secondary)]">未找到与「{{ query }}」匹配的页面或设置</p>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">试试搜索：端口、Gemini、局域网、密钥、代理、白名单、Computer Use 或工作区名称</p>
+            <p class="text-sm font-medium text-[var(--ui-text-secondary)]">{{ t("search.empty.title", { query }) }}</p>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("search.empty.hint") }}</p>
           </div>
 
           <div v-for="group in groupedEntries" :key="group.category" class="mb-3 last:mb-0">
             <div class="px-3 pb-1.5 pt-1 text-[11px] font-semibold tracking-wider text-[var(--ui-text-muted)]">
-              {{ group.category }}
+              {{ t(group.category) }}
             </div>
             <div class="space-y-0.5">
               <button
@@ -220,7 +251,7 @@ function categoryIcon(category: SearchCategory) {
                       : 'text-[var(--ui-text-muted)] opacity-60'
                   "
                 >
-                  <CornerDownLeft :size="11" /> 直达
+                  <CornerDownLeft :size="11" /> {{ t("search.result.open") }}
                 </span>
               </button>
             </div>
@@ -230,11 +261,11 @@ function categoryIcon(category: SearchCategory) {
         <!-- Footer Shortcuts Hint -->
         <div class="flex items-center justify-between border-t border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-4 py-2 text-[11px] text-[var(--ui-text-muted)]">
           <div class="flex items-center gap-3">
-            <span><kbd class="font-mono">↑↓</kbd> 选择</span>
-            <span><kbd class="font-mono">↵</kbd> 直达页面</span>
-            <span><kbd class="font-mono">ESC</kbd> 关闭</span>
+            <span><kbd class="font-mono">↑↓</kbd> {{ t("search.footer.select") }}</span>
+            <span><kbd class="font-mono">↵</kbd> {{ t("search.footer.open") }}</span>
+            <span><kbd class="font-mono">ESC</kbd> {{ t("search.footer.close") }}</span>
           </div>
-          <span>全站任意位置按 <kbd class="font-mono">{{ searchShortcutLabel }}</kbd> 唤起</span>
+          <span>{{ t("search.footer.shortcutPrefix") }}<kbd class="font-mono">{{ searchShortcutLabel }}</kbd>{{ t("search.footer.shortcutSuffix") }}</span>
         </div>
       </div>
     </div>

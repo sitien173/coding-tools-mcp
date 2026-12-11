@@ -9,6 +9,7 @@ import TextField from "../ui/TextField.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import ChatGptSessionPrompt from "./ChatGptSessionPrompt.vue";
 import SaveBar from "../ui/SaveBar.vue";
+import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { showToast } from "$lib/stores/toast";
 import type { WorkspaceProfile } from "$lib/types";
@@ -48,7 +49,7 @@ async function choosePath() {
     const result = await open({ directory: true, multiple: false, defaultPath: draft.path });
     if (result && !Array.isArray(result)) draft.path = result;
   } catch (error) {
-    showToast(String(error), { title: "选择目录失败", kind: "error" });
+    showToast(String(error), { title: t("workspace.settings.chooseDirFailed"), kind: "error" });
   }
 }
 
@@ -56,11 +57,11 @@ async function save() {
   if (saving.value || !dirty.value) return false;
   const name = draft.name.trim();
   if (!name) {
-    saveError.value = "工作区名称不能为空";
+    saveError.value = t("workspace.settings.nameRequired");
     return false;
   }
   if (!draft.path.trim()) {
-    saveError.value = "请选择项目目录";
+    saveError.value = t("workspace.settings.pathRequired");
     return false;
   }
   saveError.value = "";
@@ -69,7 +70,7 @@ async function save() {
     await props.onSave({ name, path: draft.path, allowHighRiskWrites: draft.allowHighRiskWrites });
     draft.name = name;
     highRiskConfirmOpen.value = false;
-    showToast("工作区设置已保存", { kind: "success" });
+    showToast(t("workspace.settings.savedToast"), { kind: "success" });
     return true;
   } catch (error) {
     saveError.value = String(error);
@@ -89,9 +90,9 @@ function requestSave() {
   void save();
 }
 
-useUnsavedChanges("工作区信息与仓库保护", dirty, async () => {
+useUnsavedChanges(() => t("workspace.settings.unsavedLabel"), dirty, async () => {
   if (enablingHighRiskWrites.value) {
-    throw new Error("请取消离开，在工作区设置中确认开启高风险文件写入后再保存。");
+    throw new Error(t("workspace.settings.highRiskSaveBlocked"));
   }
   return save();
 });
@@ -106,8 +107,8 @@ useUnsavedChanges("工作区信息与仓库保护", dirty, async () => {
     <GlassCard>
       <div class="ui-section-heading">
         <div>
-          <h2>基本信息与仓库保护</h2>
-          <p>工作区显示名称、本地路径及受保护配置文件的写入门禁。</p>
+          <h2>{{ t("workspace.settings.basicTitle") }}</h2>
+          <p>{{ t("workspace.settings.basicDesc") }}</p>
         </div>
       </div>
 
@@ -115,29 +116,29 @@ useUnsavedChanges("工作区信息与仓库保护", dirty, async () => {
         <div class="ui-two-col items-end">
           <TextField
             v-model="draft.name"
-            label="工作区显示名称"
+            :label="t('workspace.settings.nameLabel')"
             :disabled="saving"
             :error="saveError && !draft.name.trim() ? saveError : undefined"
           />
           <div class="flex items-end gap-2">
             <div class="min-w-0 flex-1">
-              <TextField v-model="draft.path" label="本地项目根目录" :disabled="saving" />
+              <TextField v-model="draft.path" :label="t('workspace.settings.pathLabel')" :disabled="saving" />
             </div>
             <BaseButton class="mb-0.5" :disabled="saving" variant="secondary" @click="choosePath">
-              <FolderInput :size="14" /> 选择目录
+              <FolderInput :size="14" /> {{ t("workspace.settings.chooseDir") }}
             </BaseButton>
           </div>
         </div>
 
         <div class="ui-inset p-4">
           <div class="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-warning)]">
-            <ShieldAlert :size="14" /> 关键配置文件保护策略
+            <ShieldAlert :size="14" /> {{ t("workspace.settings.protectionTitle") }}
           </div>
           <ToggleSwitch
             v-model="draft.allowHighRiskWrites"
             :disabled="saving"
-            label="允许 AI 修改高风险仓库文件"
-            description="开启后允许 Patch 修改 .github/**、依赖清单/锁文件、构建配置、README/LICENSE 等受保护文件；删除高风险文件仍需确认，.git/** 永远不可写。"
+            :label="t('workspace.settings.allowHighRiskLabel')"
+            :description="t('workspace.settings.allowHighRiskDesc')"
           />
         </div>
 
@@ -152,22 +153,22 @@ useUnsavedChanges("工作区信息与仓库保护", dirty, async () => {
             <Trash2 :size="17" />
           </div>
           <div class="min-w-0">
-            <h2 class="text-base font-semibold">移除工作区</h2>
-            <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">仅从 Coding Tools MCP 注册表中移除此工作区，磁盘上的源代码与 Git 仓库完好保留。</p>
+            <h2 class="text-base font-semibold">{{ t("workspace.settings.removeTitle") }}</h2>
+            <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">{{ t("workspace.settings.removeDesc") }}</p>
           </div>
         </div>
         <BaseButton variant="danger" size="sm" @click="$emit('delete')">
-          <Trash2 :size="14" /> 移除工作区
+          <Trash2 :size="14" /> {{ t("workspace.settings.removeTitle") }}
         </BaseButton>
       </div>
     </GlassCard>
 
     <ConfirmDialog
       :open="highRiskConfirmOpen"
-      title="开启高风险文件写入"
-      message="确定允许 AI 修改当前工作区的高风险仓库文件？"
-      detail="开启后可修改 .github/**、依赖清单/锁文件、构建配置、README/LICENSE 等受保护文件；删除高风险文件仍需显式确认，.git/** 仍保持不可写。"
-      confirm-text="确认开启"
+      :title="t('workspace.settings.highRiskConfirmTitle')"
+      :message="t('workspace.settings.highRiskConfirmMessage')"
+      :detail="t('workspace.settings.highRiskConfirmDetail')"
+      :confirm-text="t('workspace.settings.highRiskConfirmBtn')"
       severity="danger"
       :busy="saving"
       @confirm="save"

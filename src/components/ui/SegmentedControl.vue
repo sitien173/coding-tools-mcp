@@ -1,10 +1,12 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{
+import { t } from "$lib/i18n";
+
+const props = defineProps<{
   items: Array<{ value: string; label: string }>;
   modelValue: string;
   ariaLabel?: string;
   disabled?: boolean;
-}>(), { ariaLabel: "选项切换" });
+}>();
 
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 
@@ -24,7 +26,7 @@ function handleKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div class="ui-options inline-flex max-w-full" role="radiogroup" aria-orientation="horizontal" :aria-label="ariaLabel">
+  <div class="ui-options inline-flex max-w-full" role="radiogroup" aria-orientation="horizontal" :aria-label="ariaLabel ?? t('common.optionSwitch')">
     <button
       v-for="(item, index) in items"
       :key="item.value"

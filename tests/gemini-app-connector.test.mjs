@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { loadTs } from "./helpers/load-ts.mjs";
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-const helperSource = await source("src/lib/gemini-connector.ts");
-const compiled = ts.transpileModule(helperSource, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const {
   assessGeminiConnection, assessGeminiLocalConnection,
   validGeminiMcpEndpoint, validGeminiLocalEndpoint, geminiLocalCommand,
   GEMINI_DEVELOPER_MODE_URL, GEMINI_LOCAL_DEFAULT_BIN, GEMINI_LOCAL_AUTH_FILE,
-} =
-  await import(`data:text/javascript,${encodeURIComponent(compiled)}`);
+} = await loadTs("src/lib/gemini-connector.ts");
+const { en } = await loadTs("src/locales/en.ts");
+const { zhCN } = await loadTs("src/locales/zh-CN.ts");
+const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
 
 function input(overrides = {}) {
   return {
@@ -42,7 +40,8 @@ test("Gemini endpoint only allows public HTTPS /mcp without secrets or fragments
     "https://mcp.example.com/mcp?access_token=secret",
     "https://mcp.example.com/mcp#secret",
     "https://mcp.example.com/other",
-    "尚未配置",
+    en["settings.gateway.publicEndpointUnconfigured"],
+    zhCN["settings.gateway.publicEndpointUnconfigured"],
   ]) {
     assert.equal(validGeminiMcpEndpoint(endpoint), false, endpoint);
   }
@@ -99,6 +98,24 @@ test("Gemini ready is a preflight result requiring OAuth, running MCP and verifi
   assert.equal(assessGeminiConnection(input({ endpoint: "http://127.0.0.1/mcp" })).canCopy, false);
   assert.match(assessGeminiConnection(input({ authType: "bearer" })).issues.join(" "), /OAuth/);
   assert.equal(GEMINI_DEVELOPER_MODE_URL, "https://gemini.google.com/devmode");
+
+  const prevLocale = locale.value;
+  try {
+    setLocale("en");
+    assert.match(
+      assessGeminiLocalConnection({ localEndpoint: "http://127.0.0.1:28765/mcp", mcpRunning: false, authType: "oauth" }).issues.join(" "),
+      /Start the Global MCP service/i,
+    );
+    assert.match(assessGeminiConnection(input({ mcpRunning: false })).issues.join(" "), /Start the Global MCP service/i);
+    setLocale("zh-CN");
+    assert.match(
+      assessGeminiLocalConnection({ localEndpoint: "http://127.0.0.1:28765/mcp", mcpRunning: false, authType: "oauth" }).issues.join(" "),
+      /请先启动 Global MCP 服务/,
+    );
+    assert.match(assessGeminiConnection(input({ mcpRunning: false })).issues.join(" "), /请先启动 Global MCP 服务/);
+  } finally {
+    setLocale(prevLocale);
+  }
 });
 
 test("Gemini UI derives connection state from global gateway and auth, without copying secrets", async () => {
@@ -112,12 +129,18 @@ test("Gemini UI derives connection state from global gateway and auth, without c
   assert.match(panel, /assessGeminiConnection/);
   assert.match(panel, /assessGeminiLocalConnection/);
   assert.match(panel, /prepareGeminiLocalBridge/);
-  assert.match(panel, /Local MCP/);
+  assert.match(panel, /t\(['"]gemini\.mode\.local['"]\)/);
+  assert.match(en["gemini.mode.local"], /Local MCP/);
+  assert.match(zhCN["gemini.mode.local"], /Local MCP/);
   assert.match(panel, /copyLocalCommand/);
   assert.match(panel, /mcp-stdio/);
   assert.match(panel, /navigator\.clipboard\.writeText\(props\.endpoint\)/);
-  assert.match(panel, /账号已完成授权/);
-  assert.match(panel, /Connected Apps/);
+  assert.match(panel, /t\(['"]gemini\.cloud\.preflightPassedHint['"]\)/);
+  assert.match(en["gemini.cloud.preflightPassedHint"], /not mean your Gemini account is authorized/i);
+  assert.match(zhCN["gemini.cloud.preflightPassedHint"], /账号已完成授权/);
+  assert.match(panel, /t\(['"]gemini\.cloud\.step2['"]\)/);
+  assert.match(en["gemini.cloud.step2"], /Connected Apps/);
+  assert.match(zhCN["gemini.cloud.step2"], /Connected Apps/);
   assert.doesNotMatch(panel, /getSharedSecret|oauth_client_secret|bearer_token/);
 });
 

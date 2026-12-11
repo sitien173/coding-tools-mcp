@@ -1,4 +1,5 @@
 import { computed, onUnmounted, ref, type Ref } from "vue";
+import { t } from "./i18n";
 type DraftLabel = string | (() => string);
 interface Draft {
     label: DraftLabel;
@@ -33,7 +34,7 @@ export async function resolveUnsavedChanges(action: "save" | "discard" | "cancel
         try {
             for (const draft of drafts.values()) {
                 if (draft.dirty.value && await draft.save() === false) {
-                    unsavedError.value = `${resolveLabel(draft.label)} 保存失败。输入已保留，可以重试或取消离开查看字段错误。`;
+                    unsavedError.value = t("unsaved.error.saveFailed", { label: resolveLabel(draft.label) });
                     return;
                 }
             }
@@ -43,7 +44,7 @@ export async function resolveUnsavedChanges(action: "save" | "discard" | "cancel
             return;
         }
         if (hasUnsavedChanges.value) {
-            unsavedError.value = "仍有未保存的更改，请完成保存或放弃。";
+            unsavedError.value = t("unsaved.error.stillDirty");
             return;
         }
     }

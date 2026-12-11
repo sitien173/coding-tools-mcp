@@ -6,6 +6,7 @@ import GlassCard from "$src/components/ui/GlassCard.vue";
 import StatusPill from "$src/components/ui/StatusPill.vue";
 import WorkspaceRowMenu from "./WorkspaceRowMenu.vue";
 import type { DashboardWorkspaceRow } from "$lib/dashboard-types";
+import { t } from "$lib/i18n";
 
 const workspaceLayout = defineModel<"cards" | "table">("layout", { required: true });
 const workspaceSearch = defineModel<string>("search", { required: true });
@@ -33,29 +34,29 @@ const emit = defineEmits<{
   <GlassCard>
     <div class="ui-section-heading flex-wrap">
       <div>
-        <h2>全部工作区矩阵</h2>
-        <p>支持按名称/路径搜索、置顶与变更状态筛选，独立隔离各项目的执行策略。</p>
+        <h2>{{ t("dashboard.workspaces.matrixTitle") }}</h2>
+        <p>{{ t("dashboard.workspaces.matrixDesc") }}</p>
       </div>
       <div class="ui-actions">
-        <div class="ui-options" role="group" aria-label="工作区范围筛选">
+        <div class="ui-options" role="group" :aria-label="t('dashboard.workspaces.scopeFilterAria')">
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'all' }" @click="workspaceScope = 'all'">
-            全部 ({{ totalCount }})
+            {{ t("dashboard.workspaces.scopeAll", { n: totalCount }) }}
           </button>
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'pinned' }" @click="workspaceScope = 'pinned'">
-            已置顶
+            {{ t("dashboard.workspaces.scopePinned") }}
           </button>
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'changed' }" @click="workspaceScope = 'changed'">
-            有变更
+            {{ t("dashboard.workspaces.scopeChanged") }}
           </button>
         </div>
-        <div v-if="totalCount" class="ui-options" role="group" aria-label="工作区视图切换">
+        <div v-if="totalCount" class="ui-options" role="group" :aria-label="t('dashboard.workspaces.viewToggleAria')">
           <button
             type="button"
             class="ui-options__item inline-flex items-center gap-1.5"
             :class="{ active: workspaceLayout === 'cards' }"
             @click="workspaceLayout = 'cards'"
           >
-            <LayoutGrid :size="13" /> 卡片
+            <LayoutGrid :size="13" /> {{ t("dashboard.workspaces.viewCards") }}
           </button>
           <button
             type="button"
@@ -63,11 +64,11 @@ const emit = defineEmits<{
             :class="{ active: workspaceLayout === 'table' }"
             @click="workspaceLayout = 'table'"
           >
-            <List :size="13" /> 列表
+            <List :size="13" /> {{ t("dashboard.workspaces.viewList") }}
           </button>
         </div>
         <BaseButton size="sm" @click="emit('add-workspace')">
-          <Plus :size="14" /> 添加工作区
+          <Plus :size="14" /> {{ t("shell.nav.addWorkspace") }}
         </BaseButton>
       </div>
     </div>
@@ -77,15 +78,15 @@ const emit = defineEmits<{
       <input
         v-model="workspaceSearch"
         type="text"
-        aria-label="搜索工作区"
-        placeholder="输入工作区名称、本地路径或当前任务关键词…"
+        :aria-label="t('dashboard.workspaces.searchAria')"
+        :placeholder="t('dashboard.workspaces.searchPlaceholder')"
         class="h-10 w-full rounded-full border border-[var(--ui-line-strong)] bg-[var(--ui-surface-subtle)] pl-10 pr-8 text-sm text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface-raised)] focus:shadow-[var(--focus-ring)]"
       />
       <button
         v-if="workspaceSearch"
         type="button"
         class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-        aria-label="清空搜索"
+        :aria-label="t('dashboard.workspaces.clearSearchAria')"
         @click="workspaceSearch = ''"
       >
         <X :size="14" />
@@ -94,11 +95,11 @@ const emit = defineEmits<{
 
     <EmptyState
       v-if="!filteredWorkspaces.length"
-      :title="totalCount ? '没有匹配筛选条件的工作区' : '还没有注册任何工作区'"
-      :description="totalCount ? '请清空搜索关键词或切换上方范围筛选。' : '选择一个本地代码仓库目录，即可通过 MCP 跟踪 AI 修改与任务进度。'"
+      :title="totalCount ? t('dashboard.workspaces.noMatchTitle') : t('dashboard.workspaces.emptyTitle')"
+      :description="totalCount ? t('dashboard.workspaces.noMatchDesc') : t('dashboard.workspaces.emptyDescription')"
     >
-      <BaseButton v-if="!totalCount" @click="emit('add-workspace')">添加第一个工作区</BaseButton>
-      <BaseButton v-else variant="secondary" @click="workspaceSearch = ''; workspaceScope = 'all'">重置筛选</BaseButton>
+      <BaseButton v-if="!totalCount" @click="emit('add-workspace')">{{ t("dashboard.workspaces.addFirst") }}</BaseButton>
+      <BaseButton v-else variant="secondary" @click="workspaceSearch = ''; workspaceScope = 'all'">{{ t("dashboard.workspaces.resetFilters") }}</BaseButton>
     </EmptyState>
 
     <div v-else-if="workspaceLayout === 'cards'" class="grid gap-3.5 md:grid-cols-2">
@@ -126,7 +127,7 @@ const emit = defineEmits<{
             </button>
             <StatusPill
               :status="row.query.error ? 'error' : row.query.stale ? 'unknown' : row.state?.execution.state"
-              :label="row.query.error ? '更新失败' : row.query.stale ? '数据过期' : undefined"
+              :label="row.query.error ? t('dashboard.workspaces.statusError') : row.query.stale ? t('dashboard.workspaces.statusStale') : undefined"
             />
           </div>
 
@@ -142,8 +143,8 @@ const emit = defineEmits<{
             @click="emit('open-path', `/workspace/${row.workspace.id}/changes`)"
           >
             <GitBranch :size="12" class="shrink-0" />
-            <span class="truncate">{{ row.git?.branch || "工作树" }}</span>
-            <span class="shrink-0 whitespace-nowrap font-mono text-[var(--ui-accent)]">· {{ changedCount(row) }} 变更</span>
+            <span class="truncate">{{ row.git?.branch || t("dashboard.workspaces.worktreeFallback") }}</span>
+            <span class="shrink-0 whitespace-nowrap font-mono text-[var(--ui-accent)]">· {{ t("dashboard.workspaces.changedCount", { n: changedCount(row) }) }}</span>
           </button>
 
           <WorkspaceRowMenu
@@ -152,7 +153,7 @@ const emit = defineEmits<{
             :pinned="pinnedIds.has(row.workspace.id)"
             :ordered-index="orderedIndexById.get(row.workspace.id) ?? -1"
             :ordered-length="totalCount"
-            summary-label="操作"
+            :summary-label="t('dashboard.workspaces.colActions')"
             @toggle-pin="emit('toggle-pin', $event)"
             @move="(id, dir) => emit('move', id, dir)"
             @reveal="emit('reveal', $event)"
@@ -164,11 +165,11 @@ const emit = defineEmits<{
 
     <div v-else class="ui-workspace-table">
       <div class="ui-workspace-row ui-table-heading">
-        <span>工作区名称</span>
-        <span>当前任务</span>
-        <span>执行状态</span>
-        <span>变更数</span>
-        <span>操作</span>
+        <span>{{ t("dashboard.workspaces.colName") }}</span>
+        <span>{{ t("dashboard.workspaces.colTask") }}</span>
+        <span>{{ t("dashboard.workspaces.colStatus") }}</span>
+        <span>{{ t("dashboard.workspaces.colChanges") }}</span>
+        <span>{{ t("dashboard.workspaces.colActions") }}</span>
       </div>
       <div v-for="row in filteredWorkspaces" :key="row.workspace.id" class="ui-workspace-row">
         <button class="ui-text-link inline-flex min-w-0 items-center gap-1.5" @click="emit('open-path', `/workspace/${row.workspace.id}`)">
@@ -178,7 +179,7 @@ const emit = defineEmits<{
         <span class="ui-truncate text-xs text-[var(--ui-text-secondary)]" :title="row.focus.title">{{ row.focus.title }}</span>
         <StatusPill
           :status="row.query.error ? 'error' : row.query.stale ? 'unknown' : row.state?.execution.state"
-          :label="row.query.error ? '更新失败' : row.query.stale ? '数据过期' : undefined"
+          :label="row.query.error ? t('dashboard.workspaces.statusError') : row.query.stale ? t('dashboard.workspaces.statusStale') : undefined"
         />
         <button class="ui-text-link font-mono text-xs" @click="emit('open-path', `/workspace/${row.workspace.id}/changes`)">
           {{ changedCount(row) }}
@@ -189,7 +190,7 @@ const emit = defineEmits<{
           :pinned="pinnedIds.has(row.workspace.id)"
           :ordered-index="orderedIndexById.get(row.workspace.id) ?? -1"
           :ordered-length="totalCount"
-          summary-label="更多"
+          :summary-label="t('common.more')"
           show-path-code
           @toggle-pin="emit('toggle-pin', $event)"
           @move="(id, dir) => emit('move', id, dir)"

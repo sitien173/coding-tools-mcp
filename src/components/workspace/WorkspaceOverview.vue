@@ -16,6 +16,7 @@ import {
   useWorkspaceStatus,
 } from "$lib/workspace-status-cache";
 import { openWorkspaceInIde, type DetectedIdeDto } from "$lib/api/workspaces";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { statusPresentation, taskFocus } from "$lib/ui-model";
 import type { WorkspaceProfile } from "$lib/types";
@@ -55,7 +56,7 @@ const changes = computed(() =>
 );
 const pending = computed(() => [...(planning.value?.plans ?? []), ...(planning.value?.goals ?? [])].filter((i) => i.status === "awaiting_acceptance"));
 const { copyText } = useClipboard(1600);
-const projectPrompt = computed(() => `请通过 Coding Tools MCP 进入工作区 ${props.profile.name}（workspace_id: ${props.workspaceId}），先查看项目结构和 Git 状态，不要直接修改文件，等待我的下一步任务。`);
+const projectPrompt = computed(() => t("workspace.overview.projectPrompt", { name: props.profile.name, id: props.workspaceId }));
 
 async function openIde(id: string) {
   try {
@@ -84,27 +85,27 @@ onMounted(() => {
 <template>
   <div class="ui-stack">
     <div v-if="query.error || query.stale || gitQuery.error" class="ui-banner ui-banner--warning" role="status">
-      <span>摘要{{ query.error || gitQuery.error ? "更新失败" : "已过期" }}，以下为上次数据。{{ query.error || gitQuery.error }}</span>
-      <BaseButton variant="secondary" size="sm" @click="refresh">重试</BaseButton>
+      <span>{{ query.error || gitQuery.error ? t("workspace.overview.summaryFailed", { error: query.error || gitQuery.error || "" }) : t("workspace.overview.summaryStale") }}</span>
+      <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("common.retry") }}</BaseButton>
     </div>
 
     <GlassCard>
       <div class="ui-section-heading">
-        <div><h2>开始开发</h2><p>在已连接的 AI 客户端中选择此项目，直接描述你的需求。</p></div>
+        <div><h2>{{ t("workspace.overview.startDevTitle") }}</h2><p>{{ t("workspace.overview.startDevDesc") }}</p></div>
       </div>
-      <p class="text-xs text-[var(--ui-text-secondary)]">当前权限：{{ effectivePermission === "trusted" ? "可信命令" : effectivePermission === "dangerous" ? "全命令权限（工作区）" : effectivePermission === "safe" ? "安全受限" : "待确认" }} · 原生进程执行</p>
+      <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("workspace.overview.currentPermission", { perm: effectivePermission === "trusted" ? t("workspace.overview.permTrusted") : effectivePermission === "dangerous" ? t("workspace.overview.permDangerous") : effectivePermission === "safe" ? t("workspace.overview.permSafe") : t("workspace.overview.permPending") }) }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
-        <BaseButton size="sm" @click="copyText(projectPrompt, { key: 'project-prompt', label: '项目接入提示词' })">复制项目提示词</BaseButton>
-        <BaseButton size="sm" variant="secondary" @click="router.push('/settings/connection')">连接 AI 客户端</BaseButton>
-        <BaseButton size="sm" variant="secondary" @click="emit('navigate', 'changes')">查看代码变更</BaseButton>
+        <BaseButton size="sm" @click="copyText(projectPrompt, { key: 'project-prompt', label: t('workspace.overview.projectPromptLabel') })">{{ t("workspace.overview.copyProjectPrompt") }}</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="router.push('/settings/connection')">{{ t("workspace.overview.connectClients") }}</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="emit('navigate', 'changes')">{{ t("workspace.overview.viewChanges") }}</BaseButton>
       </div>
     </GlassCard>
 
     <GlassCard v-if="pending.length || planning?.execution.last_error">
       <div class="ui-section-heading">
         <div>
-          <h2>需要优先处理</h2>
-          <p>当前项目存在待人工验收或执行异常。</p>
+          <h2>{{ t("workspace.overview.attentionTitle") }}</h2>
+          <p>{{ t("workspace.overview.attentionDesc") }}</p>
         </div>
       </div>
       <div class="space-y-1">
@@ -115,17 +116,17 @@ onMounted(() => {
           @click="router.push({ path: `/workspace/${workspaceId}/planning`, query: { item: item.id } })"
         >
           <span>
-            <strong>待验收 · {{ item.title }}</strong>
-            <small>核对变更与验证证据后确认完成</small>
+            <strong>{{ t("workspace.overview.pendingReviewTitle", { title: item.title }) }}</strong>
+            <small>{{ t("workspace.overview.pendingReviewDesc") }}</small>
           </span>
-          <span>前往验收 →</span>
+          <span>{{ t("workspace.overview.goToReview") }}</span>
         </button>
         <button v-if="planning?.execution.last_error" class="ui-list-action" @click="emit('navigate', 'diagnostics')">
           <span>
-            <strong>最近执行异常</strong>
+            <strong>{{ t("workspace.overview.recentExecIssue") }}</strong>
             <small>{{ planning.execution.last_error }}</small>
           </span>
-          <span>查看诊断 →</span>
+          <span>{{ t("workspace.overview.viewDiagnostics") }}</span>
         </button>
       </div>
     </GlassCard>
@@ -136,7 +137,7 @@ onMounted(() => {
           <span class="grid h-7 w-7 place-items-center rounded-full bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]">
             <Sparkles :size="14" />
           </span>
-          <h2>当前焦点任务</h2>
+          <h2>{{ t("workspace.overview.focusTitle") }}</h2>
         </div>
         <StatusPill
           v-if="focus.plan || focus.goal"
@@ -145,7 +146,7 @@ onMounted(() => {
         <StatusPill
           v-else
           :status="query.error || query.stale ? 'unknown' : (planning?.execution.state === 'blocked' || planning?.execution.state === 'failed' ? planning.execution.state : 'idle')"
-          :label="query.error || query.stale ? undefined : (planning?.execution.state === 'blocked' || planning?.execution.state === 'failed' ? undefined : '空闲')"
+          :label="query.error || query.stale ? undefined : (planning?.execution.state === 'blocked' || planning?.execution.state === 'failed' ? undefined : t('workspace.overview.idleLabel'))"
         />
       </div>
 
@@ -153,7 +154,7 @@ onMounted(() => {
         <h3 class="ui-focus-title">{{ focus.title }}</h3>
         <p class="ui-secondary line-clamp-2 text-sm">{{ focus.detail }}</p>
         <div v-if="focus.step" class="ui-inset mt-4 px-3.5 py-2.5 text-xs text-[var(--ui-text-secondary)]">
-          <span class="text-[var(--ui-text-muted)]">当前步骤：</span>
+          <span class="text-[var(--ui-text-muted)]">{{ t("workspace.overview.currentStepLabel") }}</span>
           <strong class="font-medium text-[var(--ui-text)]">{{ focus.step.title }}</strong>
         </div>
         <div class="mt-4 flex items-center justify-between text-xs text-[var(--ui-text-muted)]">
@@ -164,16 +165,16 @@ onMounted(() => {
           <span :style="{ width: focus.progress.percent + '%' }" />
         </div>
         <div class="ui-actions mt-5">
-          <BaseButton @click="emit('navigate', 'planning')">查看任务详情 →</BaseButton>
-          <BaseButton variant="secondary" @click="emit('navigate', 'changes')">查看变更与证据</BaseButton>
+          <BaseButton @click="emit('navigate', 'planning')">{{ t("workspace.overview.viewTaskDetails") }}</BaseButton>
+          <BaseButton variant="secondary" @click="emit('navigate', 'changes')">{{ t("workspace.overview.viewChangesEvidence") }}</BaseButton>
         </div>
       </template>
       <div v-else class="ui-inset flex items-center justify-between gap-4 px-4 py-3.5 text-xs">
         <div class="min-w-0">
-          <strong class="block text-sm font-semibold text-[var(--ui-text)]">{{ query.loading ? "正在加载任务" : "暂无当前任务" }}</strong>
-          <p class="mt-0.5 text-[var(--ui-text-muted)]">通过 AI 会话发起目标或计划后，可以在这里实时跟踪步骤进度与验收。</p>
+          <strong class="block text-sm font-semibold text-[var(--ui-text)]">{{ query.loading ? t("workspace.overview.loadingTasks") : t("workspace.overview.noTask") }}</strong>
+          <p class="mt-0.5 text-[var(--ui-text-muted)]">{{ t("workspace.overview.noTaskDesc") }}</p>
         </div>
-        <BaseButton variant="secondary" size="sm" @click="emit('navigate', 'planning')">查看任务列表</BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="emit('navigate', 'planning')">{{ t("workspace.overview.viewTaskList") }}</BaseButton>
       </div>
     </GlassCard>
 
@@ -181,11 +182,11 @@ onMounted(() => {
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>代码与活跃会话</h2>
-            <p>Git 工作树状态与当前绑定到此工作区的 MCP 会话。</p>
+            <h2>{{ t("workspace.overview.codeAndSessionsTitle") }}</h2>
+            <p>{{ t("workspace.overview.codeAndSessionsDesc") }}</p>
           </div>
           <BaseButton variant="ghost" size="sm" @click="refresh">
-            <RefreshCw :size="13" /> 刷新
+            <RefreshCw :size="13" /> {{ t("common.refresh") }}
           </BaseButton>
         </div>
 
@@ -195,12 +196,12 @@ onMounted(() => {
               <GitBranch :size="14" />
             </span>
             <div class="min-w-0">
-              <span class="block text-[11px] text-[var(--ui-text-muted)]">当前分支</span>
+              <span class="block text-[11px] text-[var(--ui-text-muted)]">{{ t("workspace.overview.currentBranch") }}</span>
               <strong
                 class="block truncate font-mono text-sm font-semibold text-[var(--ui-text)]"
-                :title="git?.available ? git.branch || '分离 HEAD' : undefined"
+                :title="git?.available ? git.branch || t('workspace.overview.detachedHead') : undefined"
               >
-                {{ git?.available ? git.branch || "分离 HEAD" : git?.subRepositories.length ? `${git.subRepositories.length} 个子仓库` : "非 Git 仓库" }}
+                {{ git?.available ? git.branch || t("workspace.overview.detachedHead") : git?.subRepositories.length ? t("workspace.overview.subReposCount", { n: git.subRepositories.length }) : t("workspace.overview.notGitRepo") }}
               </strong>
             </div>
           </div>
@@ -214,35 +215,35 @@ onMounted(() => {
 
         <div class="grid grid-cols-3 gap-3">
           <button class="ui-metric-action" @click="emit('navigate', 'changes')">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">变更文件</span>
+            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.changedFiles") }}</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ changes ?? "—" }}</strong>
           </button>
           <div class="ui-inset px-4 py-3.5">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">活跃会话</span>
+            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.activeSessions") }}</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ mcp?.sessions.filter((s) => s.workspaceId === workspaceId).length ?? "—" }}</strong>
           </div>
           <button class="ui-metric-action" @click="emit('navigate', 'planning')">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">验证记录</span>
+            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.verificationRecords") }}</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ planning?.execution.verification.length ?? "—" }}</strong>
           </button>
         </div>
 
         <p v-if="git?.lastCommit" class="ui-inset mt-3.5 truncate px-3.5 py-2.5 font-mono text-xs text-[var(--ui-text-secondary)]" :title="git.lastCommit">
-          最近提交 · {{ git.lastCommit }}
+          {{ t("workspace.overview.lastCommit", { commit: git.lastCommit }) }}
         </p>
 
         <div v-if="ides.length" class="ui-actions mt-4">
           <BaseButton v-for="ide in ides" :key="ide.id" variant="secondary" size="sm" @click="openIde(ide.id)">
-            <Code2 :size="13" /> 使用 {{ ide.name }} 打开
+            <Code2 :size="13" /> {{ t("workspace.overview.openInIde", { name: ide.name }) }}
           </BaseButton>
         </div>
 
         <details v-if="git?.subRepositories.length" class="ui-disclosure mt-4">
-          <summary>子仓库状态 · {{ git.subRepositories.length }}</summary>
+          <summary>{{ t("workspace.overview.subRepoStatus", { n: git.subRepositories.length }) }}</summary>
           <div class="ui-disclosure-body">
             <div v-for="repo in git.subRepositories" :key="repo.path" class="ui-data-row text-xs">
-              <span>{{ repo.name }} · {{ repo.branch || "分离 HEAD" }}</span>
-              <span class="font-mono">{{ repo.changedFiles }} 个变更 · ↑{{ repo.ahead }} ↓{{ repo.behind }}</span>
+              <span>{{ repo.name }} · {{ repo.branch || t("workspace.overview.detachedHead") }}</span>
+              <span class="font-mono">{{ t("workspace.overview.subRepoChanges", { n: repo.changedFiles }) }} · ↑{{ repo.ahead }} ↓{{ repo.behind }}</span>
             </div>
           </div>
         </details>
@@ -251,68 +252,68 @@ onMounted(() => {
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>执行策略概览</h2>
-            <p>当前生效的权限与记录模式。</p>
+            <h2>{{ t("workspace.overview.policyOverviewTitle") }}</h2>
+            <p>{{ t("workspace.overview.policyOverviewDesc") }}</p>
           </div>
-          <BaseButton variant="secondary" size="sm" @click="router.push({ path: `/workspace/${workspaceId}/settings`, query: { panel: 'policy' } })">调整配置</BaseButton>
+          <BaseButton variant="secondary" size="sm" @click="router.push({ path: `/workspace/${workspaceId}/settings`, query: { panel: 'policy' } })">{{ t("workspace.overview.adjustConfig") }}</BaseButton>
         </div>
-        <p v-if="globalQuery.error || globalQuery.stale" class="ui-muted mb-2">全局运行摘要待更新。</p>
+        <p v-if="globalQuery.error || globalQuery.stale" class="ui-muted mb-2">{{ t("workspace.overview.globalSummaryStale") }}</p>
         <details class="ui-disclosure">
-          <summary>查看详细执行策略</summary>
+          <summary>{{ t("workspace.overview.viewPolicyDetails") }}</summary>
           <div class="ui-disclosure-body policy-overview-grid">
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">全局 MCP 服务</span>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.globalMcpService") }}</span>
             <StatusPill :status="globalQuery.error || globalQuery.stale ? 'unknown' : mcp?.state" />
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">执行模式</span>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.executionMode") }}</span>
             <strong class="font-medium">{{ statusPresentation(planning?.mode).label }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">工具档位</span>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.toolProfile") }}</span>
             <strong class="font-medium">{{ statusPresentation(profile.runtime.tool_profile).label }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">权限来源</span>
-            <strong class="font-medium">{{ profile.runtime.inherit_global_execution_policy ? "继承全局" : "工作区覆盖" }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.permissionSource") }}</span>
+            <strong class="font-medium">{{ profile.runtime.inherit_global_execution_policy ? t("workspace.overview.sourceInherit") : t("workspace.overview.sourceOverride") }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">生效命令权限</span>
-            <strong class="font-medium">{{ effectivePermission === "dangerous" ? "全命令权限" : effectivePermission ? statusPresentation(effectivePermission).label : "待确认" }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.effectiveCmdPerm") }}</span>
+            <strong class="font-medium">{{ effectivePermission === "dangerous" ? t("workspace.overview.fullCmdPerm") : effectivePermission ? statusPresentation(effectivePermission).label : t("workspace.overview.permPending") }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">开发历史记录</span>
-            <strong class="font-medium">{{ profile.runtime.history_recording === false ? "关闭" : "开启" }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.devHistoryRecording") }}</span>
+            <strong class="font-medium">{{ profile.runtime.history_recording === false ? t("workspace.overview.recordingOff") : t("workspace.overview.recordingOn") }}</strong>
           </div>
           </div>
-          <p class="ui-muted mt-3.5 leading-relaxed">验证记录是 AI 提交的执行证据，请结合代码 Diff 与验收条件完成最终判断。</p>
+          <p class="ui-muted mt-3.5 leading-relaxed">{{ t("workspace.overview.verificationNote") }}</p>
         </details>
       </GlassCard>
     </div>
 
     <details class="ui-disclosure" @toggle="($event.target as HTMLDetailsElement).open && loadActivity()">
-      <summary>累计变更活动统计 <span class="ui-muted">按需读取</span></summary>
+      <summary>{{ t("workspace.overview.activityStatsTitle") }} <span class="ui-muted">{{ t("workspace.overview.onDemandRead") }}</span></summary>
       <div class="ui-disclosure-body">
-        <p v-if="activityError" class="ui-danger text-xs" role="alert">更新失败：{{ activityError }}</p>
+        <p v-if="activityError" class="ui-danger text-xs" role="alert">{{ t("workspace.overview.activityUpdateFailed", { error: activityError }) }}</p>
         <div v-if="activity" class="ui-metric-grid">
           <div>
-            <span>记录操作数</span>
+            <span>{{ t("workspace.overview.recordedOps") }}</span>
             <strong>{{ activity.totalOperations }}</strong>
           </div>
           <div>
-            <span>涉及文件数</span>
+            <span>{{ t("workspace.overview.filesTouched") }}</span>
             <strong>{{ activity.totalFiles }}</strong>
           </div>
           <div>
-            <span>累计新增行</span>
+            <span>{{ t("workspace.overview.totalAdditions") }}</span>
             <strong class="text-[var(--ui-success)]">+{{ activity.totalAdditions }}</strong>
           </div>
           <div>
-            <span>累计删除行</span>
+            <span>{{ t("workspace.overview.totalDeletions") }}</span>
             <strong class="text-[var(--ui-danger)]">−{{ activity.totalDeletions }}</strong>
           </div>
         </div>
-        <EmptyState v-else title="暂无活动统计" description="启用历史记录后的 AI 修改操作会汇总在此处。" />
+        <EmptyState v-else :title="t('workspace.overview.noActivityTitle')" :description="t('workspace.overview.noActivityDesc')" />
       </div>
     </details>
   </div>

@@ -41,5 +41,9 @@ test("tray compact request routes through unsaved changes guard", async () => {
   assert.match(app, /confirmUnsavedChanges\(\)/);
   assert.match(app, /enterCompactMode\(\)/);
   const settings = await source("src/views/settings/GeneralSettingsView.vue");
-  assert.match(settings, /轻量驻留（关闭界面）/);
+  const en = await source("src/locales/en.ts");
+  const zh = await source("src/locales/zh-CN.ts");
+  assert.match(settings, /t\(["']settings\.about\.compactUi["']\)/);
+  assert.match(en, /"settings\.about\.compactUi":\s*"Compact Mode \(Close UI\)"/);
+  assert.match(zh, /"settings\.about\.compactUi":\s*"轻量驻留（关闭界面）"/);
 });

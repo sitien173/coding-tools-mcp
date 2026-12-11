@@ -3,6 +3,7 @@ import LanLocalDeviceCard from "$src/components/settings/LanLocalDeviceCard.vue"
 import LanPeersDiscoveryCard from "$src/components/settings/LanPeersDiscoveryCard.vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import { useLanPeers } from "$lib/lan/use-lan-peers";
+import { t } from "$lib/i18n";
 
 withDefaults(
   defineProps<{
@@ -60,13 +61,13 @@ const {
 </script>
 
 <template>
-  <section id="settings-lan" class="ui-stack" aria-label="局域网多设备配对">
+  <section id="settings-lan" class="ui-stack" :aria-label="t('lan.unsavedTitle')">
     <div v-if="loadError" class="ui-banner ui-banner--warning" role="alert">
-      <span>读取局域网配对状态失败：{{ loadError }}</span>
-      <BaseButton variant="secondary" size="sm" @click="refresh(true)">重试</BaseButton>
+      <span>{{ t("lan.view.loadError", { error: loadError }) }}</span>
+      <BaseButton variant="secondary" size="sm" @click="refresh(true)">{{ t("common.retry") }}</BaseButton>
     </div>
 
-    <p v-else-if="loading && !overview" role="status" class="ui-muted">正在加载局域网设备信息…</p>
+    <p v-else-if="loading && !overview" role="status" class="ui-muted">{{ t("lan.view.loading") }}</p>
 
     <template v-if="overview">
       <LanPeersDiscoveryCard

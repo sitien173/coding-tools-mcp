@@ -2,6 +2,7 @@
 import { Lock, Plus, Trash2 } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import type { KeyValueDraftRow } from "$lib/upstream-mcp/use-upstream-mcp";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   title: string;
@@ -48,7 +49,7 @@ function removeRow(index: number) {
       <input
         v-model="row.value"
         :type="row.secret ? 'password' : 'text'"
-        :placeholder="row.hasStoredSecret ? '已加密保存（留空保持不变）' : valuePlaceholder"
+        :placeholder="row.hasStoredSecret ? t('settings.kvEditor.storedSecretPlaceholder') : valuePlaceholder"
         :disabled="disabled"
         class="h-8 min-w-0 flex-1 rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 font-mono text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
       />
@@ -61,7 +62,7 @@ function removeRow(index: number) {
             ? 'border-[var(--ui-accent)] bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]'
             : 'border-[var(--ui-line)] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
         "
-        :title="row.secret ? (secretTitleOn ?? '加密存储') : (secretTitleOff ?? '明文存储')"
+        :title="row.secret ? (secretTitleOn ?? t('settings.kvEditor.secretOn')) : (secretTitleOff ?? t('settings.kvEditor.secretOff'))"
         @click="row.secret = !row.secret"
       >
         <Lock :size="13" />

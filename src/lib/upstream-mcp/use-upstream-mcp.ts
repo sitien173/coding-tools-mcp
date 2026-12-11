@@ -26,6 +26,7 @@ import {
   type UpstreamServerOverviewDto,
 } from "$lib/api/upstream-mcp";
 import { showToast } from "$lib/stores/toast";
+import { t } from "$lib/i18n";
 import {
   buildSavePayloadFromDraft,
   buildUpstreamDraftFromConfig,
@@ -205,17 +206,17 @@ export function useUpstreamMcp() {
 
   async function restoreBackup(record: HarnessTakeoverBackupRecord) {
     const confirmed = await ask(
-      `确定将 ${record.sourceLabel}（${record.displayPath}）还原到接管前的原始配置文件吗？这会覆盖当前该文件中的更改。`,
-      { title: "还原客户端原配置", kind: "warning" },
+      t("upstream.takeover.restoreConfirm", { source: record.sourceLabel, path: record.displayPath }),
+      { title: t("upstream.takeover.restoreTitle"), kind: "warning" },
     );
     if (!confirmed) return;
     restoringBackupId.value = record.id;
     try {
       await restoreUpstreamMcpTakeoverBackup(record.id);
       takeoverBackups.value = await listUpstreamMcpTakeoverBackups();
-      showToast(`已将 ${record.sourceLabel} 配置完整还原至接管前版本`, { kind: "success" });
+      showToast(t("upstream.takeover.restoreSuccess", { source: record.sourceLabel }), { kind: "success" });
     } catch (error) {
-      showToast(`还原失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.takeover.restoreFailed", { error: String(error) }), { kind: "error" });
     } finally {
       restoringBackupId.value = null;
     }
@@ -236,9 +237,9 @@ export function useUpstreamMcp() {
         alwaysExposeProxyTools,
         options,
       );
-      showToast("已更新 MCP 聚合全局设置", { kind: "success" });
+      showToast(t("upstream.toast.globalSaved"), { kind: "success" });
     } catch (error) {
-      showToast(`更新失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.updateFailed", { error: String(error) }), { kind: "error" });
     } finally {
       globalBusy.value = false;
     }
@@ -266,8 +267,8 @@ export function useUpstreamMcp() {
       editorOpen.value = false;
       showToast(
         isNew
-          ? `已添加上游 MCP「${server.name}」，建议点击“测试同步”拉取工具清单`
-          : `已保存上游 MCP「${server.name}」`,
+          ? t("upstream.toast.added", { name: server.name })
+          : t("upstream.toast.saved", { name: server.name }),
         { kind: "success" },
       );
     } catch (error) {
@@ -282,11 +283,13 @@ export function useUpstreamMcp() {
     try {
       overview.value = await setUpstreamMcpServerEnabled(item.config.id, enabled);
       showToast(
-        enabled ? `已启用「${item.config.name}」` : `已停用「${item.config.name}」`,
+        enabled
+          ? t("upstream.toast.enabled", { name: item.config.name })
+          : t("upstream.toast.disabled", { name: item.config.name }),
         { kind: "success" },
       );
     } catch (error) {
-      showToast(`切换失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.toggleFailed", { error: String(error) }), { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -299,12 +302,12 @@ export function useUpstreamMcp() {
       overview.value = await setUpstreamMcpServerMode(item.config.id, mode);
       showToast(
         mode === "proxy"
-          ? `「${item.config.name}」已切为代理模式（自动暴露专属门面并推送变更通知）`
-          : `「${item.config.name}」已切为直出模式（已推送 tools/list_changed 通知）`,
+          ? t("upstream.toast.modeProxy", { name: item.config.name })
+          : t("upstream.toast.modeDirect", { name: item.config.name }),
         { kind: "success" },
       );
     } catch (error) {
-      showToast(`切换暴露模式失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.modeSwitchFailed", { error: String(error) }), { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -317,14 +320,24 @@ export function useUpstreamMcp() {
       overview.value = await getUpstreamMcpOverview();
       if (res.ok) {
         showToast(
-          `「${item.config.name}」连通成功 · ${res.toolCount} 个工具 (${res.latencyMs} ms)`,
+          t("upstream.toast.syncOk", {
+            name: item.config.name,
+            count: res.toolCount,
+            latency: res.latencyMs,
+          }),
           { kind: "success" },
         );
       } else {
-        showToast(`「${item.config.name}」连接失败：${res.error ?? "未知错误"}`, { kind: "error" });
+        showToast(
+          t("upstream.toast.syncError", {
+            name: item.config.name,
+            error: res.error ?? t("upstream.toast.unknownError"),
+          }),
+          { kind: "error" },
+        );
       }
     } catch (error) {
-      showToast(`测试失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.testFailed", { error: String(error) }), { kind: "error" });
     } finally {
       testingServerId.value = null;
     }
@@ -338,14 +351,14 @@ export function useUpstreamMcp() {
       const okCount = results.filter((r) => r.ok).length;
       const failCount = results.length - okCount;
       if (results.length === 0) {
-        showToast("当前没有已启用的上游 MCP 需要同步", { kind: "info" });
+        showToast(t("upstream.toast.syncAllEmpty"), { kind: "info" });
       } else if (failCount === 0) {
-        showToast(`已同步全部 ${okCount} 个启用上游 MCP`, { kind: "success" });
+        showToast(t("upstream.toast.syncAllOk", { count: okCount }), { kind: "success" });
       } else {
-        showToast(`同步完成：${okCount} 个成功，${failCount} 个失败`, { kind: "warning" });
+        showToast(t("upstream.toast.syncAllPartial", { ok: okCount, fail: failCount }), { kind: "warning" });
       }
     } catch (error) {
-      showToast(`批量同步失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.syncAllFailed", { error: String(error) }), { kind: "error" });
     } finally {
       syncingAll.value = false;
     }
@@ -353,8 +366,8 @@ export function useUpstreamMcp() {
 
   async function removeServer(item: UpstreamServerOverviewDto) {
     const confirmed = await ask(
-      `确定要移除上游 MCP「${item.config.name} (${item.config.alias})」吗？关联的加密凭据和工具缓存也会一并清理。`,
-      { title: "移除上游 MCP", kind: "warning" },
+      t("upstream.toast.removeConfirm", { name: item.config.name, alias: item.config.alias }),
+      { title: t("upstream.toast.removeTitle"), kind: "warning" },
     );
     if (!confirmed) return;
     busyServerId.value = item.config.id;
@@ -363,9 +376,9 @@ export function useUpstreamMcp() {
       if (toolsModalServerId.value === item.config.id) {
         toolsModalServerId.value = null;
       }
-      showToast(`已移除「${item.config.name}」`, { kind: "success" });
+      showToast(t("upstream.toast.removed", { name: item.config.name }), { kind: "success" });
     } catch (error) {
-      showToast(`移除失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.removeFailed", { error: String(error) }), { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -387,10 +400,10 @@ export function useUpstreamMcp() {
         disabledTools,
         pinnedDirectTools,
       );
-      showToast("已保存工具过滤与置顶直出配置", { kind: "success" });
+      showToast(t("upstream.toast.toolsSaved"), { kind: "success" });
       toolsModalServerId.value = null;
     } catch (error) {
-      showToast(`保存失败：${String(error)}`, { kind: "error" });
+      showToast(t("upstream.toast.saveFailed", { error: String(error) }), { kind: "error" });
     } finally {
       toolsSaving.value = false;
     }
@@ -423,7 +436,7 @@ export function useUpstreamMcp() {
 
   async function runParseJson() {
     if (!importJsonText.value.trim()) {
-      importError.value = "请粘贴标准 mcpServers JSON 配置";
+      importError.value = t("upstream.import.pasteJsonRequired");
       return;
     }
     parsingJson.value = true;
@@ -456,15 +469,20 @@ export function useUpstreamMcp() {
   async function submitImport() {
     const selections = buildCurrentImportSelections();
     if (selections.length === 0) {
-      importError.value = "请至少勾选一个有效条目再导入";
+      importError.value = t("upstream.import.selectOneRequired");
       return;
     }
     const shouldReplace = importTab.value === "scan" && replaceSourceConfigs.value;
     if (shouldReplace) {
-      const targetNames = takeoverPreview.value.map((p) => `${p.sourceLabel} (${p.displayPath})`).join("、");
+      const targetNames = takeoverPreview.value
+        .map((p) => `${p.sourceLabel} (${p.displayPath})`)
+        .join(t("common.listSeparator"));
       const confirmed = await ask(
-        `即将导入 ${selections.length} 个上游 MCP，并自动备份后改写以下客户端配置：${targetNames || "所选客户端"}。\n\n被接管的旧 MCP 条目将替换为统一的 Coding Tools MCP 入口，且随时可在“MCP 聚合中心”一键还原。确定继续？`,
-        { title: "确认聚合并替换客户端配置", kind: "warning" },
+        t("upstream.import.takeoverConfirm", {
+          count: selections.length,
+          targets: targetNames || t("upstream.import.selectedClientsFallback"),
+        }),
+        { title: t("upstream.import.takeoverConfirmTitle"), kind: "warning" },
       );
       if (!confirmed) return;
     }
@@ -488,21 +506,31 @@ export function useUpstreamMcp() {
 
       if (shouldReplace && res.replaceErrors.length > 0) {
         showToast(
-          `已导入 ${res.importedCount} 项、接管 ${res.replacedFiles.length} 个客户端，但部分替换失败：${res.replaceErrors[0]}`,
+          t("upstream.toast.importReplacePartial", {
+            imported: res.importedCount,
+            replaced: res.replacedFiles.length,
+            error: res.replaceErrors[0],
+          }),
           { kind: "warning" },
         );
       } else if (shouldReplace && res.replacedFiles.length > 0) {
         showToast(
-          `聚合并替换完成：已导入 ${res.importedCount} 项并接管 ${res.replacedFiles.length} 个客户端（原配置已自动备份，可随时还原）`,
+          t("upstream.toast.importReplaceOk", {
+            imported: res.importedCount,
+            replaced: res.replacedFiles.length,
+          }),
           { kind: "success" },
         );
       } else if (res.skipped.length > 0) {
         showToast(
-          `成功导入 ${res.importedCount} 个上游 MCP，跳过 ${res.skipped.length} 个`,
+          t("upstream.toast.importSkipped", {
+            imported: res.importedCount,
+            skipped: res.skipped.length,
+          }),
           { kind: "warning" },
         );
       } else {
-        showToast(`成功导入 ${res.importedCount} 个上游 MCP，可点击“全部测试同步”拉取工具`, { kind: "success" });
+        showToast(t("upstream.toast.importOk", { imported: res.importedCount }), { kind: "success" });
       }
     } catch (error) {
       importError.value = String(error);

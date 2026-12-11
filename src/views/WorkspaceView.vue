@@ -42,6 +42,7 @@ import {
   type WorkspaceTab,
 } from "$lib/workspace-page";
 import { workspaceNavigationGroups, type WorkspaceSubNavItem } from "$lib/global-search";
+import { t } from "$lib/i18n";
 import type { WorkspaceProfile } from "$lib/types";
 
 const WorkspacePlanning = defineAsyncComponent(() => import("../components/workspace/WorkspacePlanning.vue"));
@@ -80,7 +81,7 @@ async function revealTerminal() {
   try {
     await openWorkspaceTerminal(workspaceId.value);
   } catch (error) {
-    showToast(String(error), { title: "打开本机终端失败", kind: "error" });
+    showToast(String(error), { title: t("workspace.toast.openTerminalFailed"), kind: "error" });
   }
 }
 
@@ -161,13 +162,13 @@ async function revealDirectory() {
   try {
     await openWorkspaceDirectory(profile.value.path);
   } catch (error) {
-    showToast(String(error), { title: "打开目录失败", kind: "error" });
+    showToast(String(error), { title: t("workspace.toast.openDirectoryFailed"), kind: "error" });
   }
 }
 
 async function copyPath() {
   if (!profile.value?.path) return;
-  await copyText(profile.value.path, { key: "workspace-path", label: "工作区路径", silentSuccess: true });
+  await copyText(profile.value.path, { key: "workspace-path", label: t("workspace.copy.pathLabel"), silentSuccess: true });
 }
 
 const enqueueWorkspaceWrite = enqueueWorkspaceSettingsWrite;
@@ -175,7 +176,7 @@ function saveWorkspaceGroup(transform: (current: WorkspaceProfile) => WorkspaceP
   const id = workspaceId.value;
   return enqueueWorkspaceWrite(async () => {
     const current = (await listWorkspaces()).find((item) => item.id === id);
-    if (!current) throw new Error("工作区已不存在，请重新加载。");
+    if (!current) throw new Error(t("workspace.errors.notFoundReload"));
     const next = transform(current);
     await updateWorkspace(next);
     if (next.path !== current.path) invalidateWorkspaceStatus(id);
@@ -210,7 +211,7 @@ async function confirmDelete() {
     deleteConfirmOpen.value = false;
     await router.replace("/");
   } catch (error) {
-    showToast(String(error), { title: "删除工作区失败", kind: "error" });
+    showToast(String(error), { title: t("workspace.toast.deleteFailed"), kind: "error" });
   } finally {
     deleteBusy.value = false;
   }
@@ -257,16 +258,16 @@ onBeforeUnmount(() => {
     <div v-if="loadError || renderError" class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8">
       <div class="ui-surface w-full max-w-lg rounded-[24px] p-6 text-center">
         <div class="mx-auto mb-3 grid size-11 place-items-center rounded-2xl bg-[var(--ui-danger-soft)] text-[var(--ui-danger)]">!</div>
-        <h2 class="text-base font-semibold">工作区页面加载失败</h2>
+        <h2 class="text-base font-semibold">{{ t("workspace.loadError.title") }}</h2>
         <p class="mt-2 break-words text-xs leading-5 text-[var(--ui-text-muted)]">{{ loadError || renderError }}</p>
-        <BaseButton class="mt-5" @click="load(workspaceId)">重新加载</BaseButton>
+        <BaseButton class="mt-5" @click="load(workspaceId)">{{ t("workspace.loadError.reload") }}</BaseButton>
       </div>
     </div>
 
     <div v-else-if="!profile" class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto">
       <div class="flex flex-col items-center gap-3 text-[var(--ui-text-muted)]">
         <RotateCw :size="23" class="animate-spin text-[var(--ui-accent)]" />
-        <p class="text-xs">正在加载工作区数据…</p>
+        <p class="text-xs">{{ t("workspace.loading") }}</p>
       </div>
     </div>
 
@@ -282,7 +283,7 @@ onBeforeUnmount(() => {
       <div class="workspace-shell pt-4">
         <div class="ui-subnav-layout">
           <!-- Left Secondary Workspace Navigation Rail -->
-          <aside class="ui-subnav-rail" aria-label="工作区子页面导航">
+          <aside class="ui-subnav-rail" :aria-label="t('workspace.nav.ariaLabel')">
             <div v-for="group in navGroups" :key="group.group" class="ui-subnav-group">
               <div class="ui-subnav-group__title">{{ group.group }}</div>
               <button
@@ -300,7 +301,7 @@ onBeforeUnmount(() => {
             </div>
             <button type="button" class="ui-subnav-item" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
               <ChevronDown v-if="showAdvanced" :size="15" /><ChevronRight v-else :size="15" />
-              <span>{{ showAdvanced ? "收起高级功能" : "更多功能" }}</span>
+              <span>{{ showAdvanced ? t("workspace.nav.collapseAdvanced") : t("workspace.nav.moreFeatures") }}</span>
             </button>
           </aside>
 
@@ -321,8 +322,8 @@ onBeforeUnmount(() => {
             <GlassCard v-else-if="activeTab === 'history'">
               <div class="ui-section-heading">
                 <div>
-                  <h2>历史会话与上下文</h2>
-                  <p>查看开发会话归档，按需勾选需要注入后续 AI 上下文的历史检查点。</p>
+                  <h2>{{ t("workspace.history.title") }}</h2>
+                  <p>{{ t("workspace.history.description") }}</p>
                 </div>
               </div>
               <HistoryContextPanel
@@ -351,10 +352,10 @@ onBeforeUnmount(() => {
     <ConfirmDialog
       v-if="profile"
       :open="deleteConfirmOpen"
-      title="移除工作区"
-      :message="`确定移除「${profile.name}」？本地磁盘中的源码文件不会被删除。`"
+      :title="t('workspace.deleteDialog.title')"
+      :message="t('workspace.deleteDialog.message', { name: profile.name })"
       :detail="profile.path"
-      confirm-text="确认移除"
+      :confirm-text="t('workspace.deleteDialog.confirm')"
       severity="danger"
       :busy="deleteBusy"
       @cancel="deleteConfirmOpen = false"

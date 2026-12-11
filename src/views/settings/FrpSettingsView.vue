@@ -14,6 +14,7 @@ import {
   type FrpProfileDto,
 } from "$lib/api/settings";
 import { showToast } from "$lib/stores/toast";
+import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isValidPort } from "$lib/validators";
 
@@ -105,11 +106,11 @@ function edit(profile: FrpProfileDto) {
 
 async function save() {
   if (!name.value.trim() || !server.value.trim()) {
-    error.value = "请填写配置名称和服务器地址。";
+    error.value = t("settings.frp.missingRequired");
     return false;
   }
   if (!isValidPort(serverPort.value)) {
-    error.value = "端口必须是 1–65535 的整数。";
+    error.value = t("settings.frp.invalidPort");
     return false;
   }
   if (saving.value) return false;
@@ -128,7 +129,7 @@ async function save() {
     );
     resetForm();
     await refresh();
-    showToast("FRP 配置已保存", { kind: "success" });
+    showToast(t("settings.frp.saved"), { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -146,15 +147,15 @@ async function remove() {
     if (editingId.value === pendingDelete.value.id) resetForm();
     pendingDelete.value = null;
     await refresh();
-    showToast("FRP 配置已删除", { kind: "success" });
+    showToast(t("settings.frp.deleted"), { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: "删除失败", kind: "error" });
+    showToast(String(err), { title: t("settings.frp.deleteFailed"), kind: "error" });
   } finally {
     deleteBusy.value = false;
   }
 }
 
-useUnsavedChanges("FRP 配置", dirty, save);
+useUnsavedChanges(() => t("settings.frp.unsavedLabel"), dirty, save);
 onMounted(() => void refresh());
 </script>
 
@@ -167,26 +168,26 @@ onMounted(() => void refresh());
             <RadioTower :size="18" />
           </div>
           <div>
-            <h2 class="text-base font-semibold">{{ editingId ? "编辑配置" : "新建配置" }}</h2>
-            <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">由全局连接选择此配置。</p>
+            <h2 class="text-base font-semibold">{{ editingId ? t("settings.frp.editTitle") : t("settings.frp.createTitle") }}</h2>
+            <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.formSubtitle") }}</p>
           </div>
         </div>
         <fieldset :disabled="saving">
           <form class="grid gap-3.5" @submit.prevent="save">
-            <TextField v-model="name" label="名称" placeholder="公司 FRP / 家庭内网穿透" />
-            <TextField v-model="server" label="服务器域名" placeholder="frp.example.com" />
-            <TextField :model-value="String(serverPort)" label="端口" type="number" @update:model-value="serverPort = Number($event)" />
-            <TextField v-model="token" :label="`Token ${editingId ? '（留空保持不变）' : '（可选）'}`" type="password" placeholder="frp auth token" />
+            <TextField v-model="name" :label="t('settings.frp.nameLabel')" :placeholder="t('settings.frp.namePlaceholder')" />
+            <TextField v-model="server" :label="t('settings.frp.serverLabel')" placeholder="frp.example.com" />
+            <TextField :model-value="String(serverPort)" :label="t('settings.frp.portLabel')" type="number" @update:model-value="serverPort = Number($event)" />
+            <TextField v-model="token" :label="editingId ? t('settings.frp.tokenKeepLabel') : t('settings.frp.tokenOptionalLabel')" type="password" placeholder="frp auth token" />
             <div class="ui-inset p-3">
               <ToggleSwitch
                 v-model="tlsEnable"
-                label="启用 TLS 加密传输"
-                description="校园网或企业网拦截明文 FRP 控制连接时建议开启。"
+                :label="t('settings.frp.tlsLabel')"
+                :description="t('settings.frp.tlsDesc')"
               />
             </div>
-            <SaveBar :dirty="dirty" :busy="saving" :error="error" :label="editingId ? '更新配置' : '添加配置'" @save="save" />
+            <SaveBar :dirty="dirty" :busy="saving" :error="error" :label="editingId ? t('settings.frp.updateAction') : t('settings.frp.addAction')" @save="save" />
             <BaseButton v-if="editingId || dirty" variant="ghost" :disabled="saving" @click="resetForm">
-              {{ editingId ? "取消编辑" : "放弃草稿" }}
+              {{ editingId ? t("settings.frp.cancelEdit") : t("settings.frp.discardDraft") }}
             </BaseButton>
           </form>
         </fieldset>
@@ -194,29 +195,29 @@ onMounted(() => void refresh());
 
       <GlassCard>
         <div class="mb-4">
-          <h2 class="text-base font-semibold">已保存的配置</h2>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">删除配置不会删除工作区，但使用它的全局 FRP 隧道将无法连接。</p>
+          <h2 class="text-base font-semibold">{{ t("settings.frp.savedListTitle") }}</h2>
+          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.savedListDesc") }}</p>
         </div>
-        <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">加载中…</p>
+        <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("common.loading") }}</p>
         <div v-else-if="loadError" class="ui-banner ui-banner--warning" role="alert">
           <span>{{ loadError }}</span>
-          <BaseButton variant="secondary" @click="refresh">重试</BaseButton>
+          <BaseButton variant="secondary" @click="refresh">{{ t("common.retry") }}</BaseButton>
         </div>
-        <p v-else-if="profiles.length === 0" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">暂无 FRP 配置。</p>
+        <p v-else-if="profiles.length === 0" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.empty") }}</p>
         <div v-else class="space-y-2">
           <div v-for="profile in profiles" :key="profile.id" class="frp-profile-row ui-inset p-3.5">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium">{{ profile.name }}</p>
               <p class="mt-1 truncate font-mono text-xs text-[var(--ui-text-muted)]">
-                {{ profile.server }}:{{ profile.serverPort }} · Token {{ profile.hasToken ? "已配置" : "未配置" }}{{ profile.tlsEnable ? " · TLS" : "" }}
+                {{ profile.server }}:{{ profile.serverPort }} · Token {{ profile.hasToken ? t("settings.frp.tokenConfigured") : t("settings.frp.tokenUnconfigured") }}{{ profile.tlsEnable ? " · TLS" : "" }}
               </p>
             </div>
             <div class="flex gap-1">
               <BaseButton variant="ghost" size="sm" :disabled="dirty || saving" @click="edit(profile)">
-                <Edit3 :size="12" />编辑
+                <Edit3 :size="12" />{{ t("common.edit") }}
               </BaseButton>
               <BaseButton variant="danger" size="sm" :disabled="dirty || saving || deleteBusy" @click="pendingDelete = profile">
-                <Trash2 :size="12" />删除
+                <Trash2 :size="12" />{{ t("common.delete") }}
               </BaseButton>
             </div>
           </div>
@@ -227,10 +228,10 @@ onMounted(() => void refresh());
 
   <ConfirmDialog
     :open="!!pendingDelete"
-    title="删除 FRP 配置"
-    :message="pendingDelete ? `确定删除配置「${pendingDelete.name}」？使用此配置的全局公网入口将无法建立 FRP 隧道。` : ''"
+    :title="t('settings.frp.deleteTitle')"
+    :message="pendingDelete ? t('settings.frp.deleteMessage', { name: pendingDelete.name }) : ''"
     :detail="pendingDelete ? `${pendingDelete.server}:${pendingDelete.serverPort}` : undefined"
-    confirm-text="确认删除"
+    :confirm-text="t('settings.frp.deleteConfirm')"
     severity="danger"
     :busy="deleteBusy"
     @confirm="remove"

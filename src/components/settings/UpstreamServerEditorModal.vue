@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import KeyValueSecretEditor from "$src/components/settings/KeyValueSecretEditor.vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import ModalDialog from "$src/components/ui/ModalDialog.vue";
@@ -12,6 +12,7 @@ import {
   type UpstreamServerDraft,
 } from "$lib/upstream-mcp/use-upstream-mcp";
 import type { UpstreamExposeMode } from "$lib/api/upstream-mcp";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   open: boolean;
@@ -28,16 +29,16 @@ const emit = defineEmits<{
 const form = reactive<UpstreamServerDraft>(createEmptyUpstreamDraft());
 const advanced = ref(false);
 
-const TRANSPORT_ITEMS = [
-  { value: "stdio", label: "Stdio 本地进程" },
+const TRANSPORT_ITEMS = computed(() => [
+  { value: "stdio", label: t("upstream.editor.transportStdio") },
   { value: "streamable_http", label: "Streamable HTTP" },
   { value: "sse", label: "Legacy SSE" },
-];
+]);
 
-const EXPOSE_ITEMS = [
-  { value: "direct", label: "直出（{alias}__*）" },
-  { value: "proxy", label: "懒加载代理（按需搜索）" },
-];
+const EXPOSE_ITEMS = computed(() => [
+  { value: "direct", label: t("upstream.editor.exposeDirect") },
+  { value: "proxy", label: t("upstream.editor.exposeProxy") },
+]);
 
 watch(
   () => [props.open, props.initialDraft] as const,
@@ -73,8 +74,8 @@ function handleSubmit() {
 <template>
   <ModalDialog
     :open="open"
-    :title="form.id ? '编辑上游 MCP 服务' : '添加上游 MCP 服务'"
-    description="支持挂载本机 Stdio 子进程或远程 Streamable HTTP / Legacy SSE 服务；敏感凭据将隔离保存在应用密钥区。"
+    :title="form.id ? t('upstream.editor.titleEdit') : t('upstream.editor.titleAdd')"
+    :description="t('upstream.editor.desc')"
     :dismissible="!saving"
     @close="emit('close')"
   >
@@ -90,46 +91,46 @@ function handleSubmit() {
       <div class="grid gap-3 sm:grid-cols-2">
         <TextField
           v-model="form.alias"
-          label="前缀别名 (Alias)"
-          placeholder="例如 github / postgres / playwright"
-          hint="仅小写字母、数字、_ 或 -（≤24 字符），用于直出工具名前缀"
+          :label="t('upstream.editor.aliasLabel')"
+          :placeholder="t('upstream.editor.aliasPlaceholder')"
+          :hint="t('upstream.editor.aliasHint')"
           :disabled="saving"
         />
         <TextField
           v-model="form.name"
-          label="显示名称"
-          placeholder="例如 GitHub MCP"
-          hint="用于界面展示与工具说明标注"
+          :label="t('upstream.editor.nameLabel')"
+          :placeholder="t('upstream.editor.namePlaceholder')"
+          :hint="t('upstream.editor.nameHint')"
           :disabled="saving"
         />
       </div>
 
       <TextField
         v-model="form.description"
-        label="用途说明（可选）"
-        placeholder="帮助 AI 在懒加载代理模式下判断何时调用此服务"
+        :label="t('upstream.editor.descLabel')"
+        :placeholder="t('upstream.editor.descPlaceholder')"
         :disabled="saving"
       />
 
-      <BaseButton variant="ghost" size="sm" :aria-expanded="advanced" @click="advanced = !advanced">{{ advanced ? "收起高级选项" : "高级选项（工具模式、工作目录、超时）" }}</BaseButton>
+      <BaseButton variant="ghost" size="sm" :aria-expanded="advanced" @click="advanced = !advanced">{{ advanced ? t("upstream.editor.hideAdvanced") : t("upstream.editor.showAdvanced") }}</BaseButton>
       <div v-if="advanced" class="space-y-1.5">
-        <span class="block text-xs font-medium text-[var(--ui-text-secondary)]">暴露模式</span>
+        <span class="block text-xs font-medium text-[var(--ui-text-secondary)]">{{ t("upstream.editor.exposeModeLabel") }}</span>
         <SegmentedControl
           :items="EXPOSE_ITEMS"
           :model-value="form.exposeMode"
           :disabled="saving"
-          aria-label="选择工具暴露模式"
+          :aria-label="t('upstream.editor.exposeModeAria')"
           @update:model-value="form.exposeMode = $event as UpstreamExposeMode"
         />
       </div>
 
       <div class="space-y-1.5">
-        <span class="block text-xs font-medium text-[var(--ui-text-secondary)]">传输协议</span>
+        <span class="block text-xs font-medium text-[var(--ui-text-secondary)]">{{ t("upstream.editor.transportLabel") }}</span>
         <SegmentedControl
           :items="TRANSPORT_ITEMS"
           :model-value="form.transportType"
           :disabled="saving"
-          aria-label="选择上游传输协议"
+          :aria-label="t('upstream.editor.transportAria')"
           @update:model-value="form.transportType = $event as 'stdio' | 'streamable_http' | 'sse'"
         />
       </div>
@@ -138,14 +139,14 @@ function handleSubmit() {
       <template v-if="form.transportType === 'stdio'">
         <TextField
           v-model="form.command"
-          label="启动命令"
-          placeholder="例如 npx / uvx / /usr/local/bin/my-mcp"
-          hint="会自动继承「全局可执行路径 PATH」，无需手写完整 Homebrew 路径"
+          :label="t('upstream.editor.commandLabel')"
+          :placeholder="t('upstream.editor.commandPlaceholder')"
+          :hint="t('upstream.editor.commandHint')"
           :disabled="saving"
         />
         <TextAreaField
           v-model="form.argsText"
-          label="命令参数（每行一个参数）"
+          :label="t('upstream.editor.argsLabel')"
           placeholder="-y&#10;@modelcontextprotocol/server-github"
           :rows="3"
           :disabled="saving"
@@ -153,20 +154,20 @@ function handleSubmit() {
         <TextField
           v-if="advanced"
           v-model="form.cwd"
-          label="工作目录（可选）"
-          placeholder="留空则使用默认目录"
+          :label="t('upstream.editor.cwdLabel')"
+          :placeholder="t('upstream.editor.cwdPlaceholder')"
           :disabled="saving"
         />
 
         <KeyValueSecretEditor
-          title="环境变量 (Env)"
-          add-label="新增变量"
-          empty-hint="暂无环境变量。勾选锁形按钮可将 Token / API Key 加密写入 SecretStore。"
+          :title="t('upstream.editor.envTitle')"
+          :add-label="t('upstream.editor.envAdd')"
+          :empty-hint="t('upstream.editor.envEmpty')"
           key-placeholder="KEY"
           value-placeholder="VALUE"
-          delete-aria-label="删除变量"
-          secret-title-on="已标记为加密凭据（存入 SecretStore）"
-          secret-title-off="点击标记为加密凭据"
+          :delete-aria-label="t('upstream.editor.envDeleteAria')"
+          :secret-title-on="t('upstream.editor.secretOn')"
+          :secret-title-off="t('upstream.editor.secretOff')"
           :rows="form.envRows"
           :disabled="saving"
         />
@@ -176,7 +177,7 @@ function handleSubmit() {
       <template v-else>
         <TextField
           v-model="form.url"
-          :label="form.transportType === 'sse' ? 'Legacy SSE 端点 URL' : 'Streamable HTTP 端点 URL'"
+          :label="form.transportType === 'sse' ? t('upstream.editor.urlLabelSse') : t('upstream.editor.urlLabelHttp')"
           :placeholder="form.transportType === 'sse' ? 'https://example.com/sse' : 'https://example.com/mcp'"
           :disabled="saving"
         />
@@ -185,18 +186,18 @@ function handleSubmit() {
           <TextField
             v-model="form.bearerTokenInput"
             type="password"
-            label="Bearer Token（可选，存入 SecretStore）"
-            :placeholder="form.hasStoredBearer && !form.clearBearerToken ? '已加密保存（留空保持不变）' : '输入访问令牌'"
+            :label="t('upstream.editor.bearerLabel')"
+            :placeholder="form.hasStoredBearer && !form.clearBearerToken ? t('upstream.editor.bearerStoredPlaceholder') : t('upstream.editor.bearerPlaceholder')"
             :disabled="saving"
           />
           <div v-if="form.hasStoredBearer" class="flex items-center justify-between text-xs text-[var(--ui-text-muted)]">
-            <span>{{ form.clearBearerToken ? '保存后将清除已存储的 Bearer Token' : '当前已安全存储 Bearer Token' }}</span>
+            <span>{{ form.clearBearerToken ? t("upstream.editor.bearerWillClear") : t("upstream.editor.bearerStoredStatus") }}</span>
             <button
               type="button"
               class="text-[var(--ui-danger)] hover:underline"
               @click="form.clearBearerToken = !form.clearBearerToken"
             >
-              {{ form.clearBearerToken ? '撤销清除' : '清除现有 Token' }}
+              {{ form.clearBearerToken ? t("upstream.editor.bearerUndoClear") : t("upstream.editor.bearerClear") }}
             </button>
           </div>
         </div>
@@ -204,18 +205,18 @@ function handleSubmit() {
         <ToggleSwitch
           v-if="advanced"
           v-model="form.useProxy"
-          label="使用全局网络代理"
-          description="访问海外或受限远程 MCP 时，遵循「网络与工具组件 → 网络代理」配置"
+          :label="t('upstream.editor.useProxyLabel')"
+          :description="t('upstream.editor.useProxyDesc')"
           :disabled="saving"
         />
 
         <KeyValueSecretEditor
-          title="自定义 HTTP Headers"
-          add-label="新增 Header"
-          empty-hint="可添加 X-API-Key 等请求头；点亮锁图标即可加密存储。"
+          :title="t('upstream.editor.headersTitle')"
+          :add-label="t('upstream.editor.headersAdd')"
+          :empty-hint="t('upstream.editor.headersEmpty')"
           key-placeholder="Header-Name"
           value-placeholder="Value"
-          delete-aria-label="删除 Header"
+          :delete-aria-label="t('upstream.editor.headersDeleteAria')"
           :rows="form.headerRows"
           :disabled="saving"
         />
@@ -225,24 +226,24 @@ function handleSubmit() {
         <TextField
           v-model="form.callTimeoutSecs"
           type="number"
-          label="调用超时（秒）"
-          hint="单次 tools/call 超时（5~600，默认 60）"
+          :label="t('upstream.editor.callTimeoutLabel')"
+          :hint="t('upstream.editor.callTimeoutHint')"
           :disabled="saving"
         />
         <TextField
           v-if="form.transportType === 'stdio'"
           v-model="form.idleTimeoutSecs"
           type="number"
-          label="空闲回收（秒）"
-          hint="超时未调用自动结束子进程（0=常驻，默认 900）"
+          :label="t('upstream.editor.idleTimeoutLabel')"
+          :hint="t('upstream.editor.idleTimeoutHint')"
           :disabled="saving"
         />
       </div>
 
       <div class="flex items-center justify-end gap-2 border-t border-[var(--ui-line)] pt-4">
-        <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">取消</BaseButton>
+        <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">{{ t("common.cancel") }}</BaseButton>
         <BaseButton type="submit" variant="primary" :busy="saving">
-          {{ form.id ? '保存修改' : '添加服务' }}
+          {{ form.id ? t("upstream.editor.submitSave") : t("upstream.editor.submitAdd") }}
         </BaseButton>
       </div>
     </form>

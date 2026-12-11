@@ -17,6 +17,7 @@ import {
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
 import { openUrl } from "$lib/api/app-info";
 import { formatShortDateTime } from "$lib/formatters";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 
 const props = defineProps<{
@@ -46,8 +47,8 @@ const filtered = computed(() =>
 );
 
 const sessionOptions = computed(() => [
-  { value: "", label: "选择需要聚合的历史会话…" },
-  ...sessions.value.filter((s) => s.session_key).map((s) => ({ value: s.session_key!, label: `#${s.number} ${s.title || "开发会话"}` })),
+  { value: "", label: t("workspace.changes.selectSession") },
+  ...sessions.value.filter((s) => s.session_key).map((s) => ({ value: s.session_key!, label: `#${s.number} ${s.title || t("workspace.historyPanel.defaultSessionTitle")}` })),
 ]);
 
 async function load() {
@@ -70,7 +71,7 @@ async function generate(scope: "workspace" | "session") {
       await openUrl(review.url);
       await load();
     } else {
-      showToast("当前范围没有可展示的变更", { kind: "info" });
+      showToast(t("workspace.changes.noChangesToast"), { kind: "info" });
     }
   } catch (e) {
     error.value = String(e);
@@ -131,33 +132,33 @@ onUnmounted(() => {
     <GlassCard variant="focal">
       <div class="ui-section-heading flex-wrap">
         <div>
-          <h2>生成代码变更快照（Diff Review）</h2>
-          <p>一键冻结当前工作区或指定会话的全部修改，在独立双栏 Diff 视图中逐行审阅。</p>
+          <h2>{{ t("workspace.changes.snapshotTitle") }}</h2>
+          <p>{{ t("workspace.changes.snapshotDesc") }}</p>
         </div>
         <BaseButton :busy="busy" @click="generate('workspace')">
-          <ExternalLink v-if="!busy" :size="14" /> 查看当前工作区 Diff
+          <ExternalLink v-if="!busy" :size="14" /> {{ t("workspace.changes.viewWorkspaceDiff") }}
         </BaseButton>
       </div>
 
       <div class="ui-inset p-4">
         <div class="ui-form-row">
-          <SelectField v-model="selectedSession" label="按会话聚合 AI 修改" :options="sessionOptions" />
-          <BaseButton variant="secondary" :disabled="!selectedSession" :busy="busy" @click="generate('session')">生成会话 Diff</BaseButton>
+          <SelectField v-model="selectedSession" :label="t('workspace.changes.aggregateBySession')" :options="sessionOptions" />
+          <BaseButton variant="secondary" :disabled="!selectedSession" :busy="busy" @click="generate('session')">{{ t("workspace.changes.generateSessionDiff") }}</BaseButton>
         </div>
-        <p class="ui-muted mt-2.5">工作区 Diff 对比当前 Git HEAD；会话 Diff 聚合该会话内记录的所有补丁操作。</p>
+        <p class="ui-muted mt-2.5">{{ t("workspace.changes.diffScopeNote") }}</p>
       </div>
     </GlassCard>
 
     <GlassCard class="relative">
       <div class="ui-section-heading">
         <div class="flex items-center gap-2.5">
-          <h2>历史冻结快照</h2>
+          <h2>{{ t("workspace.changes.historySnapshotsTitle") }}</h2>
           <span class="rounded-full bg-[var(--ui-surface-subtle)] px-2.5 py-0.5 font-mono text-xs text-[var(--ui-text-muted)]">
             {{ sortedReviews.length }}
           </span>
         </div>
         <BaseButton variant="ghost" size="sm" @click="load">
-          <RefreshCw :size="13" /> 刷新
+          <RefreshCw :size="13" /> {{ t("common.refresh") }}
         </BaseButton>
       </div>
 
@@ -166,10 +167,10 @@ onUnmounted(() => {
           <SelectField
             v-model="filter"
             :options="[
-              { value: 'all', label: '全部范围' },
-              { value: 'workspace', label: '工作区级' },
-              { value: 'session', label: '会话聚合' },
-              { value: 'operation', label: '单次操作' },
+              { value: 'all', label: t('workspace.changes.scopeAll') },
+              { value: 'workspace', label: t('workspace.changes.scopeWorkspace') },
+              { value: 'session', label: t('workspace.changes.scopeSession') },
+              { value: 'operation', label: t('workspace.changes.scopeOperation') },
             ]"
           />
         </div>
@@ -178,7 +179,7 @@ onUnmounted(() => {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索快照摘要或会话 ID…"
+            :placeholder="t('workspace.changes.searchPlaceholder')"
             class="h-10 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-9 pr-4 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:shadow-[var(--focus-ring)]"
           />
         </div>
@@ -204,13 +205,13 @@ onUnmounted(() => {
                 "
                 class="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
               >
-                {{ review.scope === "operation" ? "单次操作" : review.scope === "session" ? "会话聚合" : "工作区全局" }}
+                {{ review.scope === "operation" ? t("workspace.changes.badgeOperation") : review.scope === "session" ? t("workspace.changes.badgeSession") : t("workspace.changes.badgeWorkspace") }}
               </span>
-              <strong class="truncate text-sm font-semibold text-[var(--ui-text)]">{{ review.summary || "代码变更快照" }}</strong>
+              <strong class="truncate text-sm font-semibold text-[var(--ui-text)]">{{ review.summary || t("workspace.changes.defaultSummary") }}</strong>
             </div>
 
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ui-text-muted)]">
-              <span class="tabular-nums">{{ review.files }} 个文件</span>
+              <span class="tabular-nums">{{ t("workspace.changes.fileCount", { n: review.files }) }}</span>
               <span>·</span>
               <span class="rounded-full bg-[var(--ui-success-soft)] px-2 py-0.5 font-mono font-medium text-[var(--ui-success)]">+{{ review.additions }}</span>
               <span class="rounded-full bg-[var(--ui-danger-soft)] px-2 py-0.5 font-mono font-medium text-[var(--ui-danger)]">−{{ review.deletions }}</span>
@@ -218,13 +219,13 @@ onUnmounted(() => {
               <span class="font-mono text-[11px]">{{ date(review.createdAt) }}</span>
               <template v-if="review.sessionId">
                 <span>·</span>
-                <span class="max-w-[200px] truncate font-mono text-[11px]" :title="review.sessionId">会话 {{ review.sessionId }}</span>
+                <span class="max-w-[200px] truncate font-mono text-[11px]" :title="review.sessionId">{{ t("workspace.changes.sessionLabel", { id: review.sessionId }) }}</span>
               </template>
             </div>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
-            <BaseButton variant="secondary" size="sm" @click="view(review.id)">打开 Diff</BaseButton>
+            <BaseButton variant="secondary" size="sm" @click="view(review.id)">{{ t("workspace.changes.openDiff") }}</BaseButton>
             <div class="ui-row-menu-container relative">
               <BaseButton
                 variant="ghost"
@@ -232,12 +233,12 @@ onUnmounted(() => {
                 class="gap-1 text-[var(--ui-text-secondary)]"
                 @click.stop="activeMenuId = activeMenuId === review.id ? null : review.id"
               >
-                管理
+                {{ t("workspace.changes.manage") }}
                 <ChevronDown :size="12" class="transition-transform duration-150" :class="{ 'rotate-180': activeMenuId === review.id }" />
               </BaseButton>
               <div v-if="activeMenuId === review.id" class="ui-menu right-0 top-[calc(100%+6px)] min-w-[132px]">
                 <BaseButton variant="danger" size="sm" class="w-full justify-start text-xs" @click="pending = review; activeMenuId = null">
-                  <Trash2 :size="13" /> 删除快照
+                  <Trash2 :size="13" /> {{ t("workspace.changes.deleteSnapshot") }}
                 </BaseButton>
               </div>
             </div>
@@ -247,18 +248,18 @@ onUnmounted(() => {
 
       <EmptyState
         v-if="!filtered.length && !error"
-        :title="searchQuery ? '没有匹配的变更快照' : '暂无变更快照'"
-        :description="searchQuery ? '尝试调整搜索关键词或切换筛选范围。' : '点击上方「查看当前工作区 Diff」即可随时生成第一份只读代码快照。'"
+        :title="searchQuery ? t('workspace.changes.emptySearchTitle') : t('workspace.changes.emptyTitle')"
+        :description="searchQuery ? t('workspace.changes.emptySearchDesc') : t('workspace.changes.emptyDesc')"
       />
     </GlassCard>
 
     <ConfirmDialog
       :open="!!pending"
-      title="删除冻结快照"
-      message="仅删除本地 Diff 快照记录，不会修改源码文件或 Git 提交历史。"
+      :title="t('workspace.changes.deleteDialogTitle')"
+      :message="t('workspace.changes.deleteDialogMessage')"
       severity="danger"
       :busy="busy"
-      confirm-text="确认删除"
+      :confirm-text="t('workspace.changes.deleteDialogConfirm')"
       @confirm="remove"
       @cancel="pending = null"
     />

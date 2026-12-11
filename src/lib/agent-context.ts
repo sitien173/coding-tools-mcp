@@ -1,6 +1,16 @@
+import { t } from "./i18n";
+
 export const AGENT_SOURCE_OPTIONS = [
-  { value: "auto", label: "自动扫描（推荐）", detail: "自动识别本机标准目录与 Workspace 内的 Instructions / Skills" },
-  { value: "agents", label: "通用 Skills / Agents", detail: "~/.agents/skills / AGENTS.md" },
+  {
+    value: "auto",
+    get label() { return t("agentContext.sources.autoLabel"); },
+    get detail() { return t("agentContext.sources.autoDetail"); },
+  },
+  {
+    value: "agents",
+    get label() { return t("agentContext.sources.agentsLabel"); },
+    detail: "~/.agents/skills / AGENTS.md",
+  },
   { value: "codex", label: "OpenAI Codex", detail: "AGENTS.md / .codex / .agents" },
   { value: "claude", label: "Claude Code", detail: "CLAUDE.md / .claude" },
   { value: "cursor", label: "Cursor", detail: ".cursor/rules / .cursor/skills" },
@@ -9,7 +19,11 @@ export const AGENT_SOURCE_OPTIONS = [
   { value: "zcode", label: "ZCode", detail: "AGENTS.md / .zcode / .agents" },
   { value: "reasonix", label: "Reasonix", detail: "REASONIX.md / AGENTS.md / Skills" },
   { value: "gemini", label: "Antigravity / Gemini", detail: "GEMINI.md / .gemini/skills" },
-  { value: "custom", label: "Custom", detail: "自定义文件或 Skills 目录" },
+  {
+    value: "custom",
+    label: "Custom",
+    get detail() { return t("agentContext.sources.customDetail"); },
+  },
 ] as const;
 
 export function toggleSource(values: string[], value: string, enabled: boolean): string[] {

@@ -5,6 +5,7 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import type { InstructionDocumentDto, SkillDescriptorDto } from "$lib/api/agent-context";
 import { setBatchDisabledIds, toggleDisabledId } from "$lib/agent-context";
 import { useClipboard } from "$lib/composables/use-clipboard";
+import { t } from "$lib/i18n";
 
 interface PickerItem {
   id: string;
@@ -34,7 +35,6 @@ const props = withDefaults(
     globallyDisabledSkillIds: () => [],
     scanning: false,
     hasScanned: true,
-    emptyHint: "尚未扫描到本机 Skills 或 Agents 指令，可点击右上角重新扫描或在高级选项中添加自定义路径。",
   },
 );
 
@@ -62,9 +62,9 @@ function instructionPreview(content: string): string {
 }
 
 function scopeLabel(scope: string): string {
-  if (scope === "workspace") return "工作区";
-  if (scope === "custom") return "自定义";
-  return "全局";
+  if (scope === "workspace") return t("agentContext.picker.scopeWorkspace");
+  if (scope === "custom") return t("agentContext.picker.scopeCustom");
+  return t("agentContext.picker.scopeGlobal");
 }
 
 const allItems = computed<PickerItem[]>(() => {
@@ -152,7 +152,7 @@ function setAllVisible(enabled: boolean) {
 }
 
 async function copyItemPath(path: string) {
-  await copyText(path, { key: path, label: "路径", silentSuccess: true });
+  await copyText(path, { key: path, label: t("common.path"), silentSuccess: true });
 }
 </script>
 
@@ -162,10 +162,10 @@ async function copyItemPath(path: string) {
     <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--ui-line)] pb-3">
       <div class="min-w-0">
         <p class="text-xs font-semibold text-[var(--ui-text)]">
-          已发现 {{ skills.length }} 个 Skills · {{ instructions.length }} 个 Agents 指令
+          {{ t("agentContext.picker.summary", { skills: skills.length, instructions: instructions.length }) }}
         </p>
         <p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">
-          勾选即允许注入到 MCP 会话，取消勾选则排除；当前已启用 {{ enabledCount }} / {{ allItems.length }} 项。
+          {{ t("agentContext.picker.hint", { enabled: enabledCount, total: allItems.length }) }}
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -175,7 +175,7 @@ async function copyItemPath(path: string) {
           size="sm"
           @click="setAllVisible(true)"
         >
-          全选
+          {{ t("agentContext.picker.selectAll") }}
         </BaseButton>
         <BaseButton
           v-if="selectableFilteredItems.length"
@@ -183,11 +183,11 @@ async function copyItemPath(path: string) {
           size="sm"
           @click="setAllVisible(false)"
         >
-          全部取消
+          {{ t("agentContext.picker.deselectAll") }}
         </BaseButton>
         <BaseButton variant="secondary" size="sm" :busy="scanning" @click="emit('rescan')">
           <RefreshCw :size="12" :class="scanning ? 'animate-spin' : ''" />
-          <span>重新扫描</span>
+          <span>{{ t("agentContext.picker.rescan") }}</span>
         </BaseButton>
       </div>
     </div>
@@ -201,7 +201,7 @@ async function copyItemPath(path: string) {
           class="cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition"
           @click="activeTab = 'all'"
         >
-          全部 ({{ allItems.length }})
+          {{ t("agentContext.picker.tabAll", { n: allItems.length }) }}
         </button>
         <button
           type="button"
@@ -209,7 +209,7 @@ async function copyItemPath(path: string) {
           class="cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition"
           @click="activeTab = 'skills'"
         >
-          Skills ({{ skills.length }})
+          {{ t("agentContext.picker.tabSkills", { n: skills.length }) }}
         </button>
         <button
           type="button"
@@ -217,7 +217,7 @@ async function copyItemPath(path: string) {
           class="cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition"
           @click="activeTab = 'instructions'"
         >
-          Agents 指令 ({{ instructions.length }})
+          {{ t("agentContext.picker.tabInstructions", { n: instructions.length }) }}
         </button>
       </div>
 
@@ -229,14 +229,14 @@ async function copyItemPath(path: string) {
         <input
           v-model="searchQuery"
           type="text"
-          placeholder="搜索技能名称、说明或路径…"
+          :placeholder="t('agentContext.picker.searchPlaceholder')"
           class="h-7.5 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-7 pr-7 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)]"
         />
         <button
           v-if="searchQuery"
           type="button"
           class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-          aria-label="清空搜索"
+          :aria-label="t('agentContext.picker.clearSearchAria')"
           @click="searchQuery = ''"
         >
           <X :size="12" />
@@ -246,19 +246,19 @@ async function copyItemPath(path: string) {
 
     <!-- List Body -->
     <div v-if="scanning && !allItems.length" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">
-      正在扫描本机 Skills 与 Agents 指令…
+      {{ t("agentContext.picker.scanning") }}
     </div>
     <div
       v-else-if="!hasScanned || !allItems.length"
       class="mt-3 rounded-xl border border-dashed border-[var(--ui-line)] px-4 py-6 text-center text-xs text-[var(--ui-text-muted)]"
     >
-      {{ emptyHint }}
+      {{ emptyHint ?? t("agentContext.picker.emptyHint") }}
     </div>
     <div
       v-else-if="!filteredItems.length"
       class="py-6 text-center text-xs text-[var(--ui-text-muted)]"
     >
-      没有匹配「{{ searchQuery }}」的 Skills 或 Agents 指令
+      {{ t("agentContext.picker.noMatch", { query: searchQuery }) }}
     </div>
     <div
       v-else
@@ -304,13 +304,13 @@ async function copyItemPath(path: string) {
               v-if="item.globallyDisabled"
               class="rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
             >
-              已在全局禁用
+              {{ t("agentContext.picker.globallyDisabled") }}
             </span>
             <span
               v-else-if="!item.enabled"
               class="rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-text-muted)]"
             >
-              不注入
+              {{ t("agentContext.picker.excluded") }}
             </span>
           </div>
           <p
@@ -330,7 +330,7 @@ async function copyItemPath(path: string) {
           variant="ghost"
           size="sm"
           class="h-7 w-7 shrink-0 !p-0"
-          :title="copiedKey === item.path ? '已复制' : '复制完整路径'"
+          :title="copiedKey === item.path ? t('common.copied') : t('agentContext.picker.copyFullPath')"
           @click="copyItemPath(item.path)"
         >
           <Check v-if="copiedKey === item.path" :size="12" class="text-[var(--ui-success)]" />

@@ -4,6 +4,7 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import type { HarnessTakeoverBackupRecord } from "$lib/api/upstream-mcp";
 import { formatFullDateTime } from "$lib/formatters";
+import { t } from "$lib/i18n";
 
 defineProps<{
   backups: HarnessTakeoverBackupRecord[];
@@ -21,13 +22,13 @@ const emit = defineEmits<{
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <History :size="15" class="text-[var(--ui-accent)]" />
-          <h3 class="text-sm font-semibold text-[var(--ui-text)]">已接管客户端配置备份</h3>
+          <h3 class="text-sm font-semibold text-[var(--ui-text)]">{{ t("upstream.backups.title") }}</h3>
           <span class="rounded-full bg-[var(--ui-surface-raised)] px-2 py-0.5 font-mono text-[11px] text-[var(--ui-text-muted)]">
             {{ backups.length }}
           </span>
         </div>
         <span class="text-xs text-[var(--ui-text-muted)]">
-          执行“聚合并替换”前自动保存原文件快照，随时可无损还原
+          {{ t("upstream.backups.subtitle") }}
         </span>
       </div>
 
@@ -42,18 +43,18 @@ const emit = defineEmits<{
               <span class="text-xs font-semibold text-[var(--ui-text)]">{{ item.sourceLabel }}</span>
               <span class="font-mono text-[11px] text-[var(--ui-text-muted)]">{{ item.displayPath }}</span>
               <span class="rounded-full border border-[var(--ui-line)] px-1.5 py-0.5 text-[10px] text-[var(--ui-text-secondary)]">
-                {{ item.connectMode === 'http' ? 'HTTP 直连' : 'mcp-stdio 桥接' }}
+                {{ item.connectMode === 'http' ? t("upstream.backups.modeHttp") : t("upstream.backups.modeStdio") }}
               </span>
               <span
                 v-if="item.restoredAtMs"
                 class="rounded-full bg-[var(--ui-success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--ui-success)]"
               >
-                已还原
+                {{ t("upstream.backups.restored") }}
               </span>
             </div>
             <p class="text-[11px] text-[var(--ui-text-secondary)]">
-              原移除项：<code class="font-mono">{{ item.removedKeys.join(', ') }}</code>
-              · 注入入口：<code class="font-mono">{{ item.injectedKey }}</code>
+              {{ t("upstream.backups.removedKeys") }} <code class="font-mono">{{ item.removedKeys.join(', ') }}</code>
+              · {{ t("upstream.backups.injectedKey") }} <code class="font-mono">{{ item.injectedKey }}</code>
               · {{ formatFullDateTime(item.createdAtMs) }}
             </p>
           </div>
@@ -66,7 +67,7 @@ const emit = defineEmits<{
             @click="emit('restore', item)"
           >
             <RotateCcw v-if="restoringBackupId !== item.id" :size="12" />
-            一键还原原配置
+            {{ t("upstream.backups.restore") }}
           </BaseButton>
         </div>
       </div>

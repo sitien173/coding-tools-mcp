@@ -20,6 +20,9 @@ import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isActionableHealthFailure } from "$lib/ui-model";
 import { isValidPort } from "$lib/validators";
+import { t } from "../i18n";
+import { en } from "../../locales/en";
+import { zhCN } from "../../locales/zh-CN";
 
 const GATEWAY_CONFIG_KEYS: ReadonlyArray<keyof GlobalGatewayConfigDto> = [
   "enabled",
@@ -51,7 +54,7 @@ const TUNNEL_CONFIG_KEYS: ReadonlyArray<keyof GlobalGatewayConfigDto> = [
 ];
 
 const TUNNEL_OPTIONS = [
-  { value: "none", label: "仅本地 / 外部反向代理" },
+  { value: "none", get label() { return t("settings.gateway.tunnelOptionNone"); } },
   { value: "frp", label: "FRP" },
   { value: "cloudflare", label: "Cloudflare Quick Tunnel" },
 ];
@@ -100,38 +103,49 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
   const dirty = computed(() => baseline.value !== null && !isGatewayConfigEqual(config, baseline.value));
   const mcpState = computed(() => status.value?.state ?? "unknown");
   const mcpDetail = computed(() => {
-    if (running.value) return `${status.value?.sessionCount ?? 0} 个会话 · ${status.value?.workspaceCount ?? 0} 个工作区`;
-    if (status.value?.state === "stopped") return "本地服务当前未运行";
-    return "本地服务状态未知";
+    if (running.value) {
+      return t("settings.gateway.mcpSessionsSummary", {
+        sessions: status.value?.sessionCount ?? 0,
+        workspaces: status.value?.workspaceCount ?? 0,
+      });
+    }
+    if (status.value?.state === "stopped") return t("settings.gateway.mcpStoppedDetail");
+    return t("settings.gateway.mcpUnknownDetail");
   });
   const tunnelState = computed(() => (config.enabled ? (gatewayStatus.value?.state ?? "unknown") : "stopped"));
-  const tunnelLabel = computed(() => (!config.enabled ? "未启用" : undefined));
+  const tunnelLabel = computed(() => (!config.enabled ? t("settings.gateway.tunnelDisabledLabel") : undefined));
   const tunnelDetail = computed(() => {
-    if (!config.enabled) return "公网入口未启用，本地 MCP 仍可独立运行";
-    return gatewayStatus.value?.detail || "公网隧道状态未知";
+    if (!config.enabled) return t("settings.gateway.tunnelDisabledDetail");
+    return gatewayStatus.value?.detail || t("settings.gateway.tunnelUnknownDetail");
   });
   const localEndpoint = computed(
     () => status.value?.localEndpoint || gatewayStatus.value?.localUrl || `http://127.0.0.1:${config.localPort}/mcp`,
   );
   const publicBaseUrl = computed(() => (gatewayStatus.value?.publicUrl || config.publicUrl).trim());
   const publicEndpoint = computed(() => {
-    if (!config.enabled) return "未启用公网连接";
-    if (!publicBaseUrl.value) return "尚未配置";
+    if (!config.enabled) return t("settings.gateway.publicEndpointDisabled");
+    if (!publicBaseUrl.value) return t("settings.gateway.publicEndpointUnconfigured");
     return `${publicBaseUrl.value.replace(/\/$/, "")}/mcp`;
   });
   const publicEndpointAvailable = computed(() => config.enabled && !!publicBaseUrl.value);
   const publicEndpointStale = computed(() => publicEndpointAvailable.value && gatewayStatus.value?.state !== "running");
   const geminiPublicHealth = computed<"passed" | "failed" | "unchecked">(() => {
     if (healthCheckFailed.value) return "failed";
-    const entry = health.value.find((item) => item.label === "Global MCP 公网入口");
+    const entry = health.value.find(
+      (item) =>
+        item.label === zhCN["settings.gateway.publicHealthLabel"] ||
+        item.label === en["settings.gateway.publicHealthLabel"],
+    );
     return entry ? (entry.ok ? "passed" : "failed") : "unchecked";
   });
   const healthFailedCount = computed(() => health.value.filter(isActionableHealthFailure).length);
   const healthSummary = computed(() => {
-    if (checking.value) return "检查中";
-    if (healthCheckFailed.value) return "检查失败";
-    if (!health.value.length) return "暂无结果";
-    return healthFailedCount.value > 0 ? `${healthFailedCount.value} 项失败` : `${health.value.length}/${health.value.length} 正常`;
+    if (checking.value) return t("settings.gateway.healthChecking");
+    if (healthCheckFailed.value) return t("settings.gateway.healthFailed");
+    if (!health.value.length) return t("settings.gateway.healthEmpty");
+    return healthFailedCount.value > 0
+      ? t("settings.gateway.healthFailedCount", { n: healthFailedCount.value })
+      : t("settings.gateway.healthAllPassed", { count: health.value.length });
   });
   const healthSummaryStatus = computed(() => {
     if (checking.value) return "checking";
@@ -140,11 +154,11 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
     return "unknown";
   });
   const lastCheckedLabel = computed(() => {
-    if (!lastCheckedAt.value) return "尚未检查";
-    return `最近检查 ${formatTimeOnly(lastCheckedAt.value)}`;
+    if (!lastCheckedAt.value) return t("settings.gateway.notCheckedYet");
+    return t("settings.gateway.lastCheckedAt", { time: formatTimeOnly(lastCheckedAt.value) });
   });
   const frpOptions = computed(() => [
-    { value: "", label: "手动填写" },
+    { value: "", label: t("settings.gateway.frpManualOption") },
     ...frpProfiles.value.map((item) => ({
       value: item.id,
       label: `${item.name} · ${item.server}:${item.serverPort}`,
@@ -206,7 +220,7 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
 
   function normalizePort(value: number): number {
     const port = Number(value);
-    if (!isValidPort(port)) throw new Error(`端口无效：${value}`);
+    if (!isValidPort(port)) throw new Error(t("settings.gateway.invalidPort", { port: value }));
     return port;
   }
 
@@ -285,13 +299,13 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
         gatewayStatus.value = nextGateway;
       }
       if (changed.localPort && changed.tunnel) {
-        showToast("连接配置已保存，运行中的 MCP 端口与公网隧道已自动重载生效。", { kind: "success", duration: 6000 });
+        showToast(t("settings.gateway.savedPortAndTunnel"), { kind: "success", duration: 6000 });
       } else if (changed.localPort) {
-        showToast("MCP 端口已保存，运行中的本地监听已自动平滑重载生效。", { kind: "success", duration: 5000 });
+        showToast(t("settings.gateway.savedPort"), { kind: "success", duration: 5000 });
       } else if (changed.tunnel) {
-        showToast("公网隧道配置已保存并自动应用。", { kind: "success", duration: 5000 });
+        showToast(t("settings.gateway.savedTunnel"), { kind: "success", duration: 5000 });
       } else {
-        showToast("连接配置已保存并热更新生效。", { kind: "success" });
+        showToast(t("settings.gateway.savedHot"), { kind: "success" });
       }
       return true;
     } catch (e) {
@@ -310,9 +324,9 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       applyRuntimeStatus(nextStatus);
       gatewayStatus.value = nextGateway;
       await checkHealth(false);
-      showToast("Global MCP 已启动", { kind: "success" });
+      showToast(t("settings.gateway.startedToast"), { kind: "success" });
     } catch (err) {
-      showToast(String(err), { title: "启动失败", kind: "error" });
+      showToast(String(err), { title: t("settings.gateway.startFailedTitle"), kind: "error" });
     } finally {
       busy.value = false;
     }
@@ -331,9 +345,9 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       healthCheckFailed.value = false;
       lastCheckedAt.value = null;
       options.onRecordHealth([]);
-      showToast("Global MCP 已停止", { kind: "info" });
+      showToast(t("settings.gateway.stoppedToast"), { kind: "info" });
     } catch (err) {
-      showToast(String(err), { title: "停止失败", kind: "error" });
+      showToast(String(err), { title: t("settings.gateway.stopFailedTitle"), kind: "error" });
     } finally {
       busy.value = false;
     }
@@ -352,10 +366,10 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       const nextStatus = await getGlobalMcpOverview();
       applyRuntimeStatus(nextStatus);
       await checkHealth(false);
-      showToast("Cloudflare Tunnel 已重连，新公网地址已更新。", { kind: "success" });
+      showToast(t("settings.gateway.cfRestartedToast"), { kind: "success" });
     } catch (err) {
       tunnelActionError.value = String(err);
-      showToast(String(err), { title: "Cloudflare Tunnel 重启失败", kind: "error" });
+      showToast(String(err), { title: t("settings.gateway.cfRestartFailedTitle"), kind: "error" });
       try {
         gatewayStatus.value = await getGlobalGatewayStatus();
       } catch (statusErr) {
@@ -397,8 +411,8 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
 
   async function copyEndpoint(kind: "local" | "public") {
     const value = kind === "local" ? localEndpoint.value : publicEndpoint.value;
-    if ((kind === "public" && !publicEndpointAvailable.value) || !value || value === "尚未配置") return;
-    const label = kind === "local" ? "本地端点" : "公网端点";
+    if ((kind === "public" && (!publicEndpointAvailable.value || !publicBaseUrl.value)) || !value) return;
+    const label = kind === "local" ? t("settings.gateway.localEndpointLabel") : t("settings.gateway.publicEndpointLabel");
     await copyText(value, { key: kind, label, durationMs: 1800 });
   }
 
@@ -408,7 +422,7 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
     }
   });
 
-  useUnsavedChanges("MCP 端点与公网连接", dirty, saveConfig);
+  useUnsavedChanges(() => t("settings.gateway.unsavedLabel"), dirty, saveConfig);
 
   onMounted(() => {
     void refresh(true);

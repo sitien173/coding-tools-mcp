@@ -2,6 +2,7 @@
 import { ChevronDown, Filter, RotateCcw, Search, X } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import SegmentedControl from "$src/components/ui/SegmentedControl.vue";
+import { t } from "$lib/i18n";
 import type { WorkspaceProfile } from "$lib/types";
 
 defineProps<{
@@ -36,8 +37,8 @@ const emit = defineEmits<{
         <input
           v-model="query"
           type="text"
-          aria-label="搜索审计记录"
-          placeholder="搜索工具名称、Request ID、Session ID、客户端…"
+          :aria-label="t('audit.filter.searchAria')"
+          :placeholder="t('audit.filter.searchPlaceholder')"
           class="h-10 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-10 pr-9 text-xs text-[var(--ui-text)] placeholder-[var(--ui-text-muted)] outline-none transition focus:border-[var(--ui-accent)] focus:shadow-[var(--focus-ring)]"
           @keydown.enter="emit('apply')"
         />
@@ -55,7 +56,7 @@ const emit = defineEmits<{
         <SegmentedControl
           v-model="outcome"
           :items="outcomeSegments"
-          aria-label="执行结果状态切换"
+          :aria-label="t('audit.filter.outcomeAria')"
           @update:model-value="emit('apply')"
         />
 
@@ -66,18 +67,18 @@ const emit = defineEmits<{
           @click="showAdvancedFilters = !showAdvancedFilters"
         >
           <Filter :size="13" />
-          <span>高级过滤</span>
+          <span>{{ t("audit.filter.advancedFilters") }}</span>
           <ChevronDown :size="12" class="transition-transform duration-200" :class="{ 'rotate-180': showAdvancedFilters }" />
         </button>
 
         <BaseButton variant="primary" size="sm" @click="emit('apply')">
-          <Search :size="13" /> 检索
+          <Search :size="13" /> {{ t("audit.filter.searchBtn") }}
         </BaseButton>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-      <span class="mr-1 text-xs font-medium text-[var(--ui-text-muted)]">时间范围</span>
+      <span class="mr-1 text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.timeRangeLabel") }}</span>
       <button
         v-for="preset in timePresets"
         :key="preset.value"
@@ -104,7 +105,7 @@ const emit = defineEmits<{
     >
       <div v-if="showAdvancedFilters" class="grid gap-3 border-t border-[var(--ui-line)] pt-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <label for="audit-workspaceId" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">所属工作区</label>
+          <label for="audit-workspaceId" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.workspaceLabel") }}</label>
           <div class="relative">
             <select
               id="audit-workspaceId"
@@ -112,7 +113,7 @@ const emit = defineEmits<{
               class="h-9 w-full cursor-pointer appearance-none truncate rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-3 pr-8 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)]"
               @change="emit('apply')"
             >
-              <option value="">全部工作区与全局调用</option>
+              <option value="">{{ t("audit.filter.allWorkspacesAndGlobal") }}</option>
               <option v-for="ws in workspaces" :key="ws.id" :value="ws.id">{{ ws.name }}</option>
             </select>
             <ChevronDown :size="13" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)]" />
@@ -120,43 +121,43 @@ const emit = defineEmits<{
         </div>
 
         <div>
-          <label for="audit-toolName" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">工具名称精确匹配</label>
+          <label for="audit-toolName" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.toolNameLabel") }}</label>
           <input
             id="audit-toolName"
             v-model="toolName"
             type="text"
-            placeholder="如: apply_patch, exec_command"
+            :placeholder="t('audit.filter.toolNamePlaceholder')"
             class="h-9 w-full rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-3 text-xs text-[var(--ui-text)] placeholder-[var(--ui-text-muted)] outline-none transition focus:border-[var(--ui-accent)]"
             @keydown.enter="emit('apply')"
           />
         </div>
 
         <div>
-          <label for="audit-sessionId" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">Session ID 关联</label>
+          <label for="audit-sessionId" class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.sessionIdLabel") }}</label>
           <input
             id="audit-sessionId"
             v-model="sessionId"
             type="text"
-            placeholder="匹配会话标识"
+            :placeholder="t('audit.filter.sessionIdPlaceholder')"
             class="h-9 w-full rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-3 text-xs text-[var(--ui-text)] placeholder-[var(--ui-text-muted)] outline-none transition focus:border-[var(--ui-accent)]"
             @keydown.enter="emit('apply')"
           />
         </div>
 
         <div v-if="timePreset === 'custom'" class="sm:col-span-2 lg:col-span-1">
-          <label class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">自定义起止时间</label>
+          <label class="mb-1.5 block text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.customRangeLabel") }}</label>
           <div class="flex items-center gap-1.5">
             <input
               v-model="fromDate"
-              aria-label="起始时间"
+              :aria-label="t('audit.filter.fromAria')"
               type="datetime-local"
               class="h-9 w-full rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
               @change="emit('apply')"
             />
-            <span class="text-xs text-[var(--ui-text-muted)]">至</span>
+            <span class="text-xs text-[var(--ui-text-muted)]">{{ t("audit.filter.toSeparator") }}</span>
             <input
               v-model="toDate"
-              aria-label="结束时间"
+              :aria-label="t('audit.filter.toAria')"
               type="datetime-local"
               class="h-9 w-full rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
               @change="emit('apply')"
@@ -167,7 +168,7 @@ const emit = defineEmits<{
     </transition>
 
     <div v-if="activeFilters.length > 0" class="flex flex-wrap items-center gap-1.5 pt-1">
-      <span class="text-xs font-medium text-[var(--ui-text-muted)]">生效筛选:</span>
+      <span class="text-xs font-medium text-[var(--ui-text-muted)]">{{ t("audit.filter.activeFiltersLabel") }}</span>
       <span
         v-for="filter in activeFilters"
         :key="filter.id"
@@ -180,7 +181,7 @@ const emit = defineEmits<{
       </span>
 
       <button type="button" class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--ui-accent)] hover:underline" @click="emit('reset')">
-        <RotateCcw :size="11" /> 清空所有筛选
+        <RotateCcw :size="11" /> {{ t("audit.filter.clearAll") }}
       </button>
     </div>
   </div>

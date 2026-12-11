@@ -11,6 +11,7 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import { useUpstreamMcp } from "$lib/upstream-mcp/use-upstream-mcp";
+import { t } from "$lib/i18n";
 
 const {
   loading,
@@ -97,13 +98,13 @@ function saveThresholdInput() {
 </script>
 
 <template>
-  <section id="settings-upstream-mcp" class="ui-stack" aria-label="MCP 聚合中心">
+  <section id="settings-upstream-mcp" class="ui-stack" :aria-label="t('upstream.view.ariaLabel')">
     <div v-if="loadError" class="ui-banner ui-banner--warning" role="alert">
-      <span>加载 MCP 聚合状态失败：{{ loadError }}</span>
-      <BaseButton variant="secondary" size="sm" @click="refresh">重试</BaseButton>
+      <span>{{ t("upstream.view.loadError", { error: loadError }) }}</span>
+      <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("common.retry") }}</BaseButton>
     </div>
 
-    <p v-else-if="loading && !overview" role="status" class="ui-muted">正在加载聚合 MCP 配置…</p>
+    <p v-else-if="loading && !overview" role="status" class="ui-muted">{{ t("upstream.view.loading") }}</p>
 
     <template v-if="overview">
       <!-- Top Summary & Global Controls -->
@@ -112,36 +113,36 @@ function saveThresholdInput() {
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
               <div class="rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 py-2.5">
-                <div class="text-[11px] text-[var(--ui-text-muted)]">已挂载上游</div>
+                <div class="text-[11px] text-[var(--ui-text-muted)]">{{ t("upstream.view.statMounted") }}</div>
                 <div class="mt-0.5 font-mono text-lg font-semibold text-[var(--ui-text)]">
                   {{ overview.servers.filter((s) => s.config.enabled).length }}
                   <span class="text-xs font-normal text-[var(--ui-text-muted)]">/ {{ overview.servers.length }}</span>
                 </div>
               </div>
               <div v-if="showAdvanced" class="rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 py-2.5">
-                <div class="text-[11px] text-[var(--ui-text-muted)]">直出 / 置顶工具</div>
+                <div class="text-[11px] text-[var(--ui-text-muted)]">{{ t("upstream.view.statDirectPinned") }}</div>
                 <div class="mt-0.5 font-mono text-lg font-semibold text-[var(--ui-accent)]">
                   {{ overview.directExposedToolCount }}
                 </div>
               </div>
               <div v-if="showAdvanced" class="rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 py-2.5">
-                <div class="text-[11px] text-[var(--ui-text-muted)]">代理入口工具</div>
+                <div class="text-[11px] text-[var(--ui-text-muted)]">{{ t("upstream.view.statProxyEntry") }}</div>
                 <div class="mt-0.5 font-mono text-lg font-semibold text-[var(--ui-text)]">
                   {{ overview.proxyFacadeToolCount + overview.proxyMetaToolCount }}
                   <span
                     v-if="overview.proxyFacadeToolCount > 0"
                     class="text-[11px] font-normal text-[var(--ui-text-muted)]"
                   >
-                    (门面 {{ overview.proxyFacadeToolCount }} + 全局 {{ overview.proxyMetaToolCount }})
+                    {{ t("upstream.view.statProxyBreakdown", { facade: overview.proxyFacadeToolCount, meta: overview.proxyMetaToolCount }) }}
                   </span>
                 </div>
               </div>
               <div class="rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 py-2.5">
-                <div class="text-[11px] text-[var(--ui-text-muted)]">总计对外工具</div>
+                <div class="text-[11px] text-[var(--ui-text-muted)]">{{ t("upstream.view.statTotalExposed") }}</div>
                 <div class="mt-0.5 font-mono text-lg font-semibold text-[var(--ui-text)]">
                   {{ overview.totalExposedToolCount }}
                   <span class="text-[11px] font-normal text-[var(--ui-text-muted)]">
-                    (内置 {{ overview.builtinToolCount }})
+                    {{ t("upstream.view.statBuiltin", { count: overview.builtinToolCount }) }}
                   </span>
                 </div>
               </div>
@@ -152,8 +153,8 @@ function saveThresholdInput() {
             <ToggleSwitch
               :model-value="overview.enabled"
               :disabled="globalBusy"
-              label="启用 MCP 聚合网关"
-              description="开启后，所有连入 Global MCP 的客户端都可调用下方已启用的上游 MCP 工具"
+              :label="t('upstream.view.enableHub')"
+              :description="t('upstream.view.enableHubDesc')"
               @update:model-value="
                 updateGlobalSettings($event, overview.alwaysExposeProxyTools, {
                   exposePerServerProxyTools: overview.exposePerServerProxyTools,
@@ -165,8 +166,8 @@ function saveThresholdInput() {
               v-if="showAdvanced"
               :model-value="overview.exposePerServerProxyTools"
               :disabled="globalBusy || !overview.enabled"
-              label="为每个代理上游生成专属门面（<alias>__mcp）"
-              description="让 Antigravity 等按工具名懒加载的宿主直接识别上游服务，90 个工具仅占 1 个工具位"
+              :label="t('upstream.view.perServerFacade')"
+              :description="t('upstream.view.perServerFacadeDesc')"
               @update:model-value="
                 updateGlobalSettings(overview.enabled, overview.alwaysExposeProxyTools, {
                   exposePerServerProxyTools: $event,
@@ -178,8 +179,8 @@ function saveThresholdInput() {
               v-if="showAdvanced"
               :model-value="overview.alwaysExposeProxyTools"
               :disabled="globalBusy || !overview.enabled"
-              label="始终暴露全局代理元工具"
-              description="即使全部服务为直出模式，也保留 mcp_upstream_list/tools/call 便于按关键词检索"
+              :label="t('upstream.view.alwaysExposeMeta')"
+              :description="t('upstream.view.alwaysExposeMetaDesc')"
               @update:model-value="
                 updateGlobalSettings(overview.enabled, $event, {
                   exposePerServerProxyTools: overview.exposePerServerProxyTools,
@@ -189,9 +190,9 @@ function saveThresholdInput() {
             />
             <div v-if="showAdvanced" class="flex items-center justify-between gap-3 rounded-[var(--ui-radius-control)] border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 py-2">
               <div class="min-w-0">
-                <div class="text-xs font-medium text-[var(--ui-text)]">直出告警阈值</div>
+                <div class="text-xs font-medium text-[var(--ui-text)]">{{ t("upstream.view.thresholdLabel") }}</div>
                 <div class="text-[11px] text-[var(--ui-text-muted)]">
-                  默认 25（5~200）；填 0 关闭告警（适合仅用原生 Lazy 客户端）
+                  {{ t("upstream.view.thresholdDesc") }}
                 </div>
               </div>
               <div class="flex shrink-0 items-center gap-1.5">
@@ -201,7 +202,7 @@ function saveThresholdInput() {
                   min="0"
                   max="200"
                   :disabled="globalBusy || !overview.enabled"
-                  aria-label="直出告警阈值"
+                  :aria-label="t('upstream.view.thresholdLabel')"
                   class="h-7 w-16 rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 text-right font-mono text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
                   @blur="saveThresholdInput"
                   @keydown.enter.prevent="saveThresholdInput"
@@ -216,20 +217,20 @@ function saveThresholdInput() {
           >
             <AlertTriangle :size="14" class="mt-0.5 shrink-0" />
             <span>
-              当前直出 / 置顶累计暴露了 {{ overview.directExposedToolCount }} 个上游工具（告警阈值 {{ overview.directToolsWarningThreshold }}，总计 {{ overview.totalExposedToolCount }} 个），过多直出工具可能影响网页端 AI 客户端上下文。建议把大工具集切为「代理」模式，仅在「工具过滤」中置顶高频工具。
+              {{ t("upstream.view.overLimitWarning", { direct: overview.directExposedToolCount, threshold: overview.directToolsWarningThreshold, total: overview.totalExposedToolCount }) }}
             </span>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-3.5">
             <p v-if="showAdvanced" class="text-xs text-[var(--ui-text-muted)]">
-              提示：变更工具、切模式或置顶后会自动推送 <code class="font-mono">tools/list_changed</code>；不支持推送的旧客户端可手动刷新 MCP 列表。
+              {{ t("upstream.view.listChangedTipBefore") }}<code class="font-mono">tools/list_changed</code>{{ t("upstream.view.listChangedTipAfter") }}
             </p>
             <div class="flex flex-wrap items-center gap-2">
               <BaseButton variant="secondary" size="sm" @click="openImportModal('scan')">
                 <Download :size="13" />
-                导入已有 MCP
+                {{ t("upstream.view.importExisting") }}
               </BaseButton>
-              <BaseButton variant="ghost" size="sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">{{ showAdvanced ? "简易模式" : "高级设置" }}</BaseButton>
+              <BaseButton variant="ghost" size="sm" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">{{ showAdvanced ? t("upstream.view.simpleMode") : t("upstream.view.advancedSettings") }}</BaseButton>
               <BaseButton
                 v-if="showAdvanced"
                 variant="secondary"
@@ -239,11 +240,11 @@ function saveThresholdInput() {
                 @click="syncAllEnabled"
               >
                 <RefreshCw v-if="!syncingAll" :size="13" />
-                全部测试同步
+                {{ t("upstream.view.syncAll") }}
               </BaseButton>
               <BaseButton variant="primary" size="sm" @click="openCreateModal">
                 <Plus :size="13" />
-                新增 MCP
+                {{ t("upstream.view.addMcp") }}
               </BaseButton>
             </div>
           </div>
@@ -269,7 +270,7 @@ function saveThresholdInput() {
       />
 
       <!-- Harness Takeover Backups & One-Click Restore -->
-      <BaseButton variant="secondary" :aria-expanded="showBackups" @click="showBackups = !showBackups">{{ showBackups ? "收起配置备份" : "配置备份与还原" }}</BaseButton>
+      <BaseButton variant="secondary" :aria-expanded="showBackups" @click="showBackups = !showBackups">{{ showBackups ? t("upstream.view.hideBackups") : t("upstream.view.showBackups") }}</BaseButton>
       <UpstreamTakeoverBackupsCard
         v-if="showBackups"
         :backups="takeoverBackups"

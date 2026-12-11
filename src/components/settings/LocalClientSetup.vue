@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { configureLocalHarness, detectLocalHarnesses, type LocalHarnessPlan } from "$lib/api/upstream-mcp";
 import { prepareGeminiLocalBridge } from "$lib/api/global-gateway";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import SelectField from "$src/components/ui/SelectField.vue";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 
 const props = defineProps<{ running: boolean; endpoint: string }>();
@@ -28,15 +29,15 @@ const clients = [
   { value: "antigravity", label: "Antigravity" },
   { value: "opencode", label: "OpenCode" },
 ];
-const configPaths: Record<string, string> = {
+const configPaths = computed<Record<string, string>>(() => ({
   codex: "~/.codex/config.toml",
   claude_code: "~/.claude.json",
   cursor: "~/.cursor/mcp.json",
-  claude_desktop: "Claude Desktop 的本地 MCP 配置文件",
+  claude_desktop: t("settings.localClient.claudeDesktopConfig"),
   gemini_cli: "~/.gemini/settings.json",
   antigravity: "~/.gemini/antigravity/mcp_config.json",
   opencode: "~/.config/opencode/opencode.json",
-};
+}));
 function changeClient(value: string) {
   client.value = value;
   manualConfig.value = "";
@@ -65,7 +66,7 @@ async function generateManualConfig() {
 async function copyManualConfig() {
   try {
     await navigator.clipboard.writeText(manualConfig.value);
-    showToast("接入配置已复制", { kind: "success" });
+    showToast(t("settings.localClient.copiedToast"), { kind: "success" });
   } catch (e) { error.value = String(e); }
 }
 
@@ -90,7 +91,7 @@ async function apply() {
   try {
     await configureLocalHarness(plan.sourceClient, plan.revision);
     selected.value = null;
-    showToast("已添加 MCP 配置，请重启 AI 客户端并验证连接。", { kind: "success" });
+    showToast(t("settings.localClient.appliedToast"), { kind: "success" });
   } catch (e) {
     error.value = String(e);
     return;
@@ -103,13 +104,13 @@ async function apply() {
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>自动配置本机 AI 客户端</h2>
-        <p>检测已有的客户端配置文件，预览后只添加 Coding Tools MCP，不移除其他服务。</p>
+        <h2>{{ t("settings.localClient.title") }}</h2>
+        <p>{{ t("settings.localClient.desc") }}</p>
       </div>
-      <BaseButton size="sm" :busy="scanning" :disabled="applying" @click="scan">{{ scanned ? "重新检测" : "检测本机客户端" }}</BaseButton>
+      <BaseButton size="sm" :busy="scanning" :disabled="applying" @click="scan">{{ scanned ? t("settings.localClient.rescan") : t("settings.localClient.detect") }}</BaseButton>
     </div>
     <p v-if="error" role="alert" class="ui-banner ui-banner--warning mt-3">{{ error }}</p>
-    <p v-if="scanned && !plans.length" class="mt-3 text-xs text-[var(--ui-text-muted)]">没有找到支持的客户端配置文件。请先打开对应客户端，或使用手动接入。</p>
+    <p v-if="scanned && !plans.length" class="mt-3 text-xs text-[var(--ui-text-muted)]">{{ t("settings.localClient.noneFound") }}</p>
     <div v-for="plan in plans" :key="plan.sourceClient" class="ui-inset mt-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
@@ -117,29 +118,29 @@ async function apply() {
           <p class="break-all text-xs text-[var(--ui-text-muted)]">{{ plan.displayPath }}</p>
           <p v-if="plan.warning" class="mt-1 text-xs text-[var(--ui-warning)]">{{ plan.warning }}</p>
         </div>
-        <span v-if="plan.alreadyConfigured" class="text-xs text-[var(--ui-success)]">已存在配置（未验证连接）</span>
-        <BaseButton v-else size="sm" variant="secondary" :disabled="!!plan.warning || applying || !running" @click="selected = plan">预览并配置</BaseButton>
+        <span v-if="plan.alreadyConfigured" class="text-xs text-[var(--ui-success)]">{{ t("settings.localClient.alreadyConfigured") }}</span>
+        <BaseButton v-else size="sm" variant="secondary" :disabled="!!plan.warning || applying || !running" @click="selected = plan">{{ t("settings.localClient.previewConfigure") }}</BaseButton>
       </div>
       <div v-if="selected?.sourceClient === plan.sourceClient" class="mt-3 space-y-2 border-t border-[var(--ui-line)] pt-3">
-        <p class="text-xs text-[var(--ui-text-secondary)]">仅新增下方配置，自动备份原文件。不会移除已有 MCP，也不会关闭认证。</p>
+        <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("settings.localClient.previewNote") }}</p>
         <pre class="overflow-auto whitespace-pre-wrap break-all text-xs">{{ plan.entryPreview }}</pre>
         <div class="flex flex-wrap gap-2">
-          <BaseButton size="sm" :busy="applying" :disabled="!running" @click="apply">确认添加并备份</BaseButton>
-          <BaseButton size="sm" variant="ghost" :disabled="applying" @click="selected = null">取消</BaseButton>
+          <BaseButton size="sm" :busy="applying" :disabled="!running" @click="apply">{{ t("settings.localClient.confirmAdd") }}</BaseButton>
+          <BaseButton size="sm" variant="ghost" :disabled="applying" @click="selected = null">{{ t("common.cancel") }}</BaseButton>
         </div>
       </div>
     </div>
-    <p v-if="!running" class="mt-2 text-xs text-[var(--ui-text-muted)]">可以先检测客户端；启动 MCP 服务后才能写入配置。</p>
-    <BaseButton class="mt-3" size="sm" variant="secondary" :aria-expanded="manualOpen" @click="manualOpen = !manualOpen">{{ manualOpen ? "收起手动接入" : "手动接入其他客户端" }}</BaseButton>
+    <p v-if="!running" class="mt-2 text-xs text-[var(--ui-text-muted)]">{{ t("settings.localClient.needRunning") }}</p>
+    <BaseButton class="mt-3" size="sm" variant="secondary" :aria-expanded="manualOpen" @click="manualOpen = !manualOpen">{{ manualOpen ? t("settings.localClient.hideManual") : t("settings.localClient.showManual") }}</BaseButton>
     <div v-if="manualOpen" class="ui-inset mt-3 space-y-3 p-3">
-      <SelectField :model-value="client" :options="clients" label="选择客户端" :disabled="preparing" @update:model-value="changeClient" />
-      <p class="text-xs text-[var(--ui-text-secondary)]">生成本机原生桥接配置，无需公网或额外复制 Token。将配置合并到 {{ configPaths[client] }}，不要覆盖已有设置；保存后重启客户端。</p>
-      <BaseButton size="sm" :busy="preparing" :disabled="!running" @click="generateManualConfig">生成接入配置</BaseButton>
+      <SelectField :model-value="client" :options="clients" :label="t('settings.localClient.selectClient')" :disabled="preparing" @update:model-value="changeClient" />
+      <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("settings.localClient.manualHint", { path: configPaths[client] }) }}</p>
+      <BaseButton size="sm" :busy="preparing" :disabled="!running" @click="generateManualConfig">{{ t("settings.localClient.generateConfig") }}</BaseButton>
       <template v-if="manualConfig">
         <pre class="overflow-auto whitespace-pre-wrap break-all text-xs">{{ manualConfig }}</pre>
-        <BaseButton size="sm" variant="secondary" @click="copyManualConfig">复制配置片段</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="copyManualConfig">{{ t("settings.localClient.copySnippet") }}</BaseButton>
       </template>
     </div>
-    <BaseButton class="mt-3" size="sm" variant="ghost" @click="emit('open-backups')">管理配置备份与还原</BaseButton>
+    <BaseButton class="mt-3" size="sm" variant="ghost" @click="emit('open-backups')">{{ t("settings.localClient.manageBackups") }}</BaseButton>
   </GlassCard>
 </template>

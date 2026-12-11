@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import {
   AlertTriangle,
   Pencil,
@@ -15,6 +16,7 @@ import StatusPill from "$src/components/ui/StatusPill.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import type { UpstreamExposeMode, UpstreamServerOverviewDto } from "$lib/api/upstream-mcp";
 import { transportLabel, upstreamStatusForPill } from "$lib/upstream-mcp/use-upstream-mcp";
+import { t } from "$lib/i18n";
 
 defineProps<{
   servers: UpstreamServerOverviewDto[];
@@ -36,10 +38,10 @@ const emit = defineEmits<{
   "open-tools": [item: UpstreamServerOverviewDto];
 }>();
 
-const MODE_OPTIONS = [
-  { value: "direct", label: "直出" },
-  { value: "proxy", label: "代理" },
-];
+const MODE_OPTIONS = computed(() => [
+  { value: "direct", label: t("upstream.list.modeDirect") },
+  { value: "proxy", label: t("upstream.list.modeProxy") },
+]);
 
 function targetSummary(item: UpstreamServerOverviewDto): string {
   const t = item.config.transport;
@@ -59,21 +61,21 @@ function secretCount(item: UpstreamServerOverviewDto): number {
 <template>
   <GlassCard v-if="!servers.length">
     <EmptyState
-      title="尚未挂载其他 MCP 服务"
-      description="把本机 Stdio 或远程 HTTP / SSE MCP 聚合到 Coding Tools MCP 后，上层 AI 客户端只需连接这一个入口即可统一调用。"
+      :title="t('upstream.list.emptyTitle')"
+      :description="t('upstream.list.emptyDesc')"
     >
       <template #icon>
         <PlugZap :size="24" />
       </template>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
         <BaseButton variant="primary" size="sm" @click="emit('open-import', 'scan')">
-          一键扫描本机客户端
+          {{ t("upstream.list.scanClients") }}
         </BaseButton>
         <BaseButton variant="secondary" size="sm" @click="emit('open-import', 'json')">
-          粘贴 mcpServers JSON
+          {{ t("upstream.list.pasteJson") }}
         </BaseButton>
         <BaseButton variant="ghost" size="sm" @click="emit('create')">
-          手动添加
+          {{ t("upstream.list.addManual") }}
         </BaseButton>
       </div>
     </EmptyState>
@@ -97,7 +99,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               <span
                 v-if="advanced"
                 class="rounded-md bg-[var(--ui-accent-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--ui-accent)]"
-                title="工具名前缀别名"
+                :title="t('upstream.list.aliasTitle')"
               >
                 {{ item.config.alias }}
               </span>
@@ -121,7 +123,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
                 v-if="secretCount(item) > 0"
                 class="rounded-full bg-[var(--ui-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--ui-text-muted)]"
               >
-                {{ secretCount(item) }} 项加密凭据
+                {{ t("upstream.list.secretCount", { count: secretCount(item) }) }}
               </span>
             </div>
 
@@ -139,7 +141,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               :items="MODE_OPTIONS"
               :model-value="item.config.exposeMode"
               :disabled="busyServerId === item.config.id"
-              aria-label="切换暴露模式"
+              :aria-label="t('upstream.list.switchModeAria')"
               @update:model-value="emit('switch-mode', item, $event as UpstreamExposeMode)"
             />
             <ToggleSwitch
@@ -169,36 +171,36 @@ function secretCount(item: UpstreamServerOverviewDto): number {
           class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius-control)] border border-[var(--ui-warning)]/30 bg-[var(--ui-warning-soft)] px-3 py-2 text-xs text-[var(--ui-warning)]"
         >
           <span>
-            该服务直出了 {{ item.enabledToolCount }} 个工具（超过直出告警阈值 {{ directWarningThreshold }}），建议切为「代理」模式（自动生成专属门面 <code class="font-mono">{{ item.config.alias }}__mcp</code>），并按需置顶少量高频工具。
+            {{ t("upstream.list.overThresholdBefore", { count: item.enabledToolCount, threshold: directWarningThreshold }) }}<code class="font-mono">{{ item.config.alias }}__mcp</code>{{ t("upstream.list.overThresholdAfter") }}
           </span>
           <BaseButton
             variant="secondary"
             size="sm"
             @click="emit('switch-mode', item, 'proxy')"
           >
-            切为代理模式
+            {{ t("upstream.list.switchToProxy") }}
           </BaseButton>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-3">
           <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ui-text-secondary)]">
             <span v-if="item.runtime.syncedAtMs">
-              工具：
+              {{ t("upstream.list.toolsPrefix") }}
               <strong class="font-mono text-[var(--ui-text)]">
                 {{ item.enabledToolCount }} / {{ item.totalToolCount }}
               </strong>
-              已启用
+              {{ t("upstream.list.toolsEnabled") }}
               <span v-if="advanced && item.config.exposeMode === 'direct'" class="text-[var(--ui-text-muted)]">
-                （前缀 <code class="font-mono">{{ item.config.alias }}__*</code>）
+                {{ t("upstream.list.parenOpen") }}{{ t("upstream.list.directPrefixLabel") }}<code class="font-mono">{{ item.config.alias }}__*</code>{{ t("upstream.list.parenClose") }}
               </span>
               <span v-else-if="advanced" class="text-[var(--ui-text-muted)]">
-                （<template v-if="item.pinnedDirectToolCount > 0"><strong class="font-mono text-[var(--ui-accent)]">{{ item.pinnedDirectToolCount }}</strong> 个置顶直出 + 其余</template>经 <code class="font-mono">{{ item.facadeToolName ?? "mcp_upstream_*" }}</code> 按需调用）
+                {{ t("upstream.list.parenOpen") }}<template v-if="item.pinnedDirectToolCount > 0"><strong class="font-mono text-[var(--ui-accent)]">{{ item.pinnedDirectToolCount }}</strong>{{ t("upstream.list.proxyPinnedUnit") }}</template>{{ t("upstream.list.proxyViaBefore") }}<code class="font-mono">{{ item.facadeToolName ?? "mcp_upstream_*" }}</code>{{ t("upstream.list.proxyViaAfter") }}{{ t("upstream.list.parenClose") }}
               </span>
             </span>
             <span v-else class="text-[var(--ui-text-muted)]">
-              尚未同步工具清单，点击右侧“测试同步”拉取
+              {{ t("upstream.list.notSynced") }}
               <template v-if="advanced && item.facadeToolName">
-                · 门面 <code class="font-mono">{{ item.facadeToolName }}</code>
+                · {{ t("upstream.list.facadeLabel") }} <code class="font-mono">{{ item.facadeToolName }}</code>
               </template>
             </span>
           </div>
@@ -212,7 +214,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('test-sync', item)"
             >
               <RefreshCw v-if="testingServerId !== item.config.id" :size="13" />
-              测试同步
+              {{ t("upstream.list.testSync") }}
             </BaseButton>
             <BaseButton
               variant="secondary"
@@ -221,7 +223,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('open-tools', item)"
             >
               <SlidersHorizontal :size="13" />
-              工具过滤
+              {{ t("upstream.list.filterTools") }}
             </BaseButton>
             <BaseButton
               variant="ghost"
@@ -229,13 +231,13 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('edit', item)"
             >
               <Pencil :size="13" />
-              编辑
+              {{ t("common.edit") }}
             </BaseButton>
             <BaseButton
               variant="ghost"
               size="sm"
               :disabled="busyServerId === item.config.id"
-              title="移除上游 MCP"
+              :title="t('upstream.list.removeTitle')"
               @click="emit('delete', item)"
             >
               <Trash2 :size="13" class="text-[var(--ui-danger)]" />

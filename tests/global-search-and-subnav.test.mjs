@@ -1,17 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { loadTs } from "./helpers/load-ts.mjs";
 
 const source = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-
-async function loadTsModule(relPath) {
-  const raw = await source(relPath);
-  const code = ts.transpileModule(raw, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
-}
 
 test("settings and workspace views split mega-pages and use left side navigation rails instead of top PageTabs", async () => {
   const settingsView = await source("src/views/settings/SettingsView.vue");
@@ -19,6 +11,8 @@ test("settings and workspace views split mega-pages and use left side navigation
   const dashboardView = await source("src/views/DashboardView.vue");
   const appRoot = await source("src/App.vue");
   const appShell = await source("src/components/AppShell.vue");
+  const enSource = await source("src/locales/en.ts");
+  const zhSource = await source("src/locales/zh-CN.ts");
 
   assert.match(settingsView, /ui-subnav-rail/);
   assert.doesNotMatch(settingsView, /<PageTabs/);
@@ -28,7 +22,9 @@ test("settings and workspace views split mega-pages and use left side navigation
 
   assert.match(dashboardView, /ui-subnav-rail/);
   assert.match(appRoot, /<GlobalSearchDialog/);
-  assert.match(appShell, /全局搜索设置与项目/);
+  assert.match(appShell, /t\(["']shell\.search\.ariaLabel["']\)/);
+  assert.match(enSource, /"shell\.search\.ariaLabel":\s*"Global search for settings and projects"/);
+  assert.match(zhSource, /"shell\.search\.ariaLabel":\s*"全局搜索设置与项目"/);
 });
 
 test("opening a native terminal is a desktop-only action, not a new MCP host capability", async () => {
@@ -44,7 +40,7 @@ test("opening a native terminal is a desktop-only action, not a new MCP host cap
 });
 
 test("workspace navigation keeps everyday pages visible and advanced deep links reachable", async () => {
-  const { workspaceNavigationGroups, WORKSPACE_SIDEBAR_GROUPS } = await loadTsModule("src/lib/global-search.ts");
+  const { workspaceNavigationGroups, WORKSPACE_SIDEBAR_GROUPS } = await loadTs("src/lib/global-search.ts");
   const ids = (groups) => groups.flatMap(group => group.items.map(item => item.id));
   assert.deepEqual(ids(workspaceNavigationGroups(false, "overview")), ["overview", "planning", "changes", "history", "settings-project"]);
   assert.equal(ids(workspaceNavigationGroups(true, "overview")).length, ids(WORKSPACE_SIDEBAR_GROUPS).length);
@@ -53,7 +49,7 @@ test("workspace navigation keeps everyday pages visible and advanced deep links 
 });
 
 test("first-run onboarding distinguishes deferred and user-confirmed completion", async () => {
-  const { parseOnboardingState, shouldShowWelcome } = await loadTsModule("src/lib/onboarding.ts");
+  const { parseOnboardingState, shouldShowWelcome } = await loadTs("src/lib/onboarding.ts");
   assert.equal(parseOnboardingState(null), "new");
   assert.equal(parseOnboardingState("deferred"), "deferred");
   assert.equal(parseOnboardingState("completed"), "completed");
@@ -65,24 +61,35 @@ test("first-run onboarding distinguishes deferred and user-confirmed completion"
 });
 
 test("beginner settings hide advanced configuration but keep all routes and search accessible", async () => {
-  const { settingsNavigationGroups, SETTINGS_SIDEBAR_GROUPS } = await loadTsModule("src/lib/global-search.ts");
+  const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
+  const { settingsNavigationGroups, SETTINGS_SIDEBAR_GROUPS } = await loadTs("src/lib/global-search.ts");
   const ids = (groups) => groups.flatMap(group => group.items.map(item => item.id));
-  const basic = ids(settingsNavigationGroups(false, "gateway"));
-  assert.deepEqual(basic, ["gateway", "gemini", "lan", "lan-peers", "general", "about"]);
-  assert.equal(ids(settingsNavigationGroups(true, "gateway")).length, ids(SETTINGS_SIDEBAR_GROUPS).length);
-  assert.ok(ids(settingsNavigationGroups(false, "permissions")).includes("permissions"));
-  assert.ok(ids(settingsNavigationGroups(false, "gateway", "frp")).includes("frp"));
-  assert.ok(ids(settingsNavigationGroups(false, "gateway", "白名单")).includes("permissions"));
+  const prevLocale = locale.value;
+  try {
+    for (const activeLocale of ["en", "zh-CN"]) {
+      setLocale(activeLocale);
+      const basic = ids(settingsNavigationGroups(false, "gateway"));
+      assert.deepEqual(basic, ["gateway", "gemini", "lan", "lan-peers", "general", "about"]);
+      assert.equal(ids(settingsNavigationGroups(true, "gateway")).length, ids(SETTINGS_SIDEBAR_GROUPS).length);
+      assert.ok(ids(settingsNavigationGroups(false, "permissions")).includes("permissions"));
+      assert.ok(ids(settingsNavigationGroups(false, "gateway", "frp")).includes("frp"));
+      assert.ok(ids(settingsNavigationGroups(false, "gateway", "白名单")).includes("permissions"));
+      assert.ok(ids(settingsNavigationGroups(false, "gateway", "allowlist")).includes("permissions"));
+    }
+  } finally {
+    setLocale(prevLocale);
+  }
 });
 
 test("global search indexes all split settings subpages, workspaces, workspace tabs, and actions", async () => {
+  const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
   const {
     SETTINGS_SIDEBAR_GROUPS,
     WORKSPACE_SIDEBAR_GROUPS,
     resolveActiveSettingsItemId,
     buildGlobalSearchEntries,
     filterGlobalSearchEntries,
-  } = await loadTsModule("src/lib/global-search.ts");
+  } = await loadTs("src/lib/global-search.ts");
 
   const allSettingsItems = SETTINGS_SIDEBAR_GROUPS.flatMap((g) => g.items);
   assert.equal(allSettingsItems.length, 16);
@@ -98,32 +105,49 @@ test("global search indexes all split settings subpages, workspaces, workspace t
   assert.equal(resolveActiveSettingsItemId("computer", "audit"), "computer-audit");
   assert.equal(resolveActiveSettingsItemId("tools", "software"), "software");
 
-  const entries = buildGlobalSearchEntries(
-    [
-      {
-        id: "ws-alpha",
-        name: "alpha-service",
-        path: "/Users/leo/code/alpha-service",
-        runtime: {},
-      },
-    ],
-    { canCompact: true },
-  );
+  const prevLocale = locale.value;
+  try {
+    for (const activeLocale of ["en", "zh-CN"]) {
+      setLocale(activeLocale);
+      const entries = buildGlobalSearchEntries(
+        [
+          {
+            id: "ws-alpha",
+            name: "alpha-service",
+            path: "/Users/leo/code/alpha-service",
+            runtime: {},
+          },
+        ],
+        { canCompact: true },
+      );
 
-  const geminiHits = filterGlobalSearchEntries(entries, "gemini stdio");
-  assert.equal(geminiHits[0]?.id, "settings-gemini");
+      const geminiHits = filterGlobalSearchEntries(entries, "gemini stdio");
+      assert.equal(geminiHits[0]?.id, "settings-gemini");
 
-  const lanHits = filterGlobalSearchEntries(entries, "easytier 配对码");
-  assert.equal(lanHits[0]?.id, "settings-lan");
+      const lanHitsZh = filterGlobalSearchEntries(entries, "easytier 配对码");
+      const lanHitsEn = filterGlobalSearchEntries(entries, "easytier pairing pin");
+      assert.equal(lanHitsZh[0]?.id, "settings-lan");
+      assert.equal(lanHitsEn[0]?.id, "settings-lan");
+      assert.deepEqual(lanHitsEn.map((e) => e.id), lanHitsZh.map((e) => e.id));
 
-  const nameHits = filterGlobalSearchEntries(entries, "允许局域网访问");
-  assert.equal(nameHits[0]?.id, "settings-auth");
+      const nameHitsZh = filterGlobalSearchEntries(entries, "允许局域网访问");
+      const nameHitsEn = filterGlobalSearchEntries(entries, "allow lan access");
+      assert.equal(nameHitsZh[0]?.id, "settings-auth");
+      assert.equal(nameHitsEn[0]?.id, "settings-auth");
+      assert.deepEqual(nameHitsEn.map((e) => e.id), nameHitsZh.map((e) => e.id));
 
-  const upstreamHits = filterGlobalSearchEntries(entries, "mcp 聚合");
-  assert.equal(upstreamHits[0]?.id, "settings-upstream-mcp");
+      const upstreamHitsZh = filterGlobalSearchEntries(entries, "mcp 聚合");
+      const upstreamHitsEn = filterGlobalSearchEntries(entries, "mcp aggregation");
+      assert.equal(upstreamHitsZh[0]?.id, "settings-upstream-mcp");
+      assert.equal(upstreamHitsEn[0]?.id, "settings-upstream-mcp");
+      assert.deepEqual(upstreamHitsEn.map((e) => e.id), upstreamHitsZh.map((e) => e.id));
 
-  const wsDiffHits = filterGlobalSearchEntries(entries, "alpha diff");
-  assert.equal(wsDiffHits[0]?.id, "ws-ws-alpha-changes");
+      const wsDiffHits = filterGlobalSearchEntries(entries, "alpha diff");
+      assert.equal(wsDiffHits[0]?.id, "ws-ws-alpha-changes");
+    }
+  } finally {
+    setLocale(prevLocale);
+  }
 });
 
 test("secondary navigation rail stays side-by-side at default 1280px and minimum 960px desktop widths", async () => {

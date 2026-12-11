@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { SlidersHorizontal } from "@lucide/vue";
 import ModalDialog from "../ui/ModalDialog.vue";
 import BaseButton from "../ui/BaseButton.vue";
 import SegmentedControl from "../ui/SegmentedControl.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import type { DashboardDensity, DashboardModuleId } from "$lib/dashboard-preferences";
+import { t } from "$lib/i18n";
 
 defineProps<{
   open: boolean;
@@ -17,33 +19,33 @@ const emit = defineEmits<{
   toggleModule: [id: DashboardModuleId];
 }>();
 
-const modules: Array<[DashboardModuleId, string, string]> = [
-  ["focus", "当前焦点工作", "展示最近活跃工作区的目标、计划与步骤进度"],
-  ["workspaces", "工作区矩阵", "在首页集中查看所有项目的任务、分支与变更数"],
-  ["activity", "最近开发活动", "汇总各工作区最近归档的 AI 开发会话摘要"],
-  ["usage", "传输用量分析", "按需估算 MCP 请求数、工具调用次数与 Token 趋势"],
-];
+const modules = computed<Array<[DashboardModuleId, string, string]>>(() => [
+  ["focus", t("dashboard.prefs.moduleFocusTitle"), t("dashboard.prefs.moduleFocusDesc")],
+  ["workspaces", t("dashboard.prefs.moduleWorkspacesTitle"), t("dashboard.prefs.moduleWorkspacesDesc")],
+  ["activity", t("dashboard.prefs.moduleActivityTitle"), t("dashboard.prefs.moduleActivityDesc")],
+  ["usage", t("dashboard.prefs.moduleUsageTitle"), t("dashboard.prefs.moduleUsageDesc")],
+]);
 </script>
 
 <template>
-  <BaseButton variant="secondary" size="sm" title="工作台显示偏好" aria-label="工作台偏好" @click="emit('toggleOpen')">
+  <BaseButton variant="secondary" size="sm" :title="t('dashboard.prefs.title')" :aria-label="t('dashboard.prefs.buttonAria')" @click="emit('toggleOpen')">
     <SlidersHorizontal :size="14" />
-    <span>视图偏好</span>
+    <span>{{ t("dashboard.prefs.button") }}</span>
   </BaseButton>
-  <ModalDialog :open="open" title="工作台显示偏好" description="自定义首页 Bento 模块与排版密度；待验收与异常提醒始终置顶保留。" @close="emit('toggleOpen')">
+  <ModalDialog :open="open" :title="t('dashboard.prefs.title')" :description="t('dashboard.prefs.description')" @close="emit('toggleOpen')">
     <div class="space-y-4">
       <div class="ui-inset flex items-center justify-between gap-4 p-4">
         <div>
-          <strong class="block text-sm font-medium text-[var(--ui-text)]">排版信息密度</strong>
-          <span class="mt-0.5 block text-xs text-[var(--ui-text-muted)]">紧凑模式适合多工作区同屏巡检</span>
+          <strong class="block text-sm font-medium text-[var(--ui-text)]">{{ t("dashboard.prefs.densityTitle") }}</strong>
+          <span class="mt-0.5 block text-xs text-[var(--ui-text-muted)]">{{ t("dashboard.prefs.densityDesc") }}</span>
         </div>
         <SegmentedControl
           :model-value="density"
           :items="[
-            { value: 'comfortable', label: '舒适留白' },
-            { value: 'compact', label: '紧凑巡检' },
+            { value: 'comfortable', label: t('dashboard.prefs.densityComfortable') },
+            { value: 'compact', label: t('dashboard.prefs.densityCompact') },
           ]"
-          aria-label="信息密度"
+          :aria-label="t('dashboard.prefs.densityAria')"
           @update:model-value="$event !== density && emit('toggleDensity')"
         />
       </div>

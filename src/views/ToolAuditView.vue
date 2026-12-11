@@ -7,6 +7,7 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import PageHeader from "$src/components/ui/PageHeader.vue";
 import { useToolAudit } from "$lib/audit/use-tool-audit";
+import { t } from "$lib/i18n";
 
 const {
   workspaces,
@@ -79,14 +80,14 @@ const auditFormatters = {
   <section class="page-scroll min-h-0 flex-1">
     <div class="tool-audit-page ui-page">
       <PageHeader
-        kicker="全局可观测与安全审计"
-        title="工具调用审计"
-        description="追溯经过网关的每一次工具调用、跨机转发状态、耗时与变更影响；日志仅在本机持久化。"
+        :kicker="t('audit.header.kicker')"
+        :title="t('audit.header.title')"
+        :description="t('audit.header.description')"
       >
         <template #actions>
           <BaseButton variant="secondary" size="sm" :busy="loading" @click="loadAudit(0)">
             <RefreshCw v-if="!loading" :size="14" />
-            <span>刷新数据</span>
+            <span>{{ t("audit.header.refreshData") }}</span>
           </BaseButton>
         </template>
       </PageHeader>
@@ -94,9 +95,9 @@ const auditFormatters = {
       <div v-if="healthMessage" class="ui-banner ui-banner--warning text-sm" role="status">
         <AlertTriangle :size="18" class="mt-0.5 shrink-0 text-[var(--ui-warning)]" />
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-[var(--ui-warning)]">审计日志写入异常通知</p>
+          <p class="text-xs font-semibold text-[var(--ui-warning)]">{{ t("audit.health.title") }}</p>
           <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">
-            {{ healthMessage }} 提示：工具调用仍在继续正常执行，仅部分日志写盘被推迟。
+            {{ t("audit.health.messageSuffix", { message: healthMessage }) }}
           </p>
         </div>
       </div>
@@ -147,7 +148,7 @@ const auditFormatters = {
           <div class="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ui-surface-subtle)]">
             <RefreshCw :size="20" class="animate-spin text-[var(--ui-accent)]" />
           </div>
-          <p class="text-xs font-medium">正在读取审计日志记录…</p>
+          <p class="text-xs font-medium">{{ t("audit.list.loading") }}</p>
         </div>
 
         <div
@@ -159,17 +160,17 @@ const auditFormatters = {
             <ShieldCheck v-else :size="24" />
           </div>
           <p class="text-sm font-semibold text-[var(--ui-text)]">
-            {{ activeFilters.length > 0 ? "未匹配到符合条件的审计记录" : "暂无工具调用审计记录" }}
+            {{ activeFilters.length > 0 ? t("audit.list.emptyFilteredTitle") : t("audit.list.emptyTitle") }}
           </p>
           <p class="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--ui-text-muted)]">
             {{
               activeFilters.length > 0
-                ? "建议调整关键词、时间范围或放宽过滤条件后重试。"
-                : "当 MCP 客户端发起工具调用时，调用耗时、认证方式与变更摘要将自动汇总在此。"
+                ? t("audit.list.emptyFilteredDesc")
+                : t("audit.list.emptyDesc")
             }}
           </p>
           <BaseButton v-if="activeFilters.length > 0" variant="secondary" size="sm" class="mt-4" @click="resetFilters">
-            <RotateCcw :size="13" /> 重置筛选条件
+            <RotateCcw :size="13" /> {{ t("audit.list.resetFilters") }}
           </BaseButton>
         </div>
 
@@ -180,7 +181,7 @@ const auditFormatters = {
             :record="record"
             :expanded="expandedKeys.has(getRecordKey(record))"
             :copied-key="expandedKeys.has(getRecordKey(record)) ? (copiedKey || null) : null"
-            :workspace-name="record.workspaceId ? workspaceNames.get(record.workspaceId) || record.workspaceId : '全局路由'"
+            :workspace-name="record.workspaceId ? workspaceNames.get(record.workspaceId) || record.workspaceId : t('audit.row.globalRoute')"
             :formatters="auditFormatters"
             @toggle="toggleExpand(getRecordKey(record))"
             @filter-session="quickFilterBySession"
@@ -193,17 +194,17 @@ const auditFormatters = {
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-5 py-3.5">
           <div class="flex items-center gap-2 text-xs tabular-nums text-[var(--ui-text-muted)]">
             <span>
-              显示第 <strong class="font-medium text-[var(--ui-text)]">{{ rangeStart }}–{{ rangeEnd }}</strong> 条
+              {{ t("audit.pagination.showingBefore") }}<strong class="font-medium text-[var(--ui-text)]">{{ rangeStart }}–{{ rangeEnd }}</strong>{{ t("audit.pagination.showingAfter") }}
             </span>
             <span>·</span>
             <span>
-              共 <strong class="font-medium text-[var(--ui-text)]">{{ total.toLocaleString() }}</strong> 条记录
+              {{ t("audit.pagination.totalBefore") }}<strong class="font-medium text-[var(--ui-text)]">{{ total.toLocaleString() }}</strong>{{ t("audit.pagination.totalAfter") }}
             </span>
           </div>
 
           <div class="flex items-center gap-2">
             <BaseButton variant="secondary" size="sm" :disabled="offset === 0 || loading" @click="loadAudit(Math.max(0, offset - PAGE_SIZE))">
-              <ChevronLeft :size="14" /> 上一页
+              <ChevronLeft :size="14" /> {{ t("audit.pagination.prev") }}
             </BaseButton>
 
             <span class="min-w-16 text-center font-mono text-xs font-medium text-[var(--ui-text-secondary)]">
@@ -211,14 +212,14 @@ const auditFormatters = {
             </span>
 
             <BaseButton variant="secondary" size="sm" :disabled="offset + PAGE_SIZE >= total || loading" @click="loadAudit(offset + PAGE_SIZE)">
-              下一页 <ChevronRight :size="14" />
+              {{ t("audit.pagination.next") }} <ChevronRight :size="14" />
             </BaseButton>
           </div>
         </footer>
       </GlassCard>
 
       <footer class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--ui-text-muted)]">
-        <p>隐私保护说明：仅在本机记录工具名称、耗时与文件变更计数，不保存提示词原文与完整返回内容。</p>
+        <p>{{ t("audit.footer.privacyNote") }}</p>
         <span class="shrink-0 font-mono text-[11px]">MCP Audit v2.5</span>
       </footer>
     </div>

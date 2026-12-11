@@ -2,6 +2,7 @@
 import { AlertTriangle } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import ModalDialog from "$src/components/ui/ModalDialog.vue";
+import { t } from "$lib/i18n";
 
 withDefaults(defineProps<{
   open: boolean;
@@ -13,8 +14,6 @@ withDefaults(defineProps<{
   severity?: "warning" | "danger" | "info";
   busy?: boolean;
 }>(), {
-  confirmText: "确认",
-  cancelText: "取消",
   severity: "warning",
   busy: false,
 });
@@ -45,8 +44,8 @@ defineEmits<{ confirm: []; cancel: [] }>();
       </div>
     </div>
     <div class="mt-5 flex justify-end gap-2">
-      <BaseButton variant="ghost" :disabled="busy" @click="$emit('cancel')">{{ cancelText }}</BaseButton>
-      <BaseButton :variant="severity === 'danger' ? 'danger' : 'primary'" :busy="busy" @click="$emit('confirm')">{{ confirmText }}</BaseButton>
+      <BaseButton variant="ghost" :disabled="busy" @click="$emit('cancel')">{{ cancelText ?? t("common.cancel") }}</BaseButton>
+      <BaseButton :variant="severity === 'danger' ? 'danger' : 'primary'" :busy="busy" @click="$emit('confirm')">{{ confirmText ?? t("common.confirm") }}</BaseButton>
     </div>
   </ModalDialog>
 </template>

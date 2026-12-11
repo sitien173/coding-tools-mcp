@@ -22,6 +22,8 @@ const ui = [
   .join("\n");
 const gatewayUi = readFileSync(new URL("../src/views/settings/GatewaySettingsView.vue", import.meta.url), "utf8");
 const computerApi = readFileSync(new URL("../src/lib/api/computer.ts", import.meta.url), "utf8");
+const enLocale = readFileSync(new URL("../src/locales/en.ts", import.meta.url), "utf8");
+const zhLocale = readFileSync(new URL("../src/locales/zh-CN.ts", import.meta.url), "utf8");
 const listener = readFileSync(new URL("../src-tauri/src/mcp/listener.rs", import.meta.url), "utf8");
 const macPlist = readFileSync(new URL("../src-tauri/Info.plist", import.meta.url), "utf8");
 
@@ -29,8 +31,12 @@ test("signed macOS app declares ScreenCaptureKit usage and diagnoses that exact 
   assert.match(macPlist, /<key>NSScreenCaptureUsageDescription<\/key>\s*<string>[^<]+<\/string>/);
   assert.match(native, /objectForInfoDictionaryKey:@"NSScreenCaptureUsageDescription"/);
   assert.match(ui, /capture_usage_description_present/);
-  assert.match(ui, /tccutil reset ScreenCapture com\.codingtools\.mcp\.desktop/);
+  assert.match(ui, /t\(["']computer\.diag\.troubleshootSignedPreflight["']\)/);
+  assert.match(enLocale, /tccutil reset ScreenCapture com\.codingtools\.mcp\.desktop/);
+  assert.match(zhLocale, /tccutil reset ScreenCapture com\.codingtools\.mcp\.desktop/);
   assert.doesNotMatch(ui, /tccutil reset All(?=\s|["'])/);
+  assert.doesNotMatch(enLocale, /tccutil reset All(?=\s|["'])/);
+  assert.doesNotMatch(zhLocale, /tccutil reset All(?=\s|["'])/);
 });
 
 test("fast Computer Use navigation and capture keep local browser-control boundary", () => {
@@ -54,7 +60,9 @@ test("Computer Use has a dedicated settings component and does not poll on gatew
 
 test("manually enabled Computer Use does not require request and audits client identity", () => {
   assert.match(computerApi, /invoke<ComputerScreenStatus>\("enable_computer_access"/);
-  assert.match(ui, /永久（直到手动关闭）/);
+  assert.match(ui, /t\(["']computer\.manual\.durationPermanent["']\)/);
+  assert.match(enLocale, /"computer\.manual\.durationPermanent":\s*"Permanent \(until manually disabled\)"/);
+  assert.match(zhLocale, /"computer\.manual\.durationPermanent":\s*"永久（直到手动关闭）"/);
   assert.match(ui, /confirmPermanent/);
   assert.match(ui, /listToolAuditRecords\(\{ search: "computer_"/);
   assert.match(ui, /record\.clientId/);

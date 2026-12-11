@@ -24,6 +24,7 @@ import {
   X,
 } from "@lucide/vue";
 import PageShell from "$src/components/ui/PageShell.vue";
+import { t } from "$lib/i18n";
 import GatewaySettingsView from "./GatewaySettingsView.vue";
 import {
   SETTINGS_SIDEBAR_GROUPS,
@@ -87,7 +88,7 @@ const currentGroupName = computed(() => {
   for (const group of SETTINGS_SIDEBAR_GROUPS) {
     if (group.items.some((item) => item.id === activeItemId.value)) return group.group;
   }
-  return "应用设置";
+  return t("settings.shell.title");
 });
 
 function selectItem(item: SettingsNavItem) {
@@ -140,10 +141,10 @@ function itemIcon(id: string) {
     <PageShell>
       <div class="ui-subnav-layout">
         <!-- Left Secondary Matte Glass Navigation Rail -->
-        <aside class="ui-subnav-rail" aria-label="设置分类导航">
+        <aside class="ui-subnav-rail" :aria-label="t('settings.shell.navAria')">
           <div class="px-2 pb-1.5">
-            <h1 class="text-[14px] font-semibold tracking-tight text-[var(--ui-text)]">应用设置</h1>
-            <p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">常用设置优先，高级配置按需展开</p>
+            <h1 class="text-[14px] font-semibold tracking-tight text-[var(--ui-text)]">{{ t("settings.shell.title") }}</h1>
+            <p class="mt-0.5 text-[11px] text-[var(--ui-text-muted)]">{{ t("settings.shell.subtitle") }}</p>
           </div>
 
           <div class="relative mb-2 px-1">
@@ -151,15 +152,15 @@ function itemIcon(id: string) {
             <input
               v-model="filterQuery"
               type="text"
-              aria-label="筛选设置页面"
-              placeholder="筛选设置项…"
+              :aria-label="t('settings.shell.filterAria')"
+              :placeholder="t('settings.shell.filterPlaceholder')"
               class="h-7.5 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-8 pr-7 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface-raised)]"
             />
             <button
               v-if="filterQuery"
               type="button"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-              aria-label="清空筛选"
+              :aria-label="t('settings.shell.clearFilterAria')"
               @click="filterQuery = ''"
             >
               <X :size="12" />
@@ -168,7 +169,7 @@ function itemIcon(id: string) {
 
           <div class="ui-subnav-scroll">
             <p v-if="!filteredGroups.length" class="px-2 py-6 text-center text-xs text-[var(--ui-text-muted)]">
-              无匹配分类
+              {{ t("settings.shell.noMatch") }}
             </p>
             <div v-for="group in filteredGroups" :key="group.group" class="ui-subnav-group">
               <div class="ui-subnav-group__title">{{ group.group }}</div>
@@ -193,7 +194,7 @@ function itemIcon(id: string) {
               @click="showAdvanced = !showAdvanced"
             >
               <ChevronDown v-if="showAdvanced" :size="14" /><ChevronRight v-else :size="14" />
-              <span>{{ showAdvanced ? "收起高级设置" : "展开高级设置" }}</span>
+              <span>{{ showAdvanced ? t("settings.shell.hideAdvanced") : t("settings.shell.showAdvanced") }}</span>
             </button>
           </div>
         </aside>

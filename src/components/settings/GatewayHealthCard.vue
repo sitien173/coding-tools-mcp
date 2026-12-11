@@ -6,6 +6,9 @@ import StatusPill from "$src/components/ui/StatusPill.vue";
 import type { GatewayHealthItemDto } from "$lib/api/global-gateway";
 import { connectionHealthPresentation } from "$lib/ui-model";
 import { isActionableHealthFailure } from "$lib/ui-model";
+import { t } from "$lib/i18n";
+import { en } from "$src/locales/en";
+import { zhCN } from "$src/locales/zh-CN";
 
 const props = defineProps<{
   health: GatewayHealthItemDto[];
@@ -23,15 +26,22 @@ const emit = defineEmits<{
   "restart-cloudflare": [];
 }>();
 
+function isPublicHealthItem(item: GatewayHealthItemDto) {
+  return (
+    item.label.includes(zhCN["settings.gateway.publicHealthKeyword"]) ||
+    item.label.includes(en["settings.gateway.publicHealthKeyword"])
+  );
+}
+
 function shouldOfferTunnelRecovery(item: GatewayHealthItemDto) {
-  return props.canForceRestartCloudflare && item.label.includes("公网") && !item.ok;
+  return props.canForceRestartCloudflare && isPublicHealthItem(item) && !item.ok;
 }
 
 function recoveryHint(item: GatewayHealthItemDto) {
   if (!isActionableHealthFailure(item)) return "";
-  if (/HTTP (401|403)\b/.test(item.detail)) return "服务有响应，但当前请求未获授权；检查客户端认证方式和凭据。";
-  if (item.label.includes("公网")) return "外部客户端可能无法访问。若需要网页接入，请确认公网地址与隧道状态；仅本机使用时无需公网。";
-  return "本机服务可能尚未启动或端口无法访问。返回第一步查看服务状态，再重新检查。";
+  if (/HTTP (401|403)\b/.test(item.detail)) return t("settings.health.authFailureHint");
+  if (isPublicHealthItem(item)) return t("settings.health.publicFailureHint");
+  return t("settings.health.localFailureHint");
 }
 </script>
 
@@ -39,9 +49,9 @@ function recoveryHint(item: GatewayHealthItemDto) {
   <GlassCard id="settings-health">
     <div class="section-heading flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold">连接健康</h2>
+        <h2 class="text-base font-semibold">{{ t("settings.health.title") }}</h2>
         <p class="mt-1 text-xs text-[var(--ui-text-muted)]">
-          检查本地与公网 MCP 端点；进程运行中不等于公网请求一定可达。
+          {{ t("settings.health.desc") }}
         </p>
       </div>
       <div class="health-summary" aria-live="polite">
@@ -51,7 +61,7 @@ function recoveryHint(item: GatewayHealthItemDto) {
     </div>
 
     <p v-if="healthError" class="ui-danger mt-3 break-words text-xs" role="alert" aria-live="assertive">
-      检查失败：{{ healthError }}。已有结果会保留，点击健康检查重试。
+      {{ t("settings.health.errorBanner", { error: healthError }) }}
     </p>
 
     <div class="mt-3 space-y-2">
@@ -66,7 +76,7 @@ function recoveryHint(item: GatewayHealthItemDto) {
           </div>
           <p v-if="recoveryHint(item)" class="mt-1 text-xs leading-5 text-[var(--ui-text-secondary)]">{{ recoveryHint(item) }}</p>
           <details class="mt-1 text-xs text-[var(--ui-text-muted)]">
-            <summary class="cursor-pointer">技术详情</summary>
+            <summary class="cursor-pointer">{{ t("settings.health.techDetails") }}</summary>
             <p class="mt-1 break-all leading-5">{{ item.detail }}</p>
           </details>
         </div>
@@ -78,12 +88,12 @@ function recoveryHint(item: GatewayHealthItemDto) {
           :disabled="checking"
           @click="emit('restart-cloudflare')"
         >
-          <RotateCw :size="12" />重启隧道
+          <RotateCw :size="12" />{{ t("settings.health.restartTunnel") }}
         </BaseButton>
       </div>
 
       <p v-if="health.length === 0" class="py-4 text-center text-xs text-[var(--ui-text-muted)]" aria-live="polite">
-        {{ checking ? "正在检查连接…" : healthCheckFailed ? "连接健康未知" : "暂无连接检查结果" }}
+        {{ checking ? t("settings.health.checking") : healthCheckFailed ? t("settings.health.unknown") : t("settings.health.empty") }}
       </p>
     </div>
   </GlassCard>

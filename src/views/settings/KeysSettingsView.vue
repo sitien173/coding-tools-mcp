@@ -7,16 +7,17 @@ import GlassCard from "../../components/ui/GlassCard.vue";
 import SaveBar from "../../components/ui/SaveBar.vue";
 import SecretField from "../../components/SecretField.vue";
 import { getSharedSecret, regenerateSharedSecret, setSharedSecrets, type SharedSecretKey } from "$lib/api/secrets";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 
-const SHARED_KEYS: Array<{ key: SharedSecretKey; label: string; hint: string }> = [
-  { key: "oauth_client_id", label: "MCP OAuth Client ID", hint: "OAuth 客户端公开 ID" },
-  { key: "bearer_token", label: "MCP Bearer Token", hint: "Bearer 认证模式使用" },
-  { key: "oauth_client_secret", label: "MCP OAuth Client Secret", hint: "OAuth 客户端密钥" },
-  { key: "oauth_password", label: "MCP 授权口令", hint: "首次授权时使用" },
-  { key: "oauth_token_secret", label: "MCP Token Secret", hint: "OAuth Token 签名密钥" },
-];
+const SHARED_KEYS = computed<Array<{ key: SharedSecretKey; label: string; hint: string }>>(() => [
+  { key: "oauth_client_id", label: "MCP OAuth Client ID", hint: t("settings.keys.oauthClientIdHint") },
+  { key: "bearer_token", label: "MCP Bearer Token", hint: t("settings.keys.bearerTokenHint") },
+  { key: "oauth_client_secret", label: "MCP OAuth Client Secret", hint: t("settings.keys.oauthClientSecretHint") },
+  { key: "oauth_password", label: t("settings.keys.oauthPasswordLabel"), hint: t("settings.keys.oauthPasswordHint") },
+  { key: "oauth_token_secret", label: "MCP Token Secret", hint: t("settings.keys.oauthTokenSecretHint") },
+]);
 
 const secrets = reactive<Partial<Record<SharedSecretKey, string>>>({});
 const originals = reactive<Partial<Record<SharedSecretKey, string>>>({});
@@ -26,14 +27,14 @@ const regenerating = ref<SharedSecretKey | null>(null);
 const saveConfirmOpen = ref(false);
 const error = ref("");
 const loaded = ref(false);
-const changedKeys = computed(() => SHARED_KEYS.filter((item) => secrets[item.key] !== originals[item.key]));
+const changedKeys = computed(() => SHARED_KEYS.value.filter((item) => secrets[item.key] !== originals[item.key]));
 
 async function load() {
   loading.value = true;
   error.value = "";
   try {
     const entries = await Promise.all(
-      SHARED_KEYS.map(async (item) => [item.key, (await getSharedSecret(item.key)) ?? ""] as const),
+      SHARED_KEYS.value.map(async (item) => [item.key, (await getSharedSecret(item.key)) ?? ""] as const),
     );
     for (const [key, value] of entries) {
       secrets[key] = value;
@@ -52,9 +53,9 @@ async function regenerate(key: SharedSecretKey) {
   regenerating.value = key;
   try {
     secrets[key] = await regenerateSharedSecret(key);
-    showToast("已生成新密钥草稿；点击保存后旧密钥才会失效。", { kind: "warning", duration: 7000 });
+    showToast(t("settings.keys.regeneratedToast"), { kind: "warning", duration: 7000 });
   } catch (err) {
-    showToast(String(err), { title: "重新生成失败", kind: "error" });
+    showToast(String(err), { title: t("settings.keys.regenerateFailed"), kind: "error" });
   } finally {
     regenerating.value = null;
   }
@@ -63,7 +64,7 @@ async function regenerate(key: SharedSecretKey) {
 async function save() {
   if (changedKeys.value.length === 0) {
     saveConfirmOpen.value = false;
-    showToast("没有需要保存的密钥更改。", { kind: "info" });
+    showToast(t("settings.keys.noChanges"), { kind: "info" });
     return true;
   }
   if (saving.value || !loaded.value) return false;
@@ -74,7 +75,7 @@ async function save() {
     await setSharedSecrets(updates);
     for (const update of updates) originals[update.key] = update.value;
     saveConfirmOpen.value = false;
-    showToast("共享密钥已保存", { kind: "success" });
+    showToast(t("settings.keys.saved"), { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -87,7 +88,7 @@ async function save() {
 }
 
 useUnsavedChanges(
-  "认证密钥（替换后客户端可能需要重新连接）",
+  () => t("settings.keys.unsavedLabel"),
   computed(() => loaded.value && changedKeys.value.length > 0),
   save,
 );
@@ -100,10 +101,10 @@ onMounted(() => {
 <template>
   <div class="ui-stack">
     <GlassCard class="animate-fade-in-up">
-      <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">加载中…</p>
+      <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("common.loading") }}</p>
       <div v-else-if="!loaded" class="ui-banner ui-banner--warning" role="alert">
         <span>{{ error }}</span>
-        <BaseButton variant="secondary" @click="load">重试</BaseButton>
+        <BaseButton variant="secondary" @click="load">{{ t("common.retry") }}</BaseButton>
       </div>
       <div v-else class="grid gap-5">
         <div v-for="item in SHARED_KEYS" :key="item.key" class="space-y-1.5 py-1">
@@ -111,10 +112,10 @@ onMounted(() => {
           <div class="flex items-center gap-2">
             <SecretField v-model="secrets[item.key]" :disabled="saving" class="min-w-0 flex-1" />
             <BaseButton variant="secondary" size="md" :busy="regenerating === item.key" class="shrink-0" @click="regenerate(item.key)">
-              <RefreshCw v-if="regenerating !== item.key" :size="13" />重新生成
+              <RefreshCw v-if="regenerating !== item.key" :size="13" />{{ t("settings.keys.regenerate") }}
             </BaseButton>
           </div>
-          <span class="block text-xs leading-4 text-[var(--ui-text-muted)]">{{ item.hint }} · 可点击眼睛显示或复制</span>
+          <span class="block text-xs leading-4 text-[var(--ui-text-muted)]">{{ t("settings.keys.eyeHint", { hint: item.hint }) }}</span>
         </div>
         <SaveBar :dirty="changedKeys.length > 0" :busy="saving" :error="error" @save="saveConfirmOpen = true" />
       </div>
@@ -123,10 +124,10 @@ onMounted(() => {
 
   <ConfirmDialog
     :open="saveConfirmOpen"
-    title="保存 Global MCP 密钥"
-    message="确定替换当前 Global MCP 认证凭据？部分已连接客户端可能需要重新认证或重新连接。"
-    :detail="changedKeys.map((item) => item.label).join('、')"
-    confirm-text="确认保存"
+    :title="t('settings.keys.confirmTitle')"
+    :message="t('settings.keys.confirmMessage')"
+    :detail="changedKeys.map((item) => item.label).join(t('common.listSeparator'))"
+    :confirm-text="t('settings.keys.confirmButton')"
     severity="danger"
     :busy="saving"
     @confirm="save"

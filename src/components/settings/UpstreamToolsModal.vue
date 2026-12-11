@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Pin, Search } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import ModalDialog from "$src/components/ui/ModalDialog.vue";
 import type { UpstreamServerOverviewDto } from "$lib/api/upstream-mcp";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   server: UpstreamServerOverviewDto | null;
@@ -132,11 +133,11 @@ function handleSave() {
 <template>
   <ModalDialog
     :open="Boolean(server)"
-    :title="server ? `${server.config.name} · 工具过滤${isProxyMode ? '与置顶直出' : ''}` : '工具过滤'"
+    :title="server ? (isProxyMode ? t('upstream.tools.titleProxy', { name: server.config.name }) : t('upstream.tools.title', { name: server.config.name })) : t('upstream.tools.titleFallback')"
     :description="
       isProxyMode
-        ? '取消勾选的工具将被彻底禁用；点击图钉可将高频工具置顶直出到 tools/list，其余启用工具继续经专属门面与代理按需调用。'
-        : '取消勾选的工具将不会暴露给 AI 客户端；如需“仅直出少量高频工具、其余走代理”，请先切为代理模式后再置顶。'
+        ? t('upstream.tools.descProxy')
+        : t('upstream.tools.descDirect')
     "
     :dismissible="!saving"
     @close="emit('close')"
@@ -151,7 +152,7 @@ function handleSave() {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="筛选工具名称或说明…"
+            :placeholder="t('upstream.tools.searchPlaceholder')"
             class="h-8 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-8 pr-3 text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
           />
         </div>
@@ -162,7 +163,7 @@ function handleSave() {
           @click="onlyPinned = !onlyPinned"
         >
           <Pin :size="12" />
-          仅看置顶 ({{ pinnedCount }})
+          {{ t("upstream.tools.onlyPinned", { count: pinnedCount }) }}
         </BaseButton>
         <BaseButton
           v-if="isProxyMode && pinnedCount > 0"
@@ -170,10 +171,10 @@ function handleSave() {
           size="sm"
           @click="clearAllPins"
         >
-          清空置顶
+          {{ t("upstream.tools.clearPins") }}
         </BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="enableAllFiltered">全选</BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="disableAllFiltered">全禁用</BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="enableAllFiltered">{{ t("upstream.tools.selectAll") }}</BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="disableAllFiltered">{{ t("upstream.tools.disableAll") }}</BaseButton>
       </div>
 
       <div class="max-h-[48vh] divide-y divide-[var(--ui-line)] overflow-y-auto rounded-[var(--ui-radius-control)] border border-[var(--ui-line)]">
@@ -207,13 +208,13 @@ function handleSave() {
                   "
                   class="font-mono text-[10px] text-[var(--ui-text-muted)]"
                 >
-                  (原名: {{ tool.originalName }})
+                  {{ t("upstream.tools.originalName", { name: tool.originalName }) }}
                 </span>
                 <span
                   v-if="isProxyMode && pinnedSet.has(tool.originalName)"
                   class="rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ui-accent)]"
                 >
-                  置顶直出
+                  {{ t("upstream.tools.pinnedBadge") }}
                 </span>
               </div>
               <p v-if="tool.description" class="mt-0.5 text-xs text-[var(--ui-text-secondary)]">
@@ -229,8 +230,8 @@ function handleSave() {
                   ? 'border-[var(--ui-accent)]/40 bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]'
                   : 'border-transparent text-[var(--ui-text-muted)] hover:border-[var(--ui-line)] hover:text-[var(--ui-text)]'
               "
-              :title="pinnedSet.has(tool.originalName) ? '取消置顶直出（改回仅代理调用）' : '置顶直出到 tools/list'"
-              :aria-label="pinnedSet.has(tool.originalName) ? '取消置顶直出' : '置顶直出'"
+              :title="pinnedSet.has(tool.originalName) ? t('upstream.tools.unpinTitle') : t('upstream.tools.pinTitle')"
+              :aria-label="pinnedSet.has(tool.originalName) ? t('upstream.tools.unpinAria') : t('upstream.tools.pinAria')"
               @click="togglePin(tool.originalName)"
             >
               <Pin :size="13" />
@@ -238,7 +239,7 @@ function handleSave() {
             <button
               type="button"
               class="shrink-0 rounded p-1 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-              aria-label="展开或收起 Schema"
+              :aria-label="t('upstream.tools.toggleSchemaAria')"
               @click="expandedTool = expandedTool === tool.originalName ? null : tool.originalName"
             >
               <ChevronDown v-if="expandedTool === tool.originalName" :size="14" />
@@ -253,20 +254,20 @@ function handleSave() {
         </div>
 
         <p v-if="!filteredTools.length" class="p-6 text-center text-xs text-[var(--ui-text-muted)]">
-          没有匹配的工具
+          {{ t("upstream.tools.empty") }}
         </p>
       </div>
 
       <div class="flex items-center justify-between border-t border-[var(--ui-line)] pt-3">
         <span class="text-xs text-[var(--ui-text-muted)]">
-          已启用 {{ enabledCount }} / {{ server.tools.length }} 个工具
+          {{ t("upstream.tools.summary", { enabled: enabledCount, total: server.tools.length }) }}
           <template v-if="isProxyMode">
-            · 置顶直出 <strong class="font-mono text-[var(--ui-accent)]">{{ pinnedCount }}</strong> 个（其余 {{ Math.max(0, enabledCount - pinnedCount) }} 个走代理）
+            {{ t("upstream.tools.pinnedSummaryBefore") }}<strong class="font-mono text-[var(--ui-accent)]">{{ pinnedCount }}</strong>{{ t("upstream.tools.pinnedSummaryAfter", { proxyCount: Math.max(0, enabledCount - pinnedCount) }) }}
           </template>
         </span>
         <div class="flex items-center gap-2">
-          <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">取消</BaseButton>
-          <BaseButton variant="primary" :busy="saving" @click="handleSave">保存设置</BaseButton>
+          <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">{{ t("common.cancel") }}</BaseButton>
+          <BaseButton variant="primary" :busy="saving" @click="handleSave">{{ t("upstream.tools.save") }}</BaseButton>
         </div>
       </div>
     </div>

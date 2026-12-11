@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { loadTs } from "./helpers/load-ts.mjs";
 
 const source = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -25,7 +26,11 @@ test("LAN peer subsystem follows modular facade architecture across Rust and Vue
   assert.doesNotMatch(view, /getLanPeersOverview\(|pairLanPeer\(/);
   assert.match(composable, /export function useLanPeers\(\)/);
   assert.match(composable, /export function parseExtraSubnetsText\(/);
-  assert.match(composable, /useUnsavedChanges\("局域网多设备配对"/);
+  assert.match(composable, /useUnsavedChanges\(\(\) => t\("lan\.unsavedTitle"\)/);
+  const { en } = await loadTs("src/locales/en.ts");
+  const { zhCN } = await loadTs("src/locales/zh-CN.ts");
+  assert.equal(en["lan.unsavedTitle"], "LAN Multi-Device Pairing");
+  assert.equal(zhCN["lan.unsavedTitle"], "局域网多设备配对");
   assert.match(composable, /seq !== loadSequence/);
   assert.doesNotMatch(localCard, /invoke\(|getLanPeersOverview\(/);
   assert.doesNotMatch(discoveryCard, /invoke\(|pairLanPeer\(/);

@@ -5,6 +5,7 @@ import { ref } from "vue";
 import { enterCompactMode, hideToTray, quitApp } from "$lib/api/window-chrome";
 import { isMacPlatform } from "$lib/platform";
 import { showToast } from "$lib/stores/toast";
+import { t } from "$lib/i18n";
 
 const open = defineModel<boolean>("open", { default: false });
 const busy = ref(false);
@@ -19,11 +20,11 @@ async function run(action: "hide" | "compact" | "quit") {
     else await quitApp();
     open.value = false;
   } catch (error) {
-    showToast(String(error), { title: "操作失败", kind: "error" });
+    showToast(String(error), { title: t("common.actionFailed"), kind: "error" });
   } finally {
     busy.value = false;
   }
 }
 </script>
 
-<template><ModalDialog :open="open" title="关闭 Coding Tools MCP？" :description="canCompact ? '轻量驻留会释放主界面内存，MCP 服务保持运行；通过菜单栏图标恢复。' : '隐藏到托盘可保持 MCP 服务，退出会关闭应用。'" :dismissible="!busy" @close="open=false"><div class="ui-actions justify-end flex-wrap"><BaseButton variant="ghost" :disabled="busy" @click="open=false">取消</BaseButton><BaseButton variant="secondary" :busy="busy" @click="run('hide')">仅隐藏</BaseButton><BaseButton v-if="canCompact" variant="secondary" :busy="busy" @click="run('compact')">轻量驻留</BaseButton><BaseButton :busy="busy" @click="run('quit')">退出应用</BaseButton></div></ModalDialog></template>
+<template><ModalDialog :open="open" :title="t('dialog.closeConfirm.title')" :description="canCompact ? t('dialog.closeConfirm.descriptionCompact') : t('dialog.closeConfirm.descriptionTray')" :dismissible="!busy" @close="open=false"><div class="ui-actions justify-end flex-wrap"><BaseButton variant="ghost" :disabled="busy" @click="open=false">{{ t("common.cancel") }}</BaseButton><BaseButton variant="secondary" :busy="busy" @click="run('hide')">{{ t("dialog.closeConfirm.hideOnly") }}</BaseButton><BaseButton v-if="canCompact" variant="secondary" :busy="busy" @click="run('compact')">{{ t("shell.compact.label") }}</BaseButton><BaseButton :busy="busy" @click="run('quit')">{{ t("dialog.closeConfirm.quit") }}</BaseButton></div></ModalDialog></template>

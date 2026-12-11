@@ -9,6 +9,7 @@ import { openUrl } from "$lib/api/app-info";
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
 import { getPlanningState, type PlanningStateDto } from "$lib/api/planning";
 import { createSessionReviewUrl, issueWorkspaceReviewUrl, listWorkspaceReviews, type WorkspaceReviewSummaryDto } from "$lib/api/workspaces";
+import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { statusPresentation } from "$lib/ui-model";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
@@ -45,8 +46,8 @@ let loadGeneration = 0;
 const sortedSessions = computed(() => [...sessions.value].sort((a, b) => b.number - a.number));
 const recentTasks = computed(() =>
   [
-    ...(planning.value?.plans ?? []).map((item) => ({ ...item, kind: "计划" })),
-    ...(planning.value?.goals ?? []).map((item) => ({ ...item, kind: "目标" })),
+    ...(planning.value?.plans ?? []).map((item) => ({ ...item, kind: t("workspace.historyPanel.kindPlan") })),
+    ...(planning.value?.goals ?? []).map((item) => ({ ...item, kind: t("workspace.historyPanel.kindGoal") })),
   ]
     .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))
     .slice(0, MAX_RECENT_TASKS),
@@ -106,20 +107,20 @@ watch(
 async function viewSessionReview(session: HistorySessionSummary) {
   if (reviewBusy.value) return;
   if (!session.session_key) {
-    showToast("这个历史会话没有可用于聚合 Review 的 session key", { kind: "error" });
+    showToast(t("workspace.historyPanel.missingSessionKey"), { kind: "error" });
     return;
   }
   reviewBusy.value = true;
   try {
     const review = await createSessionReviewUrl(props.workspaceId, session.session_key);
     if (!review) {
-      showToast("这个会话暂时没有可聚合的 AI 修改", { kind: "success" });
+      showToast(t("workspace.historyPanel.noAiChanges"), { kind: "success" });
       return;
     }
     await openUrl(review.url);
     reviews.value = await listWorkspaceReviews(props.workspaceId);
   } catch (error) {
-    showToast(String(error), { title: "无法生成会话 Diff", kind: "error" });
+    showToast(String(error), { title: t("workspace.historyPanel.diffErrorTitle"), kind: "error" });
   } finally {
     reviewBusy.value = false;
   }
@@ -132,7 +133,7 @@ async function viewReview(id: string) {
     const url = await issueWorkspaceReviewUrl(props.workspaceId, id);
     await openUrl(url);
   } catch (error) {
-    showToast(String(error), { title: "无法打开 Review", kind: "error" });
+    showToast(String(error), { title: t("workspace.historyPanel.reviewErrorTitle"), kind: "error" });
   } finally {
     reviewBusy.value = false;
   }
@@ -159,9 +160,9 @@ async function load(clearExisting = false) {
   if (history.status === "fulfilled") sessions.value = history.value.sessions ?? [];
   else loadError.value = String(history.reason);
   if (changeReviews.status === "fulfilled") reviews.value = changeReviews.value;
-  else reviewError.value = "变更快照暂时不可用，不影响历史记录浏览。";
+  else reviewError.value = t("workspace.historyPanel.reviewUnavailable");
   if (taskState.status === "fulfilled") planning.value = taskState.value;
-  else planningError.value = `任务与计划历史暂时不可用：${String(taskState.reason)}`;
+  else planningError.value = t("workspace.historyPanel.planningUnavailable", { error: String(taskState.reason) });
   loading.value = false;
 }
 
@@ -183,7 +184,7 @@ async function save() {
   try {
     await props.onSave(recording.value, [...selected.value]);
     syncBaseline();
-    showToast("历史上下文配置已保存", { kind: "success" });
+    showToast(t("workspace.historyPanel.savedToast"), { kind: "success" });
     return true;
   } catch (error) {
     saveError.value = String(error);
@@ -193,7 +194,7 @@ async function save() {
   }
 }
 
-useUnsavedChanges("历史上下文", dirty, save);
+useUnsavedChanges(() => t("workspace.historyPanel.unsavedLabel"), dirty, save);
 onMounted(() => {
   void load(false);
 });
@@ -214,21 +215,21 @@ onBeforeUnmount(() => {
       v-if="showRecording !== false"
       v-model="recording"
       :disabled="saving"
-      label="记录 History Session"
-      description="把开发过程写入项目内 docs/history-session，便于跨会话恢复。"
+      :label="t('workspace.historyPanel.recordLabel')"
+      :description="t('workspace.historyPanel.recordDesc')"
     />
     <p v-if="loadError" class="ui-danger" role="alert">
-      加载历史失败：{{ loadError }}
-      <BaseButton variant="secondary" size="sm" @click="load()">重试</BaseButton>
+      {{ t("workspace.historyPanel.loadError", { error: loadError }) }}
+      <BaseButton variant="secondary" size="sm" @click="load()">{{ t("common.retry") }}</BaseButton>
     </p>
     <div>
       <div class="mb-2 flex items-center justify-between">
         <div>
-          <p class="text-xs font-semibold">注入到当前上下文的历史会话</p>
-          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">只选择确实需要长期带入的会话，避免上下文膨胀。最新会话排在顶部。</p>
+          <p class="text-xs font-semibold">{{ t("workspace.historyPanel.injectTitle") }}</p>
+          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.injectDesc") }}</p>
         </div>
         <BaseButton variant="ghost" size="sm" :disabled="loading" @click="load()">
-          <RefreshCw :size="14" :class="{ 'animate-spin': loading }" /> 刷新
+          <RefreshCw :size="14" :class="{ 'animate-spin': loading }" /> {{ t("common.refresh") }}
         </BaseButton>
       </div>
 
@@ -241,7 +242,7 @@ onBeforeUnmount(() => {
             <input
               v-model="sessionSearch"
               type="text"
-              placeholder="搜索历史会话标题、编号…"
+              :placeholder="t('workspace.historyPanel.searchPlaceholder')"
               class="h-8 w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-7 pr-3 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)]"
             />
           </div>
@@ -253,7 +254,7 @@ onBeforeUnmount(() => {
           class="flex gap-3 rounded-xl border border-[var(--ui-line)]/50 bg-[var(--ui-surface)]/60 p-2.5 transition hover:bg-[var(--ui-surface-hover)]"
         >
           <input
-            :aria-label="`注入会话 ${session.number} ${session.title}`"
+            :aria-label="t('workspace.historyPanel.injectAria', { number: session.number, title: session.title })"
             type="checkbox"
             :disabled="saving"
             class="mt-1 shrink-0 accent-[var(--ui-accent)]"
@@ -265,12 +266,12 @@ onBeforeUnmount(() => {
               <span class="rounded bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ui-accent)]">
                 #{{ session.number }}
               </span>
-              <span class="block truncate text-xs font-semibold text-[var(--ui-text)]">{{ session.title || "开发会话" }}</span>
+              <span class="block truncate text-xs font-semibold text-[var(--ui-text)]">{{ session.title || t("workspace.historyPanel.defaultSessionTitle") }}</span>
             </div>
             <span class="mt-1 block line-clamp-2 text-xs leading-4 text-[var(--ui-text-muted)]">{{ session.latest_focus || session.path }}</span>
             <span class="mt-2 flex flex-wrap gap-1.5">
               <BaseButton v-if="session.session_key" variant="secondary" size="sm" @click.prevent="viewSessionReview(session)">
-                查看会话 Diff
+                {{ t("workspace.historyPanel.viewSessionDiff") }}
               </BaseButton>
               <BaseButton
                 v-for="review in (session.session_key ? operationReviewsBySession.get(session.session_key) ?? [] : [])"
@@ -279,30 +280,30 @@ onBeforeUnmount(() => {
                 size="sm"
                 @click.prevent="viewReview(review.id)"
               >
-                查看操作快照
+                {{ t("workspace.historyPanel.viewOperationSnapshot") }}
               </BaseButton>
             </span>
             <details class="ui-disclosure mt-2">
-              <summary class="cursor-pointer text-xs text-[var(--ui-text-muted)]">查看会话摘要</summary>
+              <summary class="cursor-pointer text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.viewSummary") }}</summary>
               <div class="ui-disclosure-body text-xs">
-                <p class="ui-muted">{{ session.entry_count }} 条记录 · {{ session.created_at }}</p>
+                <p class="ui-muted">{{ t("workspace.historyPanel.entryCount", { n: session.entry_count, time: session.created_at ?? "" }) }}</p>
                 <p v-for="snippet in session.snippets" :key="snippet.turn_id" class="whitespace-pre-wrap break-words text-[11px]">
                   {{ snippet.text }}
                 </p>
-                <p v-if="!session.snippets.length" class="text-[11px]">暂无摘要片段。</p>
+                <p v-if="!session.snippets.length" class="text-[11px]">{{ t("workspace.historyPanel.noSnippets") }}</p>
               </div>
             </details>
           </span>
         </div>
 
-        <div v-if="loading" class="px-4 py-6 text-center text-xs text-[var(--ui-text-muted)]">正在读取历史档案…</div>
+        <div v-if="loading" class="px-4 py-6 text-center text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.loadingArchive") }}</div>
         <div v-else-if="!loadError && !filteredSessions.length" class="px-4 py-6 text-center">
-          <p class="text-xs font-medium text-[var(--ui-text-secondary)]">{{ sessionSearch ? "未找到匹配的历史会话" : "暂无历史会话" }}</p>
+          <p class="text-xs font-medium text-[var(--ui-text-secondary)]">{{ sessionSearch ? t("workspace.historyPanel.emptySearchTitle") : t("workspace.historyPanel.emptyTitle") }}</p>
           <p class="mt-1 text-xs leading-5 text-[var(--ui-text-muted)]">
             {{
               sessionSearch
-                ? "尝试清除或调整搜索关键词。"
-                : "这个工作区尚无已写入的会话档案。开启记录仅允许保存，AI 仍需调用 History checkpoint；未写入的聊天正文无法事后还原。"
+                ? t("workspace.historyPanel.emptySearchDesc")
+                : t("workspace.historyPanel.emptyDesc")
             }}
           </p>
         </div>
@@ -313,8 +314,8 @@ onBeforeUnmount(() => {
     <div v-if="recentTasks.length" class="min-w-0">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p class="text-xs font-semibold">任务与计划历史</p>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">来自独立的 Planning 记录，不是聊天会话档案；即使没有 History checkpoint 也可查看。</p>
+          <p class="text-xs font-semibold">{{ t("workspace.historyPanel.taskHistoryTitle") }}</p>
+          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.taskHistoryDesc") }}</p>
         </div>
         <History :size="16" class="text-[var(--ui-text-muted)]" />
       </div>
@@ -333,6 +334,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <SaveBar :dirty="dirty" :busy="saving" :error="saveError" label="保存历史上下文" @save="save" />
+    <SaveBar :dirty="dirty" :busy="saving" :error="saveError" :label="t('workspace.historyPanel.saveLabel')" @save="save" />
   </div>
 </template>

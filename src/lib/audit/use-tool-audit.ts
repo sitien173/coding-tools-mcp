@@ -15,8 +15,10 @@ import {
   formatFullDateTime,
   formatRelativeTime,
 } from "$lib/formatters";
+import { t } from "$lib/i18n";
 import { workspaces } from "$lib/stores/app";
 import { showToast } from "$lib/stores/toast";
+import type { MessageKey } from "../../locales/en";
 
 const AUDIT_PAGE_SIZE = 50;
 const DEFAULT_RETENTION_DAYS = 30;
@@ -26,34 +28,19 @@ const COPY_FEEDBACK_MS = 1800;
 const ONE_HOUR_MS = 3_600_000;
 const ONE_DAY_MS = 86_400_000;
 
-const OUTCOME_SEGMENTS = [
-  { value: "", label: "全部结果" },
-  { value: "success", label: "仅成功" },
-  { value: "error", label: "仅失败" },
-];
-
-const TIME_PRESETS = [
-  { value: "all", label: "全部时间" },
-  { value: "1h", label: "1 小时内" },
-  { value: "today", label: "今天" },
-  { value: "7d", label: "7 天内" },
-  { value: "30d", label: "30 天内" },
-  { value: "custom", label: "自定义" },
-] as const;
-
 const RETENTION_PRESETS = [7, 14, 30, 90, 180, 365] as const;
 
-const ERROR_CATEGORY_LABELS: Record<string, string> = {
-  policy: "策略拦截",
-  permission: "权限拒绝",
-  validation: "参数校验失败",
-  not_found: "资源不存在",
-  runtime: "运行时异常",
-  storage: "存储失败",
-  filesystem: "文件系统异常",
-  protocol: "协议格式错误",
-  internal: "内部错误",
-  tool: "工具返回错误",
+const ERROR_CATEGORY_KEYS: Record<string, MessageKey> = {
+  policy: "audit.errorCategory.policy",
+  permission: "audit.errorCategory.permission",
+  validation: "audit.errorCategory.validation",
+  not_found: "audit.errorCategory.notFound",
+  runtime: "audit.errorCategory.runtime",
+  storage: "audit.errorCategory.storage",
+  filesystem: "audit.errorCategory.filesystem",
+  protocol: "audit.errorCategory.protocol",
+  internal: "audit.errorCategory.internal",
+  tool: "audit.errorCategory.tool",
 };
 
 function parseOptionalDate(value: string): number | undefined {
@@ -86,27 +73,29 @@ export function formatAuditBytes(bytes: number | null | undefined): string {
 export function formatAuditAuthLabel(record: ToolAuditRecord): { text: string; kind: "oauth" | "bearer" | "none" } {
   if (record.authMethod === "oauth") {
     return {
-      text: record.clientId ? `OAuth · ${record.clientId}` : "OAuth · 匿名客户端",
+      text: record.clientId ? `OAuth · ${record.clientId}` : t("audit.auth.oauthAnonymous"),
       kind: "oauth",
     };
   }
   if (record.authMethod === "lan_peer") {
     return {
-      text: record.sourcePeer ? `局域网对等 · ${record.sourcePeer}` : `局域网对等 · ${record.clientId ?? "已配对节点"}`,
+      text: t("audit.auth.lanPeer", { peer: record.sourcePeer || record.clientId || t("audit.auth.pairedNode") }),
       kind: "oauth",
     };
   }
   if (record.authMethod === "local_loopback") {
-    return { text: "本机回环免授权直连", kind: "none" };
+    return { text: t("audit.auth.localLoopback"), kind: "none" };
   }
   if (record.authMethod === "shared_bearer") {
-    return { text: "共享 Bearer", kind: "bearer" };
+    return { text: t("audit.auth.sharedBearer"), kind: "bearer" };
   }
-  return { text: "无认证", kind: "none" };
+  return { text: t("audit.auth.none"), kind: "none" };
 }
 
 export function formatAuditErrorLabel(category: string | null): string {
-  return category ? ERROR_CATEGORY_LABELS[category] || category : "工具执行错误";
+  if (!category) return t("audit.errorCategory.fallback");
+  const key = ERROR_CATEGORY_KEYS[category];
+  return key ? t(key) : category;
 }
 
 /** All filter, pagination and mutation state lives outside the visual console.
@@ -142,9 +131,24 @@ export function useToolAudit() {
   const expandedKeys = ref<Set<string>>(new Set());
   let loadSequence = 0;
 
+  const outcomeSegments = computed(() => [
+    { value: "", label: t("audit.outcome.all") },
+    { value: "success", label: t("audit.outcome.success") },
+    { value: "error", label: t("audit.outcome.error") },
+  ]);
+
+  const timePresets = computed(() => [
+    { value: "all", label: t("audit.time.all") },
+    { value: "1h", label: t("audit.time.1h") },
+    { value: "today", label: t("audit.time.today") },
+    { value: "7d", label: t("audit.time.7d") },
+    { value: "30d", label: t("audit.time.30d") },
+    { value: "custom", label: t("audit.time.custom") },
+  ]);
+
   const workspaceNames = computed(() => new Map(workspaces.value.map((w) => [w.id, w.name])));
   const selectedWorkspaceName = computed(() => {
-    if (!workspaceId.value) return "全部工作区";
+    if (!workspaceId.value) return t("audit.filter.allWorkspaces");
     return workspaceNames.value.get(workspaceId.value) || workspaceId.value;
   });
 
@@ -164,7 +168,7 @@ export function useToolAudit() {
     if (query.value.trim()) {
       list.push({
         id: "query",
-        label: `关键词: ${query.value.trim()}`,
+        label: t("audit.activeFilter.query", { q: query.value.trim() }),
         clear: () => {
           query.value = "";
           applyFilters();
@@ -174,7 +178,7 @@ export function useToolAudit() {
     if (workspaceId.value) {
       list.push({
         id: "workspace",
-        label: `工作区: ${selectedWorkspaceName.value}`,
+        label: t("audit.activeFilter.workspace", { name: selectedWorkspaceName.value }),
         clear: () => {
           workspaceId.value = "";
           applyFilters();
@@ -184,7 +188,7 @@ export function useToolAudit() {
     if (outcome.value) {
       list.push({
         id: "outcome",
-        label: outcome.value === "success" ? "状态: 仅成功" : "状态: 仅失败",
+        label: outcome.value === "success" ? t("audit.activeFilter.outcomeSuccess") : t("audit.activeFilter.outcomeError"),
         clear: () => {
           outcome.value = "";
           applyFilters();
@@ -194,7 +198,7 @@ export function useToolAudit() {
     if (toolName.value.trim()) {
       list.push({
         id: "toolName",
-        label: `工具: ${toolName.value.trim()}`,
+        label: t("audit.activeFilter.tool", { name: toolName.value.trim() }),
         clear: () => {
           toolName.value = "";
           applyFilters();
@@ -204,7 +208,7 @@ export function useToolAudit() {
     if (sessionId.value.trim()) {
       list.push({
         id: "sessionId",
-        label: `Session: ${sessionId.value.trim().slice(0, 12)}…`,
+        label: t("audit.activeFilter.session", { id: sessionId.value.trim().slice(0, 12) }),
         clear: () => {
           sessionId.value = "";
           applyFilters();
@@ -212,10 +216,10 @@ export function useToolAudit() {
       });
     }
     if (timePreset.value !== "all") {
-      const match = TIME_PRESETS.find((p) => p.value === timePreset.value);
+      const match = timePresets.value.find((p) => p.value === timePreset.value);
       list.push({
         id: "timePreset",
-        label: `时间: ${match?.label || timePreset.value}`,
+        label: t("audit.activeFilter.time", { label: match?.label || timePreset.value }),
         clear: () => {
           timePreset.value = "all";
           fromDate.value = "";
@@ -291,7 +295,7 @@ export function useToolAudit() {
       healthMessage.value = page.healthMessage;
     } catch (error) {
       if (sequence === loadSequence) {
-        showToast(String(error), { title: "读取审计记录失败", kind: "error" });
+        showToast(String(error), { title: t("audit.toast.loadFailed"), kind: "error" });
       }
     } finally {
       if (sequence === loadSequence) loading.value = false;
@@ -345,20 +349,20 @@ export function useToolAudit() {
     sessionId.value = id;
     showAdvancedFilters.value = true;
     applyFilters();
-    showToast("已设置 Session 筛选", { kind: "info", duration: 1600 });
+    showToast(t("audit.toast.sessionFilterSet"), { kind: "info", duration: 1600 });
   }
 
   function quickFilterByTool(name: string) {
     toolName.value = name;
     showAdvancedFilters.value = true;
     applyFilters();
-    showToast(`已筛选工具: ${name}`, { kind: "info", duration: 1600 });
+    showToast(t("audit.toast.toolFilterSet", { name }), { kind: "info", duration: 1600 });
   }
 
   function quickFilterByWorkspace(id: string) {
     workspaceId.value = id;
     applyFilters();
-    showToast(`已筛选工作区: ${workspaceNames.value.get(id) || id}`, { kind: "info", duration: 1600 });
+    showToast(t("audit.toast.workspaceFilterSet", { name: workspaceNames.value.get(id) || id }), { kind: "info", duration: 1600 });
   }
 
   function openRetentionModal() {
@@ -369,8 +373,8 @@ export function useToolAudit() {
   async function saveRetention() {
     const days = Number(retentionInput.value);
     if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {
-      showToast(`保留期限必须在 ${MIN_RETENTION_DAYS} 到 ${MAX_RETENTION_DAYS} 天之间。`, {
-        title: "期限无效",
+      showToast(t("audit.toast.retentionInvalidBody", { min: MIN_RETENTION_DAYS, max: MAX_RETENTION_DAYS }), {
+        title: t("audit.toast.retentionInvalidTitle"),
         kind: "warning",
       });
       return;
@@ -380,10 +384,10 @@ export function useToolAudit() {
       retentionDays.value = await setToolAuditRetentionDays(days);
       retentionInput.value = retentionDays.value;
       retentionModalOpen.value = false;
-      showToast(`审计记录将保留 ${retentionDays.value} 天。`, { kind: "success" });
+      showToast(t("audit.toast.retentionSaved", { days: retentionDays.value }), { kind: "success" });
       await loadAudit(0);
     } catch (error) {
-      showToast(String(error), { title: "保存保留期限失败", kind: "error" });
+      showToast(String(error), { title: t("audit.toast.retentionSaveFailed"), kind: "error" });
     } finally {
       savingRetention.value = false;
     }
@@ -391,21 +395,21 @@ export function useToolAudit() {
 
   async function clearRecords(scope: "workspace" | "all") {
     const scopedWorkspaceId = scope === "workspace" ? workspaceId.value : "";
-    const scopeLabel = scope === "workspace" ? selectedWorkspaceName.value : "所有工作区和全局调用";
-    const confirmed = await ask(`将永久删除【${scopeLabel}】的本地审计记录，删除后无法恢复。`, {
-      title: "清理本地审计记录",
+    const scopeLabel = scope === "workspace" ? selectedWorkspaceName.value : t("audit.clearDialog.allWorkspacesLabel");
+    const confirmed = await ask(t("audit.clearDialog.message", { scope: scopeLabel }), {
+      title: t("audit.clearDialog.title"),
       kind: "warning",
-      okLabel: "立即删除",
-      cancelLabel: "取消",
+      okLabel: t("audit.clearDialog.confirm"),
+      cancelLabel: t("common.cancel"),
     });
     if (!confirmed) return;
     try {
       await clearToolAuditRecords(scopedWorkspaceId || undefined);
       expandedKeys.value = new Set();
-      showToast("审计记录已清理。", { kind: "success" });
+      showToast(t("audit.toast.cleared"), { kind: "success" });
       await loadAudit(0);
     } catch (error) {
-      showToast(String(error), { title: "清理审计记录失败", kind: "error" });
+      showToast(String(error), { title: t("audit.toast.clearFailed"), kind: "error" });
     }
   }
 
@@ -449,8 +453,8 @@ export function useToolAudit() {
     rangeStart,
     rangeEnd,
     successRate,
-    outcomeSegments: OUTCOME_SEGMENTS,
-    timePresets: TIME_PRESETS,
+    outcomeSegments,
+    timePresets,
     retentionPresets: RETENTION_PRESETS,
     activeFilters,
     loadAudit,

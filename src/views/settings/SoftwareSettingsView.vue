@@ -16,14 +16,15 @@ import {
   type SoftwareStatus,
 } from "$lib/api/software";
 import { showToast } from "$lib/stores/toast";
+import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isValidProxyUrl } from "$lib/validators";
 
-const PROXY_OPTIONS = [
-  { value: "system", label: "系统代理（默认）" },
-  { value: "none", label: "无代理" },
-  { value: "manual", label: "手动代理地址" },
-];
+const PROXY_OPTIONS = computed(() => [
+  { value: "system", label: t("settings.software.proxySystem") },
+  { value: "none", label: t("settings.software.proxyNone") },
+  { value: "manual", label: t("settings.software.proxyManual") },
+]);
 
 const software = ref<SoftwareStatus[]>([]);
 const loading = ref(true);
@@ -66,9 +67,9 @@ async function install(kind: string) {
   try {
     await installSoftware(kind);
     await refresh();
-    showToast("软件安装完成", { kind: "success" });
+    showToast(t("settings.software.installedToast"), { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: "安装失败", kind: "error" });
+    showToast(String(err), { title: t("settings.software.installFailed"), kind: "error" });
   } finally {
     installing.value = null;
   }
@@ -80,9 +81,9 @@ async function uninstall(kind: string) {
   try {
     await uninstallSoftware(kind);
     await refresh();
-    showToast("软件已卸载", { kind: "success" });
+    showToast(t("settings.software.uninstalledToast"), { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: "卸载失败", kind: "error" });
+    showToast(String(err), { title: t("settings.software.uninstallFailed"), kind: "error" });
   } finally {
     uninstalling.value = null;
   }
@@ -92,12 +93,12 @@ async function saveConfig() {
   if (saving.value) return false;
   if (!dirty.value) return true;
   if (config.proxyMode === "manual" && !isValidProxyUrl(config.proxyUrl)) {
-    error.value = "请输入有效的 HTTP(S) 或 SOCKS5 代理地址";
+    error.value = t("settings.software.invalidProxyUrl");
     return false;
   }
   const trimmedMirror = config.githubMirror.trim();
   if (trimmedMirror && !/^https?:\/\//.test(trimmedMirror)) {
-    error.value = "请输入有效的 HTTP(S) 镜像地址";
+    error.value = t("settings.software.invalidMirrorUrl");
     return false;
   }
   error.value = "";
@@ -107,7 +108,7 @@ async function saveConfig() {
     await setDownloadConfig(nextConfig);
     Object.assign(config, nextConfig);
     baseline.value = { ...nextConfig };
-    showToast("下载配置已保存", { kind: "success" });
+    showToast(t("settings.software.saved"), { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -117,7 +118,7 @@ async function saveConfig() {
   }
 }
 
-useUnsavedChanges("下载配置", dirty, saveConfig);
+useUnsavedChanges(() => t("settings.software.unsavedLabel"), dirty, saveConfig);
 onMounted(() => void refresh());
 </script>
 
@@ -125,17 +126,17 @@ onMounted(() => void refresh());
   <div id="settings-software" class="ui-stack">
     <div v-if="loadError" class="ui-banner ui-banner--warning" role="alert">
       <span>{{ loadError }}</span>
-      <BaseButton variant="secondary" @click="refresh">重试</BaseButton>
+      <BaseButton variant="secondary" @click="refresh">{{ t("common.retry") }}</BaseButton>
     </div>
     <div class="grid gap-4 animate-fade-in-up">
       <GlassCard>
         <div class="mb-4 flex items-center justify-between">
           <div>
-            <h2 class="text-base font-semibold">隧道客户端</h2>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">应用托管的二进制会放在缓存目录，不覆盖系统安装。</p>
+            <h2 class="text-base font-semibold">{{ t("settings.software.clientsTitle") }}</h2>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.clientsDesc") }}</p>
           </div>
           <BaseButton variant="ghost" size="sm" :busy="loading" @click="refresh">
-            <RefreshCw v-if="!loading" :size="13" />刷新
+            <RefreshCw v-if="!loading" :size="13" />{{ t("common.refresh") }}
           </BaseButton>
         </div>
         <div class="software-grid">
@@ -146,32 +147,32 @@ onMounted(() => void refresh());
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium">{{ item.name }}</p>
               <p class="mt-1 truncate font-mono text-xs text-[var(--ui-text-muted)]">
-                {{ item.installed ? item.path : "未安装" }} · {{ item.managed ? "应用托管" : "系统安装" }}
+                {{ item.installed ? item.path : t("settings.software.notInstalled") }} · {{ item.managed ? t("settings.software.managed") : t("settings.software.systemInstalled") }}
               </p>
             </div>
             <BaseButton v-if="!item.installed" size="sm" :busy="installing === item.kind" @click="install(item.kind)">
-              <Download v-if="installing !== item.kind" :size="12" />安装
+              <Download v-if="installing !== item.kind" :size="12" />{{ t("settings.software.install") }}
             </BaseButton>
             <BaseButton v-else-if="item.managed" variant="danger" size="sm" :busy="uninstalling === item.kind" @click="uninstall(item.kind)">
-              <Trash2 v-if="uninstalling !== item.kind" :size="12" />卸载
+              <Trash2 v-if="uninstalling !== item.kind" :size="12" />{{ t("settings.software.uninstall") }}
             </BaseButton>
-            <span v-else class="text-xs text-[var(--ui-text-muted)]">系统安装</span>
+            <span v-else class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.systemInstalled") }}</span>
           </div>
           <p v-if="!loading && software.length === 0" class="col-span-full py-6 text-center text-xs text-[var(--ui-text-muted)]">
-            暂无软件信息。
+            {{ t("settings.software.empty") }}
           </p>
         </div>
       </GlassCard>
 
       <GlassCard>
         <div class="mb-4">
-          <h2 class="text-base font-semibold">下载设置</h2>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">仅用于软件下载；此处可单独覆盖网络代理，不影响 MCP 连接。</p>
+          <h2 class="text-base font-semibold">{{ t("settings.software.downloadTitle") }}</h2>
+          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.downloadDesc") }}</p>
         </div>
         <fieldset :disabled="saving || loading || !!loadError" class="grid gap-3">
-          <TextField v-model="config.githubMirror" label="GitHub 镜像" placeholder="https://gh-proxy.com" hint="留空则直连 GitHub。" />
-          <SelectField v-model="config.proxyMode" label="下载代理模式" :options="PROXY_OPTIONS" />
-          <TextField v-if="config.proxyMode === 'manual'" v-model="config.proxyUrl" label="代理地址" placeholder="http://127.0.0.1:7890" />
+          <TextField v-model="config.githubMirror" :label="t('settings.software.mirrorLabel')" placeholder="https://gh-proxy.com" :hint="t('settings.software.mirrorHint')" />
+          <SelectField v-model="config.proxyMode" :label="t('settings.software.proxyModeLabel')" :options="PROXY_OPTIONS" />
+          <TextField v-if="config.proxyMode === 'manual'" v-model="config.proxyUrl" :label="t('settings.software.proxyUrlLabel')" placeholder="http://127.0.0.1:7890" />
           <SaveBar :dirty="dirty" :busy="saving" :error="error" @save="saveConfig" />
         </fieldset>
       </GlassCard>

@@ -22,6 +22,7 @@ import { workspaces } from "$lib/stores/app";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isValidPort } from "$lib/validators";
+import { t } from "$lib/i18n";
 
 const DEFAULT_LAN_MCP_PORT = 28765;
 const PAIRING_PIN_LENGTH = 6;
@@ -30,7 +31,7 @@ const COPY_FEEDBACK_MS = 1800;
 
 export function formatPlatformLabel(os: string, arch?: string): string {
   const osLabel =
-    os === "macos" ? "macOS" : os === "windows" ? "Windows" : os === "linux" ? "Linux" : os || "未知系统";
+    os === "macos" ? "macOS" : os === "windows" ? "Windows" : os === "linux" ? "Linux" : os || t("lan.platform.unknown");
   if (!arch) return osLabel;
   const archLabel = arch === "aarch64" ? "Apple Silicon / ARM64" : arch === "x86_64" ? "x64" : arch;
   return `${osLabel} · ${archLabel}`;
@@ -217,7 +218,7 @@ export function useLanPeers() {
     if (saving.value) return false;
     if (!dirty.value) return true;
     if (!draft.deviceName.trim()) {
-      saveError.value = "请填写本机在局域网中显示的设备名称。";
+      saveError.value = t("lan.error.deviceNameRequired");
       return false;
     }
     saving.value = true;
@@ -236,9 +237,9 @@ export function useLanPeers() {
       const res = await saveLanFederationSettings(payload);
       applyOverview(res.overview, true);
       if (res.listenerRestarted) {
-        showToast("局域网与组网配置已保存，并自动同步重启本地 MCP 监听。", { kind: "success", duration: 4500 });
+        showToast(t("lan.toast.savedAndRestarted"), { kind: "success", duration: 4500 });
       } else {
-        showToast("局域网与组网配置已保存。", { kind: "success" });
+        showToast(t("lan.toast.saved"), { kind: "success" });
       }
       return true;
     } catch (error) {
@@ -269,7 +270,7 @@ export function useLanPeers() {
     }
     const deviceName = saved.deviceName.trim() || draft.deviceName.trim();
     if (!deviceName) {
-      saveError.value = "请填写本机在局域网中显示的设备名称。";
+      saveError.value = t("lan.error.deviceNameRequired");
       return false;
     }
     saving.value = true;
@@ -308,9 +309,9 @@ export function useLanPeers() {
       }
       const pin = await createLanPairingPin();
       syncPinState(pin);
-      showToast("已生成 6 位一次性配对码（120 秒内有效），请在另一台电脑输入。", { kind: "info", duration: 4000 });
+      showToast(t("lan.toast.pinGenerated"), { kind: "info", duration: 4000 });
     } catch (error) {
-      showToast(String(error), { title: "生成配对码失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.generatePinFailed"), kind: "error" });
     } finally {
       pinBusy.value = false;
     }
@@ -323,7 +324,7 @@ export function useLanPeers() {
       await cancelLanPairingPin();
       syncPinState(null);
     } catch (error) {
-      showToast(String(error), { title: "取消配对码失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.revokePinFailed"), kind: "error" });
     } finally {
       pinBusy.value = false;
     }
@@ -339,9 +340,9 @@ export function useLanPeers() {
       }
       const next = await scanLanPeers();
       applyOverview(next);
-      showToast("已刷新局域网 / 组网设备与在线状态", { kind: "success", duration: 1800 });
+      showToast(t("lan.toast.scanRefreshed"), { kind: "success", duration: 1800 });
     } catch (error) {
-      showToast(String(error), { title: "扫描节点失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.scanFailed"), kind: "error" });
     } finally {
       scanning.value = false;
     }
@@ -353,11 +354,11 @@ export function useLanPeers() {
     const host = probeHost.value.trim();
     const port = Number(probePort.value);
     if (!host) {
-      probeError.value = "请输入对方电脑的局域网或 EasyTier/Tailscale 组网 IP（例如 10.144.144.2）";
+      probeError.value = t("lan.error.probeHostRequired");
       return;
     }
     if (!isValidPort(port)) {
-      probeError.value = "端口必须是 1 到 65535 之间的整数";
+      probeError.value = t("lan.error.invalidPort");
       return;
     }
     probing.value = true;
@@ -365,7 +366,7 @@ export function useLanPeers() {
       const peer = await probeLanPeerAddress(host, port);
       await refresh(false);
       if (peer.alreadyPaired) {
-        showToast(`设备 ${peer.deviceName} 已在配对列表中，组网/局域网地址已同步更新。`, { kind: "success" });
+        showToast(t("lan.toast.probeAlreadyPaired", { name: peer.deviceName }), { kind: "success" });
       } else {
         openPairModal(peer);
       }
@@ -401,7 +402,7 @@ export function useLanPeers() {
     if (pairingBusy.value || !pairingTarget.value) return;
     const digits = pinInput.value.replace(/\D/g, "");
     if (digits.length !== PAIRING_PIN_LENGTH) {
-      pairError.value = "请输入对方电脑上显示的 6 位数字配对码";
+      pairError.value = t("lan.error.pinRequired");
       return;
     }
     pairingBusy.value = true;
@@ -413,7 +414,7 @@ export function useLanPeers() {
       pairingModalOpen.value = false;
       pairingTarget.value = null;
       pinInput.value = "";
-      showToast(`已与「${targetName}」完成双向配对，任意一端均可直接访问对方工作区。`, {
+      showToast(t("lan.toast.paired", { name: targetName }), {
         kind: "success",
         duration: 5000,
       });
@@ -429,11 +430,14 @@ export function useLanPeers() {
     try {
       const next = await setLanPairedPeerEnabled(peer.deviceId, enabled);
       applyOverview(next);
-      showToast(enabled ? `已启用设备 ${peer.deviceName}` : `已暂停设备 ${peer.deviceName} 联邦路由`, {
-        kind: "info",
-      });
+      showToast(
+        enabled
+          ? t("lan.toast.peerEnabled", { name: peer.deviceName })
+          : t("lan.toast.peerDisabled", { name: peer.deviceName }),
+        { kind: "info" },
+      );
     } catch (error) {
-      showToast(String(error), { title: "更新设备状态失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.togglePeerFailed"), kind: "error" });
     } finally {
       peerActionId.value = null;
     }
@@ -455,9 +459,9 @@ export function useLanPeers() {
       const next = await renameLanPairedPeer(id, name);
       applyOverview(next);
       renameModalOpen.value = false;
-      showToast("设备备注名称已更新", { kind: "success" });
+      showToast(t("lan.toast.renamed"), { kind: "success" });
     } catch (error) {
-      showToast(String(error), { title: "重命名失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.renameFailed"), kind: "error" });
     } finally {
       renamingBusy.value = false;
       peerActionId.value = null;
@@ -466,12 +470,12 @@ export function useLanPeers() {
 
   async function unpairPeer(peer: PairedPeerStatusDto) {
     const confirmed = await ask(
-      `解除与「${peer.deviceName}」（${peer.host}:${peer.port}）的配对后，双方将立即撤销共享密钥并停止跨设备工作区访问。`,
+      t("lan.unpair.confirmMessage", { name: peer.deviceName, host: peer.host, port: peer.port }),
       {
-        title: "解除局域网设备配对",
+        title: t("lan.unpair.confirmTitle"),
         kind: "warning",
-        okLabel: "解除配对",
-        cancelLabel: "取消",
+        okLabel: t("lan.unpair.confirmOk"),
+        cancelLabel: t("common.cancel"),
       },
     );
     if (!confirmed) return;
@@ -479,9 +483,9 @@ export function useLanPeers() {
     try {
       const next = await removeLanPairedPeer(peer.deviceId);
       applyOverview(next);
-      showToast(`已解除与 ${peer.deviceName} 的配对`, { kind: "info" });
+      showToast(t("lan.toast.unpaired", { name: peer.deviceName }), { kind: "info" });
     } catch (error) {
-      showToast(String(error), { title: "解除配对失败", kind: "error" });
+      showToast(String(error), { title: t("lan.toast.unpairFailed"), kind: "error" });
     } finally {
       peerActionId.value = null;
     }
@@ -491,7 +495,7 @@ export function useLanPeers() {
     await copyToClipboard(text, { key, label, durationMs: COPY_FEEDBACK_MS });
   }
 
-  useUnsavedChanges("局域网多设备配对", dirty, saveSettings);
+  useUnsavedChanges(() => t("lan.unsavedTitle"), dirty, saveSettings);
 
   onMounted(() => {
     void refresh(false);

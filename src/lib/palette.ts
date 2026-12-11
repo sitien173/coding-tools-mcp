@@ -3,54 +3,75 @@
  * Visual brand anchors live in palette.css; semantic surfaces, controls and state colors live in design-system.css.
  */
 
+import type { MessageKey } from "../locales/en";
+import { t } from "./i18n";
+
 export interface PaletteDef {
   id: string;
   name: string;
   desc: string;
-  /** 选择器里的预览三色点 */
+  /** Preview swatch colors shown in the palette picker. */
+  preview: [string, string, string];
+}
+
+interface PaletteSeed {
+  id: string;
+  nameKey: MessageKey;
+  descKey: MessageKey;
   preview: [string, string, string];
 }
 
 const PALETTE_STORAGE_KEY = "coding-tools-palette";
 
-export const PALETTES: PaletteDef[] = [
+const PALETTE_SEEDS: PaletteSeed[] = [
   {
     id: "ocean",
-    name: "海蓝",
-    desc: "经典默认，沉稳高效",
+    nameKey: "palette.ocean.name",
+    descKey: "palette.ocean.desc",
     preview: ["#0071e3", "#5856d6", "#af52de"],
   },
   {
     id: "coral",
-    name: "珊瑚",
-    desc: "温暖活力，热情洋溢",
+    nameKey: "palette.coral.name",
+    descKey: "palette.coral.desc",
     preview: ["#e2574c", "#e2845c", "#d64f9e"],
   },
   {
     id: "grape",
-    name: "葡萄紫",
-    desc: "深邃优雅，富有创意",
+    nameKey: "palette.grape.name",
+    descKey: "palette.grape.desc",
     preview: ["#8e4ec6", "#6e56cf", "#d64f9e"],
   },
   {
     id: "emerald",
-    name: "翡翠",
-    desc: "清新自然，宁静专注",
+    nameKey: "palette.emerald.name",
+    descKey: "palette.emerald.desc",
     preview: ["#0d9d6c", "#0ea5a4", "#3b82f6"],
   },
   {
     id: "amber",
-    name: "琥珀",
-    desc: "温暖醒目，充满能量",
+    nameKey: "palette.amber.name",
+    descKey: "palette.amber.desc",
     preview: ["#dd7d0a", "#e2574c", "#d64f9e"],
   },
   {
     id: "sakura",
-    name: "樱粉",
-    desc: "柔美浪漫，轻盈灵动",
+    nameKey: "palette.sakura.name",
+    descKey: "palette.sakura.desc",
     preview: ["#d63384", "#af52de", "#7c5cf0"],
   },
 ];
+
+export const PALETTES: PaletteDef[] = PALETTE_SEEDS.map((seed) => ({
+  id: seed.id,
+  get name() {
+    return t(seed.nameKey);
+  },
+  get desc() {
+    return t(seed.descKey);
+  },
+  preview: seed.preview,
+}));
 
 const DEFAULT_PALETTE_ID = "ocean";
 
@@ -68,7 +89,7 @@ export function getSavedPaletteId(): string {
   return DEFAULT_PALETTE_ID;
 }
 
-/** 应用调色盘：写 data-palette 并持久化，返回生效的调色盘 */
+/** Apply palette: write data-palette, persist selection, and return the active palette. */
 export function applyPalette(id: string): PaletteDef {
   const palette = getPalette(id);
   document.documentElement.dataset.palette = palette.id;
@@ -80,7 +101,7 @@ export function applyPalette(id: string): PaletteDef {
   return palette;
 }
 
-/** 启动时调用：恢复上次选择的调色盘 */
+/** Called at startup to restore the previously selected palette. */
 export function initPalette(): PaletteDef {
   return applyPalette(getSavedPaletteId());
 }

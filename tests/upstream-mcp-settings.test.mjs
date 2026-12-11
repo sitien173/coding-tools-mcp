@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { loadTs } from "./helpers/load-ts.mjs";
 
 const source = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -34,7 +34,11 @@ test("Upstream MCP hub follows modular facade architecture across Rust, CLI, and
   assert.match(view, /<UpstreamTakeoverBackupsCard/);
   assert.doesNotMatch(view, /invoke\(|saveUpstreamMcpServer\(/);
   assert.match(composable, /export function useUpstreamMcp\(\)/);
-  assert.match(importModal, /聚合并替换原客户端配置/);
+  assert.match(importModal, /t\(['"]upstream\.import\.replaceToggleLabel['"]\)/);
+  const { en } = await loadTs("src/locales/en.ts");
+  const { zhCN } = await loadTs("src/locales/zh-CN.ts");
+  assert.match(en["upstream.import.replaceToggleLabel"], /Aggregate & replace/i);
+  assert.match(zhCN["upstream.import.replaceToggleLabel"], /聚合并替换原客户端配置/);
 
   // Pure presentation subcomponents must never call Tauri IPC directly.
   for (const child of [listCard, editorModal, importModal, toolsModal, backupsCard]) {
@@ -56,19 +60,18 @@ test("Upstream MCP security guards: anti-loop header, audit unwrapping, and head
   assert.match(toolAudit, /TOOL_UPSTREAM_CALL/);
   assert.match(toolAudit, /extract_proxy_facade_alias/);
   assert.match(auditRow, /record\.executionHost\.startsWith\('upstream:'\)/);
-  assert.match(auditRow, /上游 MCP →/);
+  assert.match(auditRow, /t\(["']audit\.row\.upstreamBadge["']/);
+  const { en } = await loadTs("src/locales/en.ts");
+  const { zhCN } = await loadTs("src/locales/zh-CN.ts");
+  assert.match(en["audit.row.upstreamBadge"], /Upstream MCP →/);
+  assert.match(zhCN["audit.row.upstreamBadge"], /上游 MCP →/);
   assert.match(localIpc, /ReloadUpstream/);
   assert.match(cli, /"upstream"/);
 });
 
 test("buildSavePayloadFromDraft isolates secret env/headers and respects bearer token clearing", async () => {
-  const draftSrc = await source("src/lib/upstream-mcp/upstream-draft.ts");
-  // Strip type-only alias imports so the pure helper module executes directly in Node ESM (CRLF-safe).
-  const pureTs = draftSrc.replace(/import type[\s\S]*?;\r?\n/, "");
-  const jsCode = ts.transpileModule(pureTs, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const mod = await import(`data:text/javascript,${encodeURIComponent(jsCode)}`);
+  const mod = await loadTs("src/lib/upstream-mcp/upstream-draft.ts");
+  const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
 
   const stdioDraft = mod.createEmptyUpstreamDraft();
   stdioDraft.alias = "github";
@@ -109,6 +112,15 @@ test("buildSavePayloadFromDraft isolates secret env/headers and respects bearer 
   assert.equal(httpOut.server.transport.hasBearerToken, false);
 
   assert.equal(mod.transportLabel("streamable_http"), "Streamable HTTP");
-  assert.equal(mod.upstreamStatusForPill("connected").status, "running");
-  assert.equal(mod.upstreamStatusForPill("disabled").status, "stopped");
+  const prevLocale = locale.value;
+  try {
+    setLocale("en");
+    assert.deepEqual(mod.upstreamStatusForPill("connected"), { status: "running", label: "Connected" });
+    assert.deepEqual(mod.upstreamStatusForPill("disabled"), { status: "stopped", label: "Disabled" });
+    setLocale("zh-CN");
+    assert.deepEqual(mod.upstreamStatusForPill("connected"), { status: "running", label: "已连接" });
+    assert.deepEqual(mod.upstreamStatusForPill("disabled"), { status: "stopped", label: "已停用" });
+  } finally {
+    setLocale(prevLocale);
+  }
 });

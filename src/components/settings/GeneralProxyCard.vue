@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import SaveBar from "$src/components/ui/SaveBar.vue";
 import SelectField from "$src/components/ui/SelectField.vue";
 import TextField from "$src/components/ui/TextField.vue";
 import type { ProxyConfigDto } from "$lib/api/settings";
+import { t } from "$lib/i18n";
 
-const PROXY_MODE_OPTIONS = [
-  { value: "none", label: "不使用代理" },
-  { value: "system", label: "系统代理" },
-  { value: "manual", label: "自定义代理" },
-];
+const PROXY_MODE_OPTIONS = computed(() => [
+  { value: "none", label: t("settings.proxy.modeNone") },
+  { value: "system", label: t("settings.proxy.modeSystem") },
+  { value: "manual", label: t("settings.proxy.modeManual") },
+]);
 
 defineProps<{
   proxy: ProxyConfigDto;
@@ -28,20 +30,20 @@ const emit = defineEmits<{
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>网络代理</h2>
-        <p>供公网隧道与需要访问外部网络的模块复用。</p>
+        <h2>{{ t("settings.proxy.title") }}</h2>
+        <p>{{ t("settings.proxy.desc") }}</p>
       </div>
     </div>
     <div class="ui-two-col">
       <SelectField
         :model-value="proxy.mode"
-        label="代理模式"
+        :label="t('settings.proxy.modeLabel')"
         :options="PROXY_MODE_OPTIONS"
         @update:model-value="emit('update-proxy', { mode: $event })"
       />
       <TextField
         :model-value="proxy.url"
-        label="代理地址"
+        :label="t('settings.proxy.urlLabel')"
         :disabled="proxy.mode !== 'manual'"
         placeholder="http://127.0.0.1:7890"
         :error="error"

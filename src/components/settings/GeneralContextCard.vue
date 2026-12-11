@@ -10,6 +10,7 @@ import AgentContextPicker from "./AgentContextPicker.vue";
 import { AGENT_SOURCE_OPTIONS, isSourceRestricted, toggleSource } from "$lib/agent-context";
 import type { GlobalAgentContextScanDto } from "$lib/api/agent-context";
 import type { GlobalRuntimeSettingsDto } from "$lib/api/settings";
+import { t } from "$lib/i18n";
 
 const props = defineProps<{
   runtime: GlobalRuntimeSettingsDto;
@@ -46,16 +47,16 @@ function resetToAutoScan() {
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>全局 AI 指令与 Skills</h2>
-        <p>直接展示本机扫描到的 Skills 与 Agents 指令，按需勾选是否注入到 MCP 会话。</p>
+        <h2>{{ t("settings.context.title") }}</h2>
+        <p>{{ t("settings.context.desc") }}</p>
       </div>
     </div>
     <div class="ui-stack">
       <TextAreaField
         :model-value="runtime.aiInstructions"
-        label="全局 AI 指令"
+        :label="t('settings.context.instructionsLabel')"
         :rows="4"
-        placeholder="例如：遵循 Clean Code 规范，完成修改后运行自动化校验。"
+        :placeholder="t('settings.context.instructionsPlaceholder')"
         @update:model-value="emit('update-runtime', { aiInstructions: $event })"
       />
 
@@ -71,7 +72,7 @@ function resetToAutoScan() {
         @rescan="emit('scan')"
       />
 
-      <!-- 高级选项：默认收起，隐藏客户端 Harness 列表与自定义路径 -->
+      <!-- Advanced options: collapsed by default, hides client harness list & custom paths -->
       <div class="ui-inset overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
           <button
@@ -82,15 +83,15 @@ function resetToAutoScan() {
           >
             <ChevronDown v-if="showAdvancedSources" :size="14" />
             <ChevronRight v-else :size="14" />
-            <span>高级：自定义路径与来源目录筛选</span>
+            <span>{{ t("settings.context.advancedToggle") }}</span>
           </button>
 
           <div v-if="hasRestrictedSources" class="flex items-center gap-2">
             <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-              当前仅注入部分来源
+              {{ t("settings.context.restrictedBadge") }}
             </span>
             <BaseButton variant="ghost" size="sm" @click="resetToAutoScan">
-              恢复自动扫描全部
+              {{ t("settings.context.resetAuto") }}
             </BaseButton>
           </div>
         </div>
@@ -99,13 +100,13 @@ function resetToAutoScan() {
           <div class="ui-two-col">
             <TextField
               :model-value="runtime.customInstructionPaths"
-              label="自定义指令路径"
+              :label="t('settings.context.customInstructionsLabel')"
               placeholder="docs/AI_RULES.md"
               @update:model-value="emit('update-runtime', { customInstructionPaths: $event })"
             />
             <TextField
               :model-value="runtime.customSkillPaths"
-              label="自定义技能路径"
+              :label="t('settings.context.customSkillsLabel')"
               placeholder="~/.agents/skills"
               @update:model-value="emit('update-runtime', { customSkillPaths: $event })"
             />
@@ -113,7 +114,7 @@ function resetToAutoScan() {
 
           <div class="ui-two-col border-t border-[var(--ui-line)] pt-3">
             <div>
-              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">指令来源（Instructions）</h3>
+              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("settings.context.instructionSourcesTitle") }}</h3>
               <label v-for="item in AGENT_SOURCE_OPTIONS" :key="item.value" class="ui-checkbox-row text-xs">
                 <input
                   type="checkbox"
@@ -124,7 +125,7 @@ function resetToAutoScan() {
               </label>
             </div>
             <div>
-              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">技能来源（Skills）</h3>
+              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("settings.context.skillSourcesTitle") }}</h3>
               <label v-for="item in AGENT_SOURCE_OPTIONS" :key="item.value" class="ui-checkbox-row text-xs">
                 <input
                   type="checkbox"

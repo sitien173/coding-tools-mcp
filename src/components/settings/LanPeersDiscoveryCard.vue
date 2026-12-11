@@ -8,6 +8,7 @@ import TextField from "$src/components/ui/TextField.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import type { DiscoveredPeerDto, PairedPeerStatusDto } from "$lib/api/lan-peers";
 import { formatPlatformLabel } from "$lib/lan/use-lan-peers";
+import { t } from "$lib/i18n";
 
 defineProps<{
   discoveredPeers: DiscoveredPeerDto[];
@@ -56,13 +57,13 @@ const emit = defineEmits<{
   <GlassCard>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold">附近 / 组网可配对电脑与已互联设备</h2>
+        <h2 class="text-base font-semibold">{{ t("lan.discovery.title") }}</h2>
         <p class="mt-1 text-xs text-[var(--ui-text-muted)]">
-          自动通过广播与单播扫描局域网及 EasyTier / Tailscale 等虚拟组网内的 macOS / Windows / Linux（含无 UI 服务器）节点；也可直接输入组网 IP:端口 连接。
+          {{ t("lan.discovery.subtitle", { platforms: "macOS / Windows / Linux" }) }}
         </p>
       </div>
       <BaseButton variant="secondary" size="sm" :busy="scanning" @click="emit('scan')">
-        <RefreshCw v-if="!scanning" :size="13" />扫描并刷新状态
+        <RefreshCw v-if="!scanning" :size="13" />{{ t("lan.discovery.scanButton") }}
       </BaseButton>
     </div>
 
@@ -70,7 +71,7 @@ const emit = defineEmits<{
     <div class="mt-4">
       <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-text-secondary)]">
         <Radar :size="14" class="text-[var(--ui-accent)]" />
-        <span>附近发现的未配对设备（{{ discoveredPeers.length }}）</span>
+        <span>{{ t("lan.discovery.unpairedHeading", { count: discoveredPeers.length }) }}</span>
       </div>
 
       <div v-if="discoveredPeers.length" class="mt-2 grid gap-2">
@@ -87,38 +88,38 @@ const emit = defineEmits<{
               </span>
             </div>
             <p class="mt-1 font-mono text-xs text-[var(--ui-text-muted)]">
-              {{ peer.host }}:{{ peer.port }} · 指纹 {{ peer.fingerprint }}
+              {{ peer.host }}:{{ peer.port }} · {{ t("lan.discovery.fingerprintPrefix", { value: peer.fingerprint }) }}
             </p>
           </div>
           <BaseButton size="sm" @click="emit('open-pair', peer)">
-            <Link2 :size="13" />输入配对码连接
+            <Link2 :size="13" />{{ t("lan.discovery.connectWithPin") }}
           </BaseButton>
         </div>
       </div>
       <p v-else class="mt-2 rounded-[var(--ui-radius-row)] border border-dashed border-[var(--ui-line)] p-3 text-xs text-[var(--ui-text-muted)]">
-        暂未发现未配对的局域网设备。请确认对方电脑已启动本地 MCP 服务并开启「局域网多设备对等配对」，或使用下方手动探测。
+        {{ t("lan.discovery.emptyUnpaired") }}
       </p>
 
       <!-- Manual IP:Port Fallback (Especially helpful when Windows Public Network Firewall blocks UDP) -->
       <details class="ui-disclosure mt-2.5">
-        <summary>手动输入局域网 / EasyTier 组网 IP 探测配对 <span class="ui-muted">兼容跨子网组网 / Windows 防火墙隔离</span></summary>
+        <summary>{{ t("lan.discovery.probeSummary") }} <span class="ui-muted">{{ t("lan.discovery.probeSummaryHint") }}</span></summary>
         <div class="ui-disclosure-body">
           <div class="grid gap-2 sm:grid-cols-[1fr_130px_auto] sm:items-end">
             <TextField
               :model-value="probeHost"
-              label="对方局域网或 EasyTier/Tailscale 组网 IP"
-              placeholder="例如 10.144.144.2 或 192.168.1.36"
+              :label="t('lan.discovery.probeHostLabel')"
+              :placeholder="t('lan.discovery.probeHostPlaceholder')"
               :error="probeError"
               @update:model-value="emit('update:probeHost', $event)"
             />
             <TextField
               :model-value="probePort"
-              label="MCP 端口"
+              :label="t('lan.discovery.probePortLabel')"
               placeholder="28765"
               @update:model-value="emit('update:probePort', $event)"
             />
             <BaseButton variant="secondary" :busy="probing" @click="emit('probe')">
-              <Search v-if="!probing" :size="13" />探测节点
+              <Search v-if="!probing" :size="13" />{{ t("lan.discovery.probeButton") }}
             </BaseButton>
           </div>
         </div>
@@ -130,7 +131,7 @@ const emit = defineEmits<{
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-text-secondary)]">
           <Monitor :size="14" class="text-[var(--ui-accent)]" />
-          <span>已配对互信设备（{{ pairedPeers.length }}）</span>
+          <span>{{ t("lan.discovery.pairedHeading", { count: pairedPeers.length }) }}</span>
         </div>
       </div>
 
@@ -146,7 +147,7 @@ const emit = defineEmits<{
                 <strong class="text-sm">{{ peer.deviceName }}</strong>
                 <StatusPill
                   :status="!peer.enabled ? 'paused' : peer.online ? 'healthy' : 'stopped'"
-                  :label="!peer.enabled ? '已暂停' : peer.online ? '在线' : '离线'"
+                  :label="!peer.enabled ? t('lan.discovery.statusPaused') : peer.online ? t('lan.discovery.statusOnline') : t('lan.discovery.statusOffline')"
                 />
                 <span class="rounded-full border border-[var(--ui-line)] px-2 py-0.5 text-[11px] text-[var(--ui-text-secondary)]">
                   {{ formatPlatformLabel(peer.os, peer.arch) }}
@@ -160,50 +161,50 @@ const emit = defineEmits<{
               </div>
 
               <p class="mt-1.5 font-mono text-xs text-[var(--ui-text-muted)] break-all">
-                ID: {{ peer.deviceId }} · {{ peer.host }}:{{ peer.port }} · 指纹 {{ peer.fingerprint }}
+                ID: {{ peer.deviceId }} · {{ peer.host }}:{{ peer.port }} · {{ t("lan.discovery.fingerprintPrefix", { value: peer.fingerprint }) }}
               </p>
 
               <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-text-secondary)]">
-                <span>共享工作区：<strong>{{ peer.workspaceCount }}</strong> 个</span>
+                <span>{{ t("lan.discovery.sharedWorkspacesBefore") }}<strong>{{ peer.workspaceCount }}</strong>{{ t("lan.discovery.sharedWorkspacesAfter") }}</span>
                 <span>•</span>
-                <span>对方权限：{{ peer.trustLevel === "readonly" ? "仅只读" : "读写协作" }}</span>
+                <span>{{ t("lan.discovery.peerTrust", { level: peer.trustLevel === "readonly" ? t("lan.discovery.trustReadonly") : t("lan.discovery.trustFull") }) }}</span>
                 <template v-if="peer.computerUseSupported">
                   <span>•</span>
                   <span>
-                    屏幕控制：{{ peer.computerUseEnabled ? "已就绪" : "本机未开启" }}
+                    {{ t("lan.discovery.screenControl", { state: peer.computerUseEnabled ? t("lan.discovery.screenReady") : t("lan.discovery.screenOff") }) }}
                   </span>
                 </template>
               </div>
 
               <p v-if="!peer.online && peer.enabled && peer.lastError" class="mt-1 text-xs text-[var(--ui-text-muted)]">
-                状态说明：{{ peer.lastError }}
+                {{ t("lan.discovery.statusDetail", { error: peer.lastError }) }}
               </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <ToggleSwitch
                 :model-value="peer.enabled"
-                :label="`启用 ${peer.deviceName}`"
+                :label="t('lan.discovery.enablePeerLabel', { name: peer.deviceName })"
                 :disabled="peerActionId === peer.deviceId"
                 @update:model-value="emit('toggle-peer', peer, $event)"
               />
               <BaseButton
                 variant="ghost"
                 size="sm"
-                title="修改本地设备备注名称"
+                :title="t('lan.discovery.renameTitle')"
                 :disabled="peerActionId === peer.deviceId"
                 @click="emit('open-rename', peer)"
               >
-                <Edit3 :size="13" />备注
+                <Edit3 :size="13" />{{ t("lan.discovery.renameButton") }}
               </BaseButton>
               <BaseButton
                 variant="ghost"
                 size="sm"
-                title="解除双方配对"
+                :title="t('lan.discovery.unpairTitle')"
                 :disabled="peerActionId === peer.deviceId"
                 @click="emit('unpair', peer)"
               >
-                <Trash2 :size="13" class="text-[var(--ui-danger)]" />解除
+                <Trash2 :size="13" class="text-[var(--ui-danger)]" />{{ t("lan.discovery.unpairButton") }}
               </BaseButton>
             </div>
           </div>
@@ -211,33 +212,33 @@ const emit = defineEmits<{
       </div>
 
       <p v-else class="mt-2.5 text-xs text-[var(--ui-text-muted)]">
-        尚未配对其他电脑。配对完成后，AI 客户端只需连接局域网内任意一台电脑的 MCP，即可自动发现并操作所有在线设备的工作区。
+        {{ t("lan.discovery.emptyPaired") }}
       </p>
     </div>
 
     <!-- Enter 6-Digit Pairing Code Modal -->
     <ModalDialog
       :open="pairingModalOpen"
-      :title="pairingTarget ? `连接「${pairingTarget.deviceName}」` : '局域网设备配对'"
-      :description="pairingTarget ? `请在目标电脑（${pairingTarget.host}:${pairingTarget.port} · 指纹 ${pairingTarget.fingerprint}）的设置页点击「生成 6 位配对码」，并在下方输入：` : ''"
+      :title="pairingTarget ? t('lan.discovery.pairModalTitle', { name: pairingTarget.deviceName }) : t('lan.discovery.pairModalTitleFallback')"
+      :description="pairingTarget ? t('lan.discovery.pairModalDesc', { host: pairingTarget.host, port: pairingTarget.port, fingerprint: pairingTarget.fingerprint }) : ''"
       :dismissible="!pairingBusy"
       @close="emit('close-pair')"
     >
       <form class="ui-stack" @submit.prevent="emit('submit-pair')">
         <TextField
           :model-value="pinInput"
-          label="6 位数字配对码"
-          placeholder="例如 842916"
+          :label="t('lan.discovery.pinLabel')"
+          :placeholder="t('lan.discovery.pinPlaceholder')"
           :error="pairError"
           :disabled="pairingBusy"
           @update:model-value="emit('update:pinInput', $event)"
         />
         <div class="flex justify-end gap-2 mt-2">
           <BaseButton type="button" variant="ghost" :disabled="pairingBusy" @click="emit('close-pair')">
-            取消
+            {{ t("common.cancel") }}
           </BaseButton>
           <BaseButton type="submit" :busy="pairingBusy">
-            验证并双向配对
+            {{ t("lan.discovery.pairSubmit") }}
           </BaseButton>
         </div>
       </form>
@@ -246,22 +247,22 @@ const emit = defineEmits<{
     <!-- Rename Peer Alias Modal -->
     <ModalDialog
       :open="renameModalOpen"
-      title="修改配对设备显示名称"
-      description="自定义名称将显示在 AI 的 workspace_list 与 device_list 中，方便区分多台同名项目电脑。"
+      :title="t('lan.discovery.renameModalTitle')"
+      :description="t('lan.discovery.renameModalDesc')"
       :dismissible="!renamingBusy"
       @close="emit('close-rename')"
     >
       <form class="ui-stack" @submit.prevent="emit('submit-rename')">
         <TextField
           :model-value="renameInput"
-          label="设备显示名称"
-          placeholder="例如：书房 Mac mini / Windows 编译机"
+          :label="t('lan.discovery.renameInputLabel')"
+          :placeholder="t('lan.discovery.renameInputPlaceholder')"
           :disabled="renamingBusy"
           @update:model-value="emit('update:renameInput', $event)"
         />
         <div class="mt-2 flex justify-end gap-2">
-          <BaseButton type="button" variant="ghost" :disabled="renamingBusy" @click="emit('close-rename')">取消</BaseButton>
-          <BaseButton type="submit" :busy="renamingBusy" :disabled="renamingBusy || !renameInput.trim()">保存名称</BaseButton>
+          <BaseButton type="button" variant="ghost" :disabled="renamingBusy" @click="emit('close-rename')">{{ t("common.cancel") }}</BaseButton>
+          <BaseButton type="submit" :busy="renamingBusy" :disabled="renamingBusy || !renameInput.trim()">{{ t("lan.discovery.renameSubmit") }}</BaseButton>
         </div>
       </form>
     </ModalDialog>
