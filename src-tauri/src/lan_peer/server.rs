@@ -73,6 +73,10 @@ pub enum PeerRpcRequest {
         workspace_id: String,
         caller_session_id: String,
     },
+    ContextProbe {
+        workspace_id: String,
+        caller_session_id: String,
+    },
     WorkspaceTool {
         workspace_id: String,
         tool: String,
@@ -549,7 +553,7 @@ async fn lan_rpc(
     }
 }
 
-fn execute_local_peer_rpc(
+pub(super) fn execute_local_peer_rpc(
     gateway: &GatewayState,
     settings: &AppSettings,
     caller_peer: &PairedPeerConfig,
@@ -564,6 +568,10 @@ fn execute_local_peer_rpc(
             workspace_id,
             caller_session_id,
         } => execute_select_probe(gateway, lan, caller_peer, &workspace_id, &caller_session_id),
+        PeerRpcRequest::ContextProbe {
+            workspace_id,
+            caller_session_id,
+        } => execute_context_probe(gateway, lan, caller_peer, &workspace_id, &caller_session_id),
         PeerRpcRequest::WorkspaceTool {
             workspace_id,
             tool,
@@ -615,6 +623,43 @@ fn workspace_not_shared_error(workspace_id: &str) -> PeerRpcResponse {
     )
 }
 
+fn probe_workspace(
+    gateway: &GatewayState,
+    lan: &crate::settings::LanFederationConfig,
+    caller_peer: &PairedPeerConfig,
+    workspace_id: &str,
+    caller_session_id: &str,
+) -> Result<crate::mcp::gateway::WorkspaceRequestContext, PeerRpcResponse> {
+    if !is_workspace_shared(lan, workspace_id) {
+        return Err(workspace_not_shared_error(workspace_id));
+    }
+    let scoped_session = format!("lan:{}:{caller_session_id}", caller_peer.device_id);
+    gateway
+        .workspace_by_id(&scoped_session, workspace_id)
+        .map_err(|err| PeerRpcResponse::err(err.to_rpc_error()))
+}
+
+fn probe_fields(
+    lan: &crate::settings::LanFederationConfig,
+    ctx: &crate::mcp::gateway::WorkspaceRequestContext,
+) -> Value {
+    json!({
+        "workspace": {
+            "id": ctx.profile.id,
+            "name": ctx.profile.name,
+            "path": ctx.profile.path,
+        },
+        "tool_profile": ctx.tools.tool_profile.as_str(),
+        "permission_mode": if lan.trust_level == "readonly" {
+            "readonly"
+        } else {
+            ctx.tools.policy.permission_mode.as_str()
+        },
+        "trust_level": lan.trust_level,
+        "history_recording": ctx.tools.history_recording,
+    })
+}
+
 fn execute_select_probe(
     gateway: &GatewayState,
     lan: &crate::settings::LanFederationConfig,
@@ -622,46 +667,53 @@ fn execute_select_probe(
     workspace_id: &str,
     caller_session_id: &str,
 ) -> PeerRpcResponse {
-    if !is_workspace_shared(lan, workspace_id) {
-        return workspace_not_shared_error(workspace_id);
-    }
-    let scoped_session = format!("lan:{}:{caller_session_id}", caller_peer.device_id);
-    match gateway.workspace_by_id(&scoped_session, workspace_id) {
-        Ok(ctx) => {
-            let instructions = truncate_utf8_with_ellipsis(
-                &ctx.tools.current_ai_instructions(),
-                MAX_SELECT_PROBE_INSTRUCTIONS_BYTES,
-            );
-            let skills = ctx
-                .tools
-                .current_skills()
-                .into_iter()
-                .take(50)
-                .map(|entry| entry.descriptor)
-                .collect::<Vec<_>>();
-            PeerRpcResponse::ok(
-                json!({
-                    "workspace": {
-                        "id": ctx.profile.id,
-                        "name": ctx.profile.name,
-                        "path": ctx.profile.path,
-                    },
-                    "tool_profile": ctx.tools.tool_profile.as_str(),
-                    "permission_mode": if lan.trust_level == "readonly" {
-                        "readonly"
-                    } else {
-                        ctx.tools.policy.permission_mode.as_str()
-                    },
-                    "trust_level": lan.trust_level,
-                    "history_recording": ctx.tools.history_recording,
-                    "agent_instructions": instructions,
-                    "skills": skills,
-                }),
-                None,
-            )
-        }
-        Err(err) => PeerRpcResponse::err(err.to_rpc_error()),
-    }
+    let ctx = match probe_workspace(gateway, lan, caller_peer, workspace_id, caller_session_id) {
+        Ok(ctx) => ctx,
+        Err(resp) => return resp,
+    };
+    let instructions = truncate_utf8_with_ellipsis(
+        &ctx.tools.current_ai_instructions(),
+        MAX_SELECT_PROBE_INSTRUCTIONS_BYTES,
+    );
+    let skills = ctx
+        .tools
+        .current_skills()
+        .into_iter()
+        .take(50)
+        .map(|entry| entry.descriptor)
+        .collect::<Vec<_>>();
+    let mut result = probe_fields(lan, &ctx);
+    result["agent_instructions"] = json!(instructions);
+    result["skills"] = json!(skills);
+    PeerRpcResponse::ok(result, None)
+}
+
+/// Read-only context probe. Same checks as `execute_select_probe`. Returns the
+/// bootstrap sections plus a skill projection of `{ id, name, description }`.
+fn execute_context_probe(
+    gateway: &GatewayState,
+    lan: &crate::settings::LanFederationConfig,
+    caller_peer: &PairedPeerConfig,
+    workspace_id: &str,
+    caller_session_id: &str,
+) -> PeerRpcResponse {
+    let ctx = match probe_workspace(gateway, lan, caller_peer, workspace_id, caller_session_id) {
+        Ok(ctx) => ctx,
+        Err(resp) => return resp,
+    };
+    let skills = ctx
+        .tools
+        .current_skills()
+        .into_iter()
+        .take(50)
+        .map(|entry| entry.descriptor)
+        .collect::<Vec<_>>();
+    let mut result = probe_fields(lan, &ctx);
+    result["sections"] = json!(crate::agent_context::bootstrap::workspace_sections(
+        &ctx.tools
+    ));
+    result["skills"] = json!(skills);
+    PeerRpcResponse::ok(result, None)
 }
 
 struct PeerRpcContext<'a> {

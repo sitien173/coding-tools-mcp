@@ -7,6 +7,7 @@ use serde::Serialize;
 use crate::util::hash::sha256_hex;
 use crate::util::text::truncate_utf8;
 
+pub mod bootstrap;
 mod discovery;
 mod presentation;
 

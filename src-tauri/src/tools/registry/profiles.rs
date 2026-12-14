@@ -108,6 +108,7 @@ pub const COMPACT_TOOLS: &[&str] = &[
     "change_review",
     "history_manage",
     "planning_manage",
+    "get_skill",
     "read_file",
     "list_dir",
     "list_files",

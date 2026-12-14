@@ -184,7 +184,7 @@ fn initialize_echoes_the_negotiated_protocol_version() {
 
 #[test]
 fn workspace_prompt_uses_lazy_history_workflow() {
-    let component = include_str!("../../../../src/components/workspace/ChatGptSessionPrompt.vue");
+    let component = include_str!("../../../../src/locales/zh-CN.ts");
 
     assert!(component.contains("ChatGPT 新会话启动提示词"));
     assert!(component.contains("不需要强制调用 history_session_bootstrap"));

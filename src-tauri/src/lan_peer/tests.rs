@@ -6,12 +6,13 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::auth::constant_time_eq;
-use crate::mcp::gateway::GatewayState;
+use crate::mcp::gateway::{GatewayError, GatewayState};
 use crate::mcp::server::handle_gateway_request;
 use crate::settings::{AppSettings, LanFederationConfig, PairedPeerConfig};
 use crate::util::time::unix_now_ms;
 use crate::workspace::WorkspaceProfile;
 
+use super::client::{classify_context_probe_error, peer_rejection_error, ContextProbeError};
 use super::crypto::{
     compute_pair_ack_proof, compute_pair_request_proof, derive_peer_shared_secret, hmac_sha256_hex,
     random_pin_6, sign_peer_request, verify_peer_request_signature, PeerSignatureCheck,
@@ -25,6 +26,7 @@ use super::pairing::{
     cancel_pairing_pin, generate_pairing_pin, PairCompleteRequest, PairCompleteResponse,
     PairPeerSummary,
 };
+use super::server::{execute_local_peer_rpc, PeerRpcRequest};
 use super::{
     lan_router, HOP_HEADER, LAN_PROTOCOL_VERSION, NONCE_HEADER, PEER_ID_HEADER, SIGNATURE_HEADER,
     TIMESTAMP_HEADER,
@@ -564,5 +566,241 @@ async fn two_peers_pair_and_federate_workspaces_while_blocking_tunnel_and_loops(
         "FROM-MACBOOK-A"
     );
 
+    // 4d. agent_context_bootstrap for a remote workspace uses ContextProbe: not degraded, with
+    // planning and history sections, and it leaves the session's remote selection untouched.
+    let bootstrap_remote = tokio::task::spawn_blocking({
+        let gw = gateway_a.clone_for_test();
+        move || {
+            handle_gateway_request(
+                &gw,
+                Some("sess-1"),
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 15,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "agent_context_bootstrap",
+                        "arguments": {
+                            "workspace_id": "dev_windows_b:same-ws-id",
+                            "max_bytes": 1_000_000
+                        }
+                    }
+                }),
+            )
+            .body
+        }
+    })
+    .await
+    .unwrap();
+    let bootstrap = &bootstrap_remote["result"]["structuredContent"];
+    assert_eq!(bootstrap["degraded"], false, "{bootstrap_remote}");
+    assert_eq!(
+        bootstrap["sections"],
+        json!([
+            "system_prompt",
+            "workspace_info",
+            "instructions",
+            "skills",
+            "tools",
+            "planning",
+            "history"
+        ])
+    );
+    assert_eq!(bootstrap["workspace"]["id"], "dev_windows_b:same-ws-id");
+    assert!(bootstrap["skills"].is_array());
+    assert_eq!(
+        gateway_a
+            .sessions
+            .current("sess-1")
+            .active_workspace_id
+            .as_deref(),
+        Some("dev_windows_b:same-ws-id")
+    );
+
     server_b.abort();
+}
+
+fn probe_caller() -> PairedPeerConfig {
+    PairedPeerConfig {
+        device_id: "dev_caller".into(),
+        device_name: "Caller".into(),
+        fingerprint: "fp".into(),
+        os: "linux".into(),
+        arch: "x86_64".into(),
+        version: "0.0.0".into(),
+        host: "127.0.0.1".into(),
+        port: 1,
+        addresses: vec!["127.0.0.1".into()],
+        enabled: true,
+        paired_at_ms: 0,
+    }
+}
+
+fn probe_fixture(
+    trust_level: &str,
+    share_mode: &str,
+) -> (tempfile::TempDir, GatewayState, AppSettings) {
+    let dir = tempfile::tempdir().expect("workspace dir");
+    let mut ws = WorkspaceProfile::new(dir.path().display().to_string(), Some("Probe WS".into()));
+    ws.id = "probe-ws".into();
+    let settings = AppSettings {
+        lan_federation: LanFederationConfig {
+            enabled: true,
+            device_id: "dev_host".into(),
+            device_name: "Host".into(),
+            share_mode: share_mode.into(),
+            trust_level: trust_level.into(),
+            ..LanFederationConfig::default()
+        },
+        ..AppSettings::default()
+    };
+    let gateway = GatewayState::for_test_profiles(vec![ws], settings.clone());
+    (dir, gateway, settings)
+}
+
+fn context_probe(workspace_id: &str) -> PeerRpcRequest {
+    PeerRpcRequest::ContextProbe {
+        workspace_id: workspace_id.into(),
+        caller_session_id: "sess".into(),
+    }
+}
+
+#[test]
+fn context_probe_request_serializes_with_snake_case_kind_and_round_trips() {
+    let value = serde_json::to_value(context_probe("probe-ws")).expect("serialize");
+    assert_eq!(
+        value,
+        json!({ "kind": "context_probe", "workspace_id": "probe-ws", "caller_session_id": "sess" })
+    );
+    let back: PeerRpcRequest = serde_json::from_value(value).expect("deserialize");
+    assert!(matches!(
+        back,
+        PeerRpcRequest::ContextProbe { workspace_id, caller_session_id }
+            if workspace_id == "probe-ws" && caller_session_id == "sess"
+    ));
+}
+
+#[test]
+fn context_probe_for_shared_workspace_returns_ordered_sections() {
+    let (_dir, gateway, settings) = probe_fixture("full", "all");
+    let resp = execute_local_peer_rpc(
+        &gateway,
+        &settings,
+        &probe_caller(),
+        context_probe("probe-ws"),
+        0,
+    );
+    assert!(
+        resp.rpc_error.is_none(),
+        "unexpected error: {:?}",
+        resp.rpc_error
+    );
+    let result = resp.result.expect("result");
+    let ids: Vec<&str> = result["sections"]
+        .as_array()
+        .expect("sections array")
+        .iter()
+        .map(|s| s["id"].as_str().expect("section id"))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "workspace_rules",
+            "instructions",
+            "skills",
+            "planning",
+            "history"
+        ]
+    );
+    assert_eq!(result["workspace"]["id"], "probe-ws");
+    assert_eq!(result["workspace"]["name"], "Probe WS");
+    assert_eq!(result["trust_level"], "full");
+    assert!(result.get("agent_instructions").is_none());
+    assert!(result["skills"].is_array());
+}
+
+#[test]
+fn context_probe_for_unshared_workspace_matches_select_probe_error() {
+    let (_dir, gateway, settings) = probe_fixture("full", "selected");
+    let caller = probe_caller();
+    let select = execute_local_peer_rpc(
+        &gateway,
+        &settings,
+        &caller,
+        PeerRpcRequest::SelectProbe {
+            workspace_id: "probe-ws".into(),
+            caller_session_id: "sess".into(),
+        },
+        0,
+    );
+    let context =
+        execute_local_peer_rpc(&gateway, &settings, &caller, context_probe("probe-ws"), 0);
+    assert!(select.rpc_error.is_some());
+    assert_eq!(context.rpc_error, select.rpc_error);
+    assert_eq!(
+        context.rpc_error.expect("error")["data"]["reason"],
+        "WORKSPACE_NOT_SHARED"
+    );
+    assert!(context.result.is_none());
+}
+
+#[test]
+fn context_probe_reports_readonly_permission_mode_for_readonly_trust() {
+    let (_dir, gateway, settings) = probe_fixture("readonly", "all");
+    let resp = execute_local_peer_rpc(
+        &gateway,
+        &settings,
+        &probe_caller(),
+        context_probe("probe-ws"),
+        0,
+    );
+    let result = resp.result.expect("result");
+    assert_eq!(result["permission_mode"], "readonly");
+    assert_eq!(result["trust_level"], "readonly");
+}
+
+#[test]
+fn old_peer_rejection_maps_to_unsupported_and_other_errors_to_failed() {
+    let old_peer_body = serde_json::to_vec(&json!({
+        "ok": false,
+        "code": "INVALID_RPC_PAYLOAD",
+        "message": "无法解析局域网 RPC 请求体: unknown variant `context_probe`, expected one of `select_probe`, `workspace_tool`, `computer_tool`",
+    }))
+    .unwrap();
+    let unsupported = peer_rejection_error("Old", 400, &old_peer_body);
+    assert_eq!(
+        classify_context_probe_error(unsupported),
+        ContextProbeError::Unsupported
+    );
+
+    let other_payload = serde_json::to_vec(&json!({
+        "ok": false,
+        "code": "INVALID_RPC_PAYLOAD",
+        "message": "missing field `workspace_id`",
+    }))
+    .unwrap();
+    let other = peer_rejection_error("New", 400, &other_payload);
+    assert_eq!(
+        classify_context_probe_error(other.clone()),
+        ContextProbeError::Failed(other)
+    );
+
+    let forbidden = peer_rejection_error(
+        "New",
+        403,
+        &serde_json::to_vec(
+            &json!({ "ok": false, "code": "FORBIDDEN", "message": "unknown variant" }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        classify_context_probe_error(forbidden.clone()),
+        ContextProbeError::Failed(forbidden)
+    );
+
+    let offline = GatewayError::internal("PEER_DEVICE_OFFLINE", "offline").to_rpc_error();
+    assert_eq!(
+        classify_context_probe_error(offline.clone()),
+        ContextProbeError::Failed(offline)
+    );
 }

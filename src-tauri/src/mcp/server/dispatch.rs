@@ -1,4 +1,9 @@
 use super::*;
+use crate::agent_context::bootstrap::{
+    page_document, render_bootstrap_document, workspace_sections, BootstrapPageError,
+    BootstrapSection,
+};
+use crate::lan_peer::client::{forward_workspace_context, ContextProbeError};
 use crate::lan_peer::{
     federated_device_list, federated_workspace_descriptors, format_remote_workspace_scope,
     forward_computer_tool, forward_workspace_select, forward_workspace_tool,
@@ -124,15 +129,8 @@ pub fn handle_gateway_request(
     }
 }
 
-fn gateway_initialize_result(state: &GatewayState, protocol_version: &str) -> Value {
-    let registry_revision = state.registry.revision().unwrap_or_default();
-    let configured_name = state
-        .settings_snapshot()
-        .unwrap_or_else(AppSettings::load_or_default)
-        .global_mcp_server_name;
-    let server_name = crate::settings::resolved_mcp_server_name(&configured_name);
-    let server_title = crate::settings::resolved_mcp_server_title(&configured_name);
-    let instructions = "Coding Tools MCP is a local-first coding runtime exposed through one Global MCP connection with optional LAN peer federation across multiple computers (macOS / Windows / Linux). The user-facing workflow is Device/Workspace → Goal/Plan → Execution → History. Workspace data is isolated per device and per workspace: call workspace_list (and device_list when checking connected computers) when the target is unknown, then workspace_select for stateful clients that preserve the same MCP transport session. Remote paired workspaces use composite IDs of the form {device_id}:{workspace_id}; always verify the device metadata before mutating when multiple computers share identical project names. Do not infer a filesystem root or use the desktop UI selection as routing authority. If the client does not preserve MCP session state, or an ordinary tool reports WORKSPACE_NOT_SELECTED after selection, use workspace_invoke or pass explicit workspace_id for that operation instead of guessing or repeatedly selecting. For Computer Use tools (computer_session, computer_observe, computer_action) in a multi-device LAN setup, pass device_id from device_list to target a specific computer's screen. Keep Planning as the durable source of intent and progress, Execution Ledger/checkpoints as the source of runtime progress and failures, Verification evidence as the completion gate, and History as the cross-session recovery record. When resuming existing work, continue the active Goal/Plan and its current execution checkpoint before creating duplicate work. workspace_invoke is one-off and never changes another request or Chat session. When a successful mutation returns review_url, surface that exact URL as the preferred inspection link; never reconstruct it or expose review_token separately. When the user asks for all current workspace changes, a PR-style overall diff, or all changes from the current chat/session, call change_review with scope=workspace or scope=session and surface the returned review_url.";
+fn gateway_instructions(state: &GatewayState) -> String {
+    let instructions = "Coding Tools MCP is a local-first coding runtime exposed through one Global MCP connection with optional LAN peer federation across multiple computers (macOS / Windows / Linux). The user-facing workflow is Device/Workspace → Goal/Plan → Execution → History. Workspace data is isolated per device and per workspace: call workspace_list (and device_list when checking connected computers) when the target is unknown, then workspace_select for stateful clients that preserve the same MCP transport session. Remote paired workspaces use composite IDs of the form {device_id}:{workspace_id}; always verify the device metadata before mutating when multiple computers share identical project names. Do not infer a filesystem root or use the desktop UI selection as routing authority. If the client does not preserve MCP session state, or an ordinary tool reports WORKSPACE_NOT_SELECTED after selection, use workspace_invoke or pass explicit workspace_id for that operation instead of guessing or repeatedly selecting. For Computer Use tools (computer_session, computer_observe, computer_action) in a multi-device LAN setup, pass device_id from device_list to target a specific computer's screen. Keep Planning as the durable source of intent and progress, Execution Ledger/checkpoints as the source of runtime progress and failures, Verification evidence as the completion gate, and History as the cross-session recovery record. When resuming existing work, continue the active Goal/Plan and its current execution checkpoint before creating duplicate work. workspace_invoke is one-off and never changes another request or Chat session. When a successful mutation returns review_url, surface that exact URL as the preferred inspection link; never reconstruct it or expose review_token separately. When the user asks for all current workspace changes, a PR-style overall diff, or all changes from the current chat/session, call change_review with scope=workspace or scope=session and surface the returned review_url. Before your first answer in each conversation, call agent_context_bootstrap and read every page until next_cursor is null.";
     let mut instructions = format!("{instructions} For a workspace where server_info reports history_recording=true, call history_manage with action=checkpoint at the end of every user-requested development task. Include the user's verbatim current request as raw_user_input, plus actual findings, changed files and tests. The first checkpoint can lazily create the history archive; bootstrap is optional. Do not claim a task was archived unless the tool confirms recorded=true. Never checkpoint when history recording is disabled; the server cannot recover text that was never sent to it.");
     let override_snap = state.settings_snapshot();
     if let Some(upstream_summary) = state
@@ -141,6 +139,18 @@ fn gateway_initialize_result(state: &GatewayState, protocol_version: &str) -> Va
     {
         instructions.push_str(&upstream_summary);
     }
+    instructions
+}
+
+fn gateway_initialize_result(state: &GatewayState, protocol_version: &str) -> Value {
+    let registry_revision = state.registry.revision().unwrap_or_default();
+    let configured_name = state
+        .settings_snapshot()
+        .unwrap_or_else(AppSettings::load_or_default)
+        .global_mcp_server_name;
+    let server_name = crate::settings::resolved_mcp_server_name(&configured_name);
+    let server_title = crate::settings::resolved_mcp_server_title(&configured_name);
+    let instructions = gateway_instructions(state);
     json!({
         "protocolVersion": protocol_version,
         "capabilities": {
@@ -454,6 +464,9 @@ fn handle_workspace_tool(
             request_id,
             args,
         ),
+        "agent_context_bootstrap" => {
+            handle_agent_context_bootstrap(state, &lan, override_snap.as_ref(), session_id, args)
+        }
         _ => Err(GatewayError::invalid(
             "UNKNOWN_GATEWAY_TOOL",
             format!("Unknown gateway tool: {name}"),
@@ -488,19 +501,17 @@ fn handle_device_list(
     })
 }
 
-fn handle_workspace_list(
+fn workspace_list_data(
     state: &GatewayState,
     lan: &LanFederationConfig,
     override_snap: Option<&AppSettings>,
-    name: &str,
-    args: &Value,
-) -> Result<DispatchOutcome, Value> {
+) -> Result<Value, Value> {
     let local_workspaces = state.registry.descriptors().map_err(|message| {
         GatewayError::internal("WORKSPACE_REGISTRY_UNAVAILABLE", message).to_rpc_error()
     })?;
     let revision = WorkspaceRegistry::revision_for(&local_workspaces);
     let has_enabled_peers = lan.enabled && lan.paired_peers.iter().any(|p| p.enabled);
-    let structured = if has_enabled_peers {
+    Ok(if has_enabled_peers {
         let (workspaces, devices) =
             federated_workspace_descriptors(local_workspaces, override_snap);
         tool_ok(json!({
@@ -515,7 +526,17 @@ fn handle_workspace_list(
             "count": local_workspaces.len(),
             "registry_revision": revision
         }))
-    };
+    })
+}
+
+fn handle_workspace_list(
+    state: &GatewayState,
+    lan: &LanFederationConfig,
+    override_snap: Option<&AppSettings>,
+    name: &str,
+    args: &Value,
+) -> Result<DispatchOutcome, Value> {
+    let structured = workspace_list_data(state, lan, override_snap)?;
     Ok(DispatchOutcome {
         result: wrap_mcp_tool_result(name, args, structured),
         workspace: None,
@@ -698,6 +719,428 @@ fn handle_workspace_select(
     }
 }
 
+fn tool_summaries() -> Vec<Value> {
+    let mut tools = gateway_scoped_tool_catalog();
+    tools.extend(gateway_tool_definitions());
+    tools
+        .iter()
+        .filter_map(|tool| {
+            let name = tool.get("name").and_then(Value::as_str)?;
+            let text = |key: &str| tool.get(key).and_then(Value::as_str).unwrap_or(name);
+            Some(json!({
+                "name": name,
+                "title": text("title"),
+                "description": text("description"),
+            }))
+        })
+        .collect()
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn tools_section_body() -> String {
+    tool_summaries()
+        .iter()
+        .map(|tool| {
+            let field = |key: &str| tool[key].as_str().unwrap_or_default();
+            format!(
+                "- {}: {}: {}",
+                field("name"),
+                field("title"),
+                one_line(field("description"))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn bootstrap_section(id: &str, title: &str, body: String) -> BootstrapSection {
+    BootstrapSection {
+        id: id.into(),
+        title: title.into(),
+        body,
+    }
+}
+
+fn take_section(sections: &mut Vec<BootstrapSection>, id: &str) -> Result<BootstrapSection, Value> {
+    let index = sections
+        .iter()
+        .position(|section| section.id == id)
+        .ok_or_else(|| {
+            GatewayError::internal(
+                "BOOTSTRAP_SECTION_MISSING",
+                format!("workspace context is missing the {id} section"),
+            )
+            .to_rpc_error()
+        })?;
+    Ok(sections.remove(index))
+}
+
+fn workspace_info_body(
+    descriptor: &crate::mcp::gateway::WorkspaceDescriptor,
+    tool_profile: &str,
+    permission_mode: &str,
+    history_recording: bool,
+    device: &str,
+) -> String {
+    format!(
+        "- id: {}\n- name: {}\n- root: {}\n- tool_profile: {tool_profile}\n- permission_mode: {permission_mode}\n- history_recording: {history_recording}\n- device: {device}",
+        descriptor.id, descriptor.name, descriptor.path
+    )
+}
+
+fn remote_skill_lines(skills: &Value) -> String {
+    skills
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .map(|skill| {
+                    let field = |key: &str| skill[key].as_str().unwrap_or_default();
+                    format!(
+                        "- {}: {}: {}",
+                        field("id"),
+                        field("name"),
+                        one_line(field("description"))
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default()
+}
+
+fn skills_for_structured(skills: Vec<crate::agent_context::SkillDescriptor>) -> Value {
+    json!(skills
+        .into_iter()
+        .map(|d| json!({ "id": d.id, "name": d.name, "description": one_line(&d.description) }))
+        .collect::<Vec<_>>())
+}
+
+const BOOTSTRAP_SKILL_LIMIT: usize = 50;
+
+fn remote_skills_for_structured(skills: &Value) -> Value {
+    let field = |skill: &Value, key: &str| skill[key].as_str().unwrap_or_default().to_string();
+    json!(skills
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .take(BOOTSTRAP_SKILL_LIMIT)
+                .map(|skill| {
+                    json!({
+                        "id": field(skill, "id"),
+                        "name": field(skill, "name"),
+                        "description": one_line(&field(skill, "description")),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default())
+}
+
+/// Appends the remote workspace sections in the same order as the local path.
+/// Adds the remote rules to `sections[0]` (the system prompt). Returns the
+/// `{ id, name, description }` skill projection for `structuredContent`.
+fn append_remote_context_sections(
+    sections: &mut Vec<BootstrapSection>,
+    descriptor: &crate::mcp::gateway::WorkspaceDescriptor,
+    probe: &Value,
+    device: &str,
+) -> Result<Value, Value> {
+    let mut remote: Vec<BootstrapSection> =
+        serde_json::from_value(probe.get("sections").cloned().unwrap_or_else(|| json!([])))
+            .map_err(|error| {
+                GatewayError::internal(
+                    "PEER_INVALID_RESPONSE",
+                    format!("Remote context sections are malformed: {error}"),
+                )
+                .to_rpc_error()
+            })?;
+    let rules = take_section(&mut remote, "workspace_rules")?;
+    let mut instructions = take_section(&mut remote, "instructions")?;
+    crate::tools::history::redact_text(&mut instructions.body);
+    let skills = take_section(&mut remote, "skills")?;
+    let planning = take_section(&mut remote, "planning")?;
+    let history = take_section(&mut remote, "history")?;
+    sections[0].body = format!("{}\n\n{}", sections[0].body, rules.body);
+    sections.push(bootstrap_section(
+        "workspace_info",
+        "Workspace",
+        workspace_info_body(
+            descriptor,
+            probe["tool_profile"].as_str().unwrap_or("compact"),
+            probe["permission_mode"].as_str().unwrap_or("trusted"),
+            probe["history_recording"].as_bool().unwrap_or(false),
+            device,
+        ),
+    ));
+    sections.push(instructions);
+    sections.push(skills);
+    sections.push(bootstrap_section("tools", "Tools", tools_section_body()));
+    sections.push(planning);
+    sections.push(history);
+    Ok(remote_skills_for_structured(
+        probe.get("skills").unwrap_or(&Value::Null),
+    ))
+}
+
+/// Read-only bootstrap document. Resolves the workspace from the `workspace_id`
+/// argument, then the session selection, else none. Never changes the session
+/// selection: it uses `workspace_by_id` and the remote select probe only.
+fn handle_agent_context_bootstrap(
+    state: &GatewayState,
+    lan: &LanFederationConfig,
+    override_snap: Option<&AppSettings>,
+    session_id: Option<&str>,
+    args: &Value,
+) -> Result<DispatchOutcome, Value> {
+    let cursor = match args.get("cursor") {
+        None | Some(Value::Null) => 0,
+        Some(value) => value.as_u64().map(|v| v as usize).ok_or_else(|| {
+            GatewayError::invalid("INVALID_CURSOR", "cursor must be an integer >= 0").to_rpc_error()
+        })?,
+    };
+    let max_bytes = match args.get("max_bytes") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(value.as_u64().map(|v| v as usize).ok_or_else(|| {
+            GatewayError::invalid("INVALID_ARGUMENT", "max_bytes must be an integer >= 1")
+                .to_rpc_error()
+        })?),
+    };
+    let expected_hash = args
+        .get("expected_hash")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+
+    let explicit = args
+        .get("workspace_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let scope_id = explicit.clone().or_else(|| {
+        session_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .and_then(|session| state.sessions.current(session).active_workspace_id)
+    });
+    let probe_session = session_id.unwrap_or("request-scoped");
+
+    let mut sections = vec![bootstrap_section(
+        "system_prompt",
+        "System Prompt",
+        gateway_instructions(state),
+    )];
+    let mut workspace = Value::Null;
+    let mut degraded = false;
+    let mut first_page_skills = json!([]);
+    let mut execution_host = "local".to_string();
+
+    let target = match scope_id.as_deref() {
+        Some(raw) => match parse_workspace_scope(raw, &lan.device_id) {
+            Ok(target) => Some(target),
+            Err(error) if explicit.is_some() => return Err(error.to_rpc_error()),
+            Err(_) => None,
+        },
+        None => None,
+    };
+    let resolved_local = match &target {
+        Some(WorkspaceTarget::Local(local_id)) => {
+            match state.workspace_by_id(probe_session, local_id) {
+                Ok(request) => Some(request),
+                Err(error) if explicit.is_some() => return Err(error.to_rpc_error()),
+                Err(_) => None,
+            }
+        }
+        _ => None,
+    };
+
+    if let Some(request) = resolved_local {
+        let ctx = &request.tools;
+        let descriptor = crate::mcp::gateway::WorkspaceDescriptor::from(&request.profile);
+        let mut ws = workspace_sections(ctx);
+        let rules = take_section(&mut ws, "workspace_rules")?;
+        sections[0].body = format!("{}\n\n{}", sections[0].body, rules.body);
+        sections.push(bootstrap_section(
+            "workspace_info",
+            "Workspace",
+            workspace_info_body(
+                &descriptor,
+                ctx.tool_profile.as_str(),
+                ctx.policy.permission_mode.as_str(),
+                ctx.history_recording,
+                &format!("{} ({}, local)", lan.device_name, lan.device_id),
+            ),
+        ));
+        sections.push(take_section(&mut ws, "instructions")?);
+        sections.push(take_section(&mut ws, "skills")?);
+        sections.push(bootstrap_section("tools", "Tools", tools_section_body()));
+        sections.extend(ws);
+        first_page_skills = skills_for_structured(
+            ctx.current_skills()
+                .into_iter()
+                .take(BOOTSTRAP_SKILL_LIMIT)
+                .map(|entry| entry.descriptor)
+                .collect(),
+        );
+        workspace = json!(descriptor);
+    } else if let Some(WorkspaceTarget::Remote {
+        device_id,
+        workspace_id,
+    }) = target
+    {
+        let peer_unavailable = |error: &Value| {
+            let detail = error["message"].as_str().unwrap_or("peer probe failed");
+            GatewayError::internal(
+                "PEER_UNAVAILABLE",
+                format!("Remote workspace probe failed: {detail}"),
+            )
+            .to_rpc_error()
+        };
+        match forward_workspace_context(override_snap, probe_session, &device_id, &workspace_id) {
+            Ok((descriptor, probe)) => {
+                let peer_name = descriptor
+                    .device
+                    .as_ref()
+                    .map(|d| d.device_name.clone())
+                    .unwrap_or_else(|| device_id.clone());
+                execution_host = format!("peer:{device_id} ({peer_name})");
+                first_page_skills = append_remote_context_sections(
+                    &mut sections,
+                    &descriptor,
+                    &probe,
+                    &format!("{peer_name} ({device_id}, remote)"),
+                )?;
+                workspace = json!(descriptor);
+            }
+            Err(ContextProbeError::Failed(error)) => return Err(peer_unavailable(&error)),
+            Err(ContextProbeError::Unsupported) => {
+                let (descriptor, probe) = forward_workspace_select(
+                    override_snap,
+                    probe_session,
+                    &device_id,
+                    &workspace_id,
+                )
+                .map_err(|error| peer_unavailable(&error))?;
+                degraded = true;
+                let peer_name = descriptor
+                    .device
+                    .as_ref()
+                    .map(|d| d.device_name.clone())
+                    .unwrap_or_else(|| device_id.clone());
+                execution_host = format!("peer:{device_id} ({peer_name})");
+                let mut instructions = probe["agent_instructions"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+                crate::tools::history::redact_text(&mut instructions);
+                let skills = probe.get("skills").cloned().unwrap_or_else(|| json!([]));
+                sections.push(bootstrap_section(
+                    "workspace_info",
+                    "Workspace",
+                    workspace_info_body(
+                        &descriptor,
+                        probe["tool_profile"].as_str().unwrap_or("compact"),
+                        probe["permission_mode"].as_str().unwrap_or("trusted"),
+                        probe["history_recording"].as_bool().unwrap_or(false),
+                        &format!("{peer_name} ({device_id}, remote)"),
+                    ),
+                ));
+                sections.push(bootstrap_section(
+                    "instructions",
+                    "Configured Instructions",
+                    instructions,
+                ));
+                sections.push(bootstrap_section(
+                    "skills",
+                    "Skills",
+                    remote_skill_lines(&skills),
+                ));
+                sections.push(bootstrap_section("tools", "Tools", tools_section_body()));
+                first_page_skills = remote_skills_for_structured(&skills);
+                workspace = json!(descriptor);
+            }
+        }
+    } else {
+        sections.push(bootstrap_section("tools", "Tools", tools_section_body()));
+        let listing = workspace_list_data(state, lan, override_snap)?;
+        let lines = listing["workspaces"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| {
+                        let device = item["device"]["device_name"].as_str().unwrap_or("local");
+                        format!(
+                            "- {}: {}: {device}",
+                            item["id"].as_str().unwrap_or_default(),
+                            item["name"].as_str().unwrap_or_default()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default();
+        sections.push(bootstrap_section("workspaces", "Workspaces", lines));
+    }
+
+    let document = render_bootstrap_document(&sections);
+    let page =
+        page_document(&document, cursor, max_bytes, expected_hash).map_err(
+            |error| match error {
+                BootstrapPageError::InvalidCursor => GatewayError::invalid(
+                    "INVALID_CURSOR",
+                    "cursor is not a valid page offset for this document",
+                )
+                .to_rpc_error(),
+                BootstrapPageError::ContextChanged { content_hash } => {
+                    let mut rpc = GatewayError::invalid(
+                    "CONTEXT_CHANGED",
+                    "The context changed since expected_hash was issued. Restart from cursor 0.",
+                )
+                .to_rpc_error();
+                    rpc["data"]["content_hash"] = Value::String(content_hash);
+                    rpc
+                }
+            },
+        )?;
+
+    let next_cursor = page.next_cursor.map_or(Value::Null, |next| json!(next));
+    let footer = format!(
+        "next_cursor: {} content_hash: {}",
+        page.next_cursor
+            .map_or_else(|| "null".to_string(), |next| next.to_string()),
+        page.content_hash
+    );
+    let mut structured = json!({
+        "cursor": page.cursor,
+        "next_cursor": next_cursor,
+        "total_bytes": page.total_bytes,
+        "content_hash": page.content_hash,
+        "workspace": workspace,
+        "sections": sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+        "degraded": degraded,
+    });
+    if page.cursor == 0 {
+        structured["skills"] = first_page_skills;
+    }
+    Ok(DispatchOutcome {
+        result: json!({
+            "content": [{ "type": "text", "text": format!("{}\n{footer}", page.text) }],
+            "structuredContent": tool_ok(structured),
+            "isError": false
+        }),
+        workspace: None,
+        federated_workspace_id: None,
+        execution_host: Some(execution_host),
+    })
+}
+
 fn handle_workspace_invoke(
     state: &GatewayState,
     lan: &LanFederationConfig,
@@ -877,4 +1320,126 @@ fn required_string<'a>(args: &'a Value, key: &str) -> Result<&'a str, Value> {
             )
             .to_rpc_error()
         })
+}
+
+#[cfg(test)]
+mod bootstrap_skill_tests {
+    use super::*;
+
+    #[test]
+    fn remote_skills_keep_only_id_name_and_one_line_description() {
+        let probe = json!([{
+            "id": "skill-1",
+            "name": "release",
+            "description": "Ship the\n  release   build",
+            "provider": "codex",
+            "path": "/home/peer/skills/release/SKILL.md",
+            "scope": "user"
+        }]);
+        let projected = remote_skills_for_structured(&probe);
+        assert_eq!(
+            projected,
+            json!([{ "id": "skill-1", "name": "release", "description": "Ship the release build" }])
+        );
+        assert_eq!(remote_skills_for_structured(&json!(null)), json!([]));
+    }
+
+    fn remote_descriptor() -> crate::mcp::gateway::WorkspaceDescriptor {
+        crate::mcp::gateway::WorkspaceDescriptor {
+            id: "dev_b:ws".into(),
+            name: "WS".into(),
+            path: "/remote/ws".into(),
+            qualified_name: None,
+            device: None,
+        }
+    }
+
+    fn probe_with(ids: &[&str]) -> Value {
+        let sections = ids
+            .iter()
+            .map(|id| json!({ "id": id, "title": format!("T {id}"), "body": format!("body {id}") }))
+            .collect::<Vec<_>>();
+        json!({
+            "tool_profile": "compact",
+            "permission_mode": "readonly",
+            "history_recording": true,
+            "sections": sections,
+            "skills": [{ "id": "s1", "name": "n1", "description": "d\n1", "path": "/x" }],
+        })
+    }
+
+    #[test]
+    fn remote_sections_follow_local_order_and_redact_instructions() {
+        let mut probe = probe_with(&[
+            "workspace_rules",
+            "instructions",
+            "skills",
+            "planning",
+            "history",
+        ]);
+        probe["sections"][1]["body"] = json!("Be careful. token=abc123secret end");
+        let mut sections = vec![bootstrap_section(
+            "system_prompt",
+            "System Prompt",
+            "gw".into(),
+        )];
+        let skills = append_remote_context_sections(
+            &mut sections,
+            &remote_descriptor(),
+            &probe,
+            "B (dev_b, remote)",
+        )
+        .expect("assembled");
+        let ids = sections.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
+        assert_eq!(
+            ids,
+            [
+                "system_prompt",
+                "workspace_info",
+                "instructions",
+                "skills",
+                "tools",
+                "planning",
+                "history"
+            ]
+        );
+        assert_eq!(sections[0].body, "gw\n\nbody workspace_rules");
+        assert!(sections[1].body.contains("permission_mode: readonly"));
+        assert!(
+            !sections[2].body.contains("abc123secret"),
+            "{}",
+            sections[2].body
+        );
+        assert_eq!(sections[5].body, "body planning");
+        assert_eq!(
+            skills,
+            json!([{ "id": "s1", "name": "n1", "description": "d 1" }])
+        );
+    }
+
+    #[test]
+    fn missing_remote_section_returns_internal_error_not_panic() {
+        let probe = probe_with(&["workspace_rules", "instructions", "skills", "planning"]);
+        let mut sections = vec![bootstrap_section(
+            "system_prompt",
+            "System Prompt",
+            String::new(),
+        )];
+        let error =
+            append_remote_context_sections(&mut sections, &remote_descriptor(), &probe, "d")
+                .expect_err("history missing");
+        assert_eq!(error["data"]["reason"], "BOOTSTRAP_SECTION_MISSING");
+        let mut empty = Vec::new();
+        let error = take_section(&mut empty, "skills").expect_err("missing");
+        assert_eq!(error["data"]["reason"], "BOOTSTRAP_SECTION_MISSING");
+    }
+
+    #[test]
+    fn remote_skills_projection_is_capped_at_fifty() {
+        let many = (0..80)
+            .map(|i| json!({ "id": format!("s{i}"), "name": "n", "description": "d" }))
+            .collect::<Vec<_>>();
+        let projected = remote_skills_for_structured(&json!(many));
+        assert_eq!(projected.as_array().expect("array").len(), 50);
+    }
 }

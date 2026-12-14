@@ -703,6 +703,45 @@ pub fn lookup_remote_workspace_descriptor(
     })
 }
 
+pub(super) fn peer_rejection_error(peer_name: &str, status: u16, resp_bytes: &[u8]) -> Value {
+    let body = serde_json::from_slice::<Value>(resp_bytes).ok();
+    let detail = body
+        .as_ref()
+        .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_else(|| format!("HTTP {status}"));
+    let mut error = GatewayError::invalid(
+        "PEER_RPC_REJECTED",
+        format!("配对设备 {peer_name} 拒绝调用：{detail}"),
+    )
+    .to_rpc_error();
+    if let Some(peer_code) = body
+        .as_ref()
+        .and_then(|v| v.get("code").and_then(Value::as_str))
+    {
+        error["data"]["peer_code"] = json!(peer_code);
+    }
+    error
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ContextProbeError {
+    Unsupported,
+    Failed(Value),
+}
+
+/// `Unsupported` means an old peer rejected the `context_probe` request kind.
+pub(super) fn classify_context_probe_error(error: Value) -> ContextProbeError {
+    let old_peer = error["data"]["peer_code"] == "INVALID_RPC_PAYLOAD"
+        && error["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("unknown variant"));
+    if old_peer {
+        ContextProbeError::Unsupported
+    } else {
+        ContextProbeError::Failed(error)
+    }
+}
+
 fn dispatch_peer_rpc_sync(
     settings_override: Option<&AppSettings>,
     target_device_id: &str,
@@ -759,15 +798,7 @@ fn dispatch_peer_rpc_sync(
     })?;
 
     if status != 200 {
-        let detail = serde_json::from_slice::<Value>(&resp_bytes)
-            .ok()
-            .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
-            .unwrap_or_else(|| format!("HTTP {status}"));
-        return Err(GatewayError::invalid(
-            "PEER_RPC_REJECTED",
-            format!("配对设备 {} 拒绝调用：{detail}", peer.device_name),
-        )
-        .to_rpc_error());
+        return Err(peer_rejection_error(&peer.device_name, status, &resp_bytes));
     }
 
     let decoded: PeerRpcResponse = serde_json::from_slice(&resp_bytes).map_err(|e| {
@@ -781,6 +812,44 @@ fn dispatch_peer_rpc_sync(
         return Err(rpc_err);
     }
     Ok((peer, decoded))
+}
+
+fn probe_descriptor(
+    peer: PairedPeerConfig,
+    remote_workspace_id: &str,
+    payload: &Value,
+) -> WorkspaceDescriptor {
+    let raw_name = payload["workspace"]["name"]
+        .as_str()
+        .unwrap_or(remote_workspace_id)
+        .to_string();
+    let raw_path = payload["workspace"]["path"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let access_mode = payload["trust_level"]
+        .as_str()
+        .unwrap_or("full")
+        .to_string();
+    let qualified_id = format_remote_workspace_scope(&peer.device_id, remote_workspace_id);
+    WorkspaceDescriptor {
+        id: qualified_id,
+        name: raw_name.clone(),
+        path: raw_path,
+        qualified_name: Some(format!(
+            "[远端 · {} ({})] {raw_name}",
+            peer.device_name, peer.os
+        )),
+        device: Some(PeerDeviceMetaDto {
+            device_id: peer.device_id,
+            device_name: peer.device_name,
+            is_local: false,
+            os: peer.os,
+            arch: peer.arch,
+            online: true,
+            access_mode,
+        }),
+    }
 }
 
 pub fn forward_workspace_select(
@@ -798,37 +867,27 @@ pub fn forward_workspace_select(
         },
     )?;
     let payload = resp.result.unwrap_or_else(|| json!({}));
-    let raw_name = payload["workspace"]["name"]
-        .as_str()
-        .unwrap_or(remote_workspace_id)
-        .to_string();
-    let raw_path = payload["workspace"]["path"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    let access_mode = payload["trust_level"]
-        .as_str()
-        .unwrap_or("full")
-        .to_string();
-    let qualified_id = format_remote_workspace_scope(&peer.device_id, remote_workspace_id);
-    let descriptor = WorkspaceDescriptor {
-        id: qualified_id,
-        name: raw_name.clone(),
-        path: raw_path,
-        qualified_name: Some(format!(
-            "[远端 · {} ({})] {raw_name}",
-            peer.device_name, peer.os
-        )),
-        device: Some(PeerDeviceMetaDto {
-            device_id: peer.device_id,
-            device_name: peer.device_name,
-            is_local: false,
-            os: peer.os,
-            arch: peer.arch,
-            online: true,
-            access_mode,
-        }),
-    };
+    let descriptor = probe_descriptor(peer, remote_workspace_id, &payload);
+    Ok((descriptor, payload))
+}
+
+pub fn forward_workspace_context(
+    settings_override: Option<&AppSettings>,
+    session_id: &str,
+    device_id: &str,
+    remote_workspace_id: &str,
+) -> Result<(WorkspaceDescriptor, Value), ContextProbeError> {
+    let (peer, resp) = dispatch_peer_rpc_sync(
+        settings_override,
+        device_id,
+        PeerRpcRequest::ContextProbe {
+            workspace_id: remote_workspace_id.to_string(),
+            caller_session_id: session_id.to_string(),
+        },
+    )
+    .map_err(classify_context_probe_error)?;
+    let payload = resp.result.unwrap_or_else(|| json!({}));
+    let descriptor = probe_descriptor(peer, remote_workspace_id, &payload);
     Ok((descriptor, payload))
 }
 

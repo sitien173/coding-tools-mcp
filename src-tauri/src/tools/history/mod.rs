@@ -18,6 +18,7 @@ use self::model::{InitialInputRecord, SearchHit};
 
 pub use context::{context_snapshot, list_sessions_for_workspace};
 pub use lifecycle::{bootstrap, checkpoint};
+pub(crate) use markdown::redact_text;
 pub use query::{read, search};
 pub use validation::validate;
 

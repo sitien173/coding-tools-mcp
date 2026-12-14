@@ -101,6 +101,22 @@ pub fn gateway_tool_definitions() -> Vec<Value> {
             }),
             false,
         ),
+        gateway_tool(
+            "agent_context_bootstrap",
+            "Load agent context",
+            "Load the AI instructions, skill catalog, tool summaries, and workspace context for this conversation. Call this tool before your first answer in each conversation. Read every page until next_cursor is null. Pass workspace_id to read a workspace without changing the session selection.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "workspace_id": { "type": "string", "description": "Workspace id returned by workspace_list (local id or {device_id}:{workspace_id}). Omit to use the session selection." },
+                    "cursor": { "type": "integer", "minimum": 0, "description": "Byte offset from the previous page next_cursor. Omit or pass 0 for the first page." },
+                    "max_bytes": { "type": "integer", "minimum": 1, "description": "Maximum page size in bytes." },
+                    "expected_hash": { "type": "string", "description": "content_hash from the first page. The call fails with CONTEXT_CHANGED if the document changed." }
+                },
+                "additionalProperties": false
+            }),
+            true,
+        ),
     ]
 }
 
@@ -112,6 +128,7 @@ pub fn is_gateway_tool(name: &str) -> bool {
             | "workspace_current"
             | "workspace_select"
             | "workspace_invoke"
+            | "agent_context_bootstrap"
             | "port_tunnel"
     )
 }

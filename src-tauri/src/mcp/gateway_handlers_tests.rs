@@ -437,3 +437,361 @@ fn server_info_reports_gateway_session_and_active_workspace() {
     assert_eq!(gateway["active_workspace"]["id"], "workspace-a");
     assert_eq!(gateway["active_session_count"], 1);
 }
+
+const BOOTSTRAP_TOOL: &str = "agent_context_bootstrap";
+
+fn bootstrap_text(response: &Value) -> &str {
+    response["result"]["content"][0]["text"]
+        .as_str()
+        .expect("bootstrap content text")
+}
+
+fn bootstrap_sections(response: &Value) -> Vec<String> {
+    structured(response)["sections"]
+        .as_array()
+        .expect("sections")
+        .iter()
+        .map(|v| v.as_str().expect("section id").to_string())
+        .collect()
+}
+
+/// Split `content[0].text` into the page text and the footer line.
+fn split_footer(text: &str) -> (&str, &str) {
+    text.rsplit_once('\n').expect("footer separator")
+}
+
+fn read_all_pages(state: &GatewayState, session: &str, workspace_id: Option<&str>) -> String {
+    let mut joined = String::new();
+    let mut cursor = 0u64;
+    loop {
+        let mut args = json!({ "cursor": cursor, "max_bytes": 1024 });
+        if let Some(id) = workspace_id {
+            args["workspace_id"] = json!(id);
+        }
+        let response = rpc_tool(state, session, BOOTSTRAP_TOOL, args);
+        let (page, _) = split_footer(bootstrap_text(&response));
+        joined.push_str(page);
+        match structured(&response)["next_cursor"].as_u64() {
+            Some(next) => cursor = next,
+            None => return joined,
+        }
+    }
+}
+
+#[test]
+fn tools_list_exposes_read_only_agent_context_bootstrap() {
+    let (_a, _b, state) = gateway_fixture();
+    let listing = handle_gateway_request(
+        &state,
+        None,
+        &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }),
+    )
+    .body;
+    let tools = listing["result"]["tools"].as_array().expect("tools");
+    let tool = tools
+        .iter()
+        .find(|tool| tool["name"] == BOOTSTRAP_TOOL)
+        .expect("agent_context_bootstrap listed");
+    assert_eq!(tool["annotations"]["readOnlyHint"], true);
+}
+
+#[test]
+fn bootstrap_with_workspace_id_returns_full_document() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1_000_000 }),
+    );
+    let data = structured(&response);
+    assert_eq!(
+        bootstrap_sections(&response),
+        [
+            "system_prompt",
+            "workspace_info",
+            "instructions",
+            "skills",
+            "tools",
+            "planning",
+            "history"
+        ]
+    );
+    assert_eq!(data["degraded"], false);
+    assert!(data["next_cursor"].is_null());
+    assert_eq!(data["workspace"]["id"], "workspace-a");
+    assert!(data["skills"].is_array());
+}
+
+#[test]
+fn bootstrap_without_workspace_returns_general_document() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "max_bytes": 1_000_000 }),
+    );
+    assert_eq!(
+        bootstrap_sections(&response),
+        ["system_prompt", "tools", "workspaces"]
+    );
+    assert!(structured(&response)["workspace"].is_null());
+    let text = bootstrap_text(&response);
+    assert!(text.contains("workspace-a"));
+    assert!(text.contains("workspace-b"));
+}
+
+#[test]
+fn bootstrap_uses_session_selection_when_no_workspace_id() {
+    let (_a, _b, state) = gateway_fixture();
+    rpc_tool(
+        &state,
+        "chat-b",
+        "workspace_select",
+        json!({ "workspace_id": "workspace-b" }),
+    );
+    let response = rpc_tool(&state, "chat-b", BOOTSTRAP_TOOL, json!({}));
+    assert_eq!(structured(&response)["workspace"]["id"], "workspace-b");
+}
+
+#[test]
+fn bootstrap_unknown_workspace_returns_workspace_not_found() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "missing-workspace" }),
+    );
+    assert_eq!(response["error"]["data"]["reason"], "WORKSPACE_NOT_FOUND");
+}
+
+#[test]
+fn bootstrap_with_explicit_workspace_id_keeps_session_selection() {
+    let (_a, _b, state) = gateway_fixture();
+    rpc_tool(
+        &state,
+        "chat-a",
+        "workspace_select",
+        json!({ "workspace_id": "workspace-a" }),
+    );
+    rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-b" }),
+    );
+    assert_eq!(
+        state
+            .sessions
+            .current("chat-a")
+            .active_workspace_id
+            .as_deref(),
+        Some("workspace-a")
+    );
+
+    rpc_tool(
+        &state,
+        "chat-fresh",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-b" }),
+    );
+    assert!(state
+        .sessions
+        .current("chat-fresh")
+        .active_workspace_id
+        .is_none());
+}
+
+#[test]
+fn bootstrap_paging_matches_single_read_and_rejects_bad_input() {
+    let (_a, _b, state) = gateway_fixture();
+    let whole = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1_000_000 }),
+    );
+    let (whole_text, _) = split_footer(bootstrap_text(&whole));
+    let joined = read_all_pages(&state, "chat-a", Some("workspace-a"));
+    assert_eq!(joined, whole_text);
+
+    let first = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1024 }),
+    );
+    assert!(structured(&first)["next_cursor"].is_u64());
+
+    let stale = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "expected_hash": "sha256:wrong" }),
+    );
+    assert_eq!(stale["error"]["data"]["reason"], "CONTEXT_CHANGED");
+    assert_eq!(
+        stale["error"]["data"]["content_hash"],
+        structured(&whole)["content_hash"]
+    );
+
+    let bad = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "cursor": 99_999_999 }),
+    );
+    assert_eq!(bad["error"]["data"]["reason"], "INVALID_CURSOR");
+}
+
+#[test]
+fn bootstrap_result_has_footer_and_no_page_text_in_structured_content() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1024 }),
+    );
+    let (page, footer) = split_footer(bootstrap_text(&response));
+    let data = structured(&response);
+    assert!(footer.starts_with("next_cursor: "), "{footer}");
+    assert!(footer.contains("content_hash: "), "{footer}");
+    assert!(footer.ends_with(data["content_hash"].as_str().expect("hash")));
+    for key in ["text", "page", "content", "document"] {
+        assert!(data.get(key).is_none(), "unexpected structured key {key}");
+    }
+    assert!(!data.to_string().contains(page));
+    assert_eq!(data["cursor"], 0);
+    assert!(data["total_bytes"].as_u64().expect("total") > 1024);
+}
+
+#[test]
+fn get_skill_is_callable_through_the_gateway() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        "get_skill",
+        json!({ "workspace_id": "workspace-a", "name": "no-such-skill" }),
+    );
+    assert!(response.get("error").is_none(), "{response}");
+    assert_eq!(structured(&response)["ok"], false, "{response}");
+    assert_eq!(
+        structured(&response)["error"]["code"],
+        "SKILL_NOT_FOUND",
+        "{response}"
+    );
+}
+
+#[test]
+fn initialize_instructions_tell_clients_to_call_bootstrap_once() {
+    let (_a, _b, state) = gateway_fixture();
+    let initialized = handle_gateway_request(
+        &state,
+        None,
+        &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } }),
+    )
+    .body;
+    let instructions = initialized["result"]["instructions"]
+        .as_str()
+        .expect("instructions");
+    let sentence = "Before your first answer in each conversation, call agent_context_bootstrap and read every page until next_cursor is null.";
+    assert_eq!(instructions.matches(sentence).count(), 1);
+    assert!(instructions.contains(&format!("review_url. {sentence} For a workspace where")));
+}
+
+#[test]
+fn bootstrap_max_bytes_limit_bounds_page_for_large_document() {
+    let (first, _b, state) = gateway_fixture();
+    fs::write(first.path().join("AGENTS.md"), "rule line\n".repeat(6_000)).expect("agents file");
+    let whole = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1_000_000 }),
+    );
+    assert!(
+        structured(&whole)["total_bytes"].as_u64().expect("total") > 28 * 1024,
+        "fixture document must exceed 28 KiB"
+    );
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 28672 }),
+    );
+    let text = bootstrap_text(&response);
+    let (page, footer) = split_footer(text);
+    let footer_len = text.len() - page.len();
+    assert!(
+        text.len() <= 28672 + footer_len,
+        "{} bytes, footer {}",
+        text.len(),
+        footer.len()
+    );
+    assert!(page.len() <= 28672);
+    assert!(structured(&response)["next_cursor"].is_u64());
+}
+
+#[test]
+fn bootstrap_local_skills_are_capped_at_fifty() {
+    let (first, _b, state) = gateway_fixture();
+    for i in 0..60 {
+        let dir = first.path().join(format!(".agents/skills/skill-{i:02}"));
+        fs::create_dir_all(&dir).expect("skill dir");
+        fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: skill-{i:02}\ndescription: Test skill {i}\n---\nBody\n"),
+        )
+        .expect("skill file");
+    }
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "workspace-a", "max_bytes": 1_000_000 }),
+    );
+    let skills = structured(&response)["skills"].as_array().expect("skills");
+    assert_eq!(skills.len(), 50, "{response}");
+    for skill in skills {
+        let keys = skill
+            .as_object()
+            .expect("object")
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(keys.len(), 3, "{keys:?}");
+    }
+}
+
+#[test]
+fn bootstrap_unpaired_remote_workspace_returns_peer_unavailable_and_keeps_selection() {
+    let (_a, _b, state) = gateway_fixture();
+    rpc_tool(
+        &state,
+        "chat-a",
+        "workspace_select",
+        json!({ "workspace_id": "workspace-a" }),
+    );
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        BOOTSTRAP_TOOL,
+        json!({ "workspace_id": "dev_unpaired:remote-ws" }),
+    );
+    assert_eq!(
+        response["error"]["data"]["reason"], "PEER_UNAVAILABLE",
+        "{response}"
+    );
+    assert_eq!(
+        state
+            .sessions
+            .current("chat-a")
+            .active_workspace_id
+            .as_deref(),
+        Some("workspace-a")
+    );
+}
