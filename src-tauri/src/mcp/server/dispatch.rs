@@ -1,7 +1,7 @@
 use super::*;
 use crate::agent_context::bootstrap::{
-    page_document, render_bootstrap_document, workspace_sections, BootstrapPageError,
-    BootstrapSection,
+    global_sections, global_skills, page_document, render_bootstrap_document, workspace_sections,
+    BootstrapPageError, BootstrapSection,
 };
 use crate::lan_peer::client::{forward_workspace_context, ContextProbeError};
 use crate::lan_peer::{
@@ -193,8 +193,16 @@ fn handle_gateway_tools_call(
         return handle_workspace_tool(state, session_id, request_id, name, &args);
     }
 
-    let resolved = resolve_tool_workspace(state, session_id, &mut args)?;
     let canonical_name = crate::tools::registry::canonical_tool_name(name);
+    let resolved = match resolve_tool_workspace(state, session_id, &mut args) {
+        Err(error)
+            if canonical_name == "get_skill"
+                && error["data"]["reason"] == "WORKSPACE_NOT_SELECTED" =>
+        {
+            return Ok(handle_global_get_skill(state, &args));
+        }
+        resolved => resolved?,
+    };
     let logical_session_id = params
         .get("_meta")
         .and_then(|meta| meta.get("openai/session"))
@@ -1067,6 +1075,18 @@ fn handle_agent_context_bootstrap(
             }
         }
     } else {
+        let global = state.effective_settings();
+        let (global_context, global_skills) = global_sections(
+            &global.global_ai_instructions,
+            &global_agent_context_config(&global),
+        );
+        sections.extend(global_context);
+        first_page_skills = skills_for_structured(
+            global_skills
+                .into_iter()
+                .take(BOOTSTRAP_SKILL_LIMIT)
+                .collect(),
+        );
         sections.push(bootstrap_section("tools", "Tools", tools_section_body()));
         let listing = workspace_list_data(state, lan, override_snap)?;
         let lines = listing["workspaces"]
@@ -1139,6 +1159,41 @@ fn handle_agent_context_bootstrap(
         federated_workspace_id: None,
         execution_host: Some(execution_host),
     })
+}
+
+fn global_agent_context_config(
+    global: &AppSettings,
+) -> crate::agent_context::AgentContextRuntimeConfig {
+    crate::agent_context::AgentContextRuntimeConfig {
+        instruction_sources: global.global_instruction_sources.clone(),
+        skill_sources: global.global_skill_sources.clone(),
+        custom_instruction_paths: global.global_custom_instruction_paths.clone(),
+        custom_skill_paths: global.global_custom_skill_paths.clone(),
+        disabled_instruction_ids: global.global_disabled_instruction_ids.clone(),
+        disabled_skill_ids: global.global_disabled_skill_ids.clone(),
+    }
+}
+
+/// `get_skill` without a workspace loads a global skill from the home directory.
+fn handle_global_get_skill(state: &GatewayState, args: &Value) -> DispatchOutcome {
+    let skills = global_skills(&global_agent_context_config(&state.effective_settings()));
+    let structured = match crate::tools::skill::select_skill(&skills, |skill| skill, args) {
+        Ok(skill) => match crate::agent_context::read_skill_body(&skill.path) {
+            Some(body) => tool_ok(json!({ "skill": skill, "content": body })),
+            None => crate::tools::workspace::tool_err(
+                crate::tools::workspace::WorkspaceError::not_found(
+                    "Global skill file is not readable",
+                ),
+            ),
+        },
+        Err(error) => crate::tools::workspace::tool_err(error),
+    };
+    DispatchOutcome {
+        result: wrap_mcp_tool_result("get_skill", args, structured),
+        workspace: None,
+        federated_workspace_id: None,
+        execution_host: Some("local".into()),
+    }
 }
 
 fn handle_workspace_invoke(

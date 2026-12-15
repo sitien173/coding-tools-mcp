@@ -457,6 +457,16 @@ pub fn discover_instructions(
     result
 }
 
+/// Load the body of one SKILL.md. A `~/` path resolves against the home directory.
+pub fn read_skill_body(path: &str) -> Option<String> {
+    let path = match dirs::home_dir() {
+        Some(home) => resolve_home_config_path(&home, path),
+        None => PathBuf::from(path),
+    };
+    let raw = fs::read_to_string(&path).ok()?;
+    parse_skill(truncate_utf8(&raw, MAX_SKILL_BYTES), &path).map(|(_, _, body)| body)
+}
+
 pub fn discover_skills(
     workspace_root: &Path,
     sources: &[String],
@@ -540,6 +550,20 @@ pub fn discover_skills(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_skill_body_returns_body_after_front_matter() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("SKILL.md");
+        fs::write(
+            &path,
+            "---\nname: demo\ndescription: Demo\n---\nDo the demo.",
+        )
+        .expect("skill");
+        let body = read_skill_body(path.to_str().expect("utf8 path")).expect("body");
+        assert!(body.contains("Do the demo."), "body: {body}");
+        assert!(read_skill_body(&dir.path().join("missing.md").to_string_lossy()).is_none());
+    }
 
     #[test]
     fn source_lists_are_normalized_and_deduplicated() {

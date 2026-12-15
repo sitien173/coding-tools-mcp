@@ -1,7 +1,12 @@
 use serde::{Deserialize, Serialize};
 
+use super::{
+    discover_instructions, effective_sources, filter_instructions, render_instruction_documents,
+    scan_global_agent_context_with_custom, AgentContextRuntimeConfig, GlobalAgentContextScan,
+    SkillDescriptor,
+};
 use crate::planning::PlanningService;
-use crate::tools::context::ToolContext;
+use crate::tools::context::{merge_ai_instructions, ToolContext};
 use crate::tools::history::redact_text;
 use crate::util::hash::sha256_hex_str;
 
@@ -63,13 +68,110 @@ pub fn workspace_sections(ctx: &ToolContext) -> Vec<BootstrapSection> {
         .map(|rule| rule.body)
         .collect::<Vec<_>>()
         .join("\n\n");
-    let mut instructions = ctx.current_ai_instructions().trim().to_string();
+    let skills = ctx.current_skills();
+    vec![
+        section("workspace_rules", "Workspace Rules", rules),
+        instructions_section(&workspace_instructions(ctx)),
+        section(
+            "skills",
+            "Skills",
+            skill_lines(skills.iter().map(|skill| &skill.descriptor)),
+        ),
+        section("planning", "Planning State", planning_body(ctx)),
+        section("history", "History Context", history_body(ctx)),
+    ]
+}
+
+/// Global instructions and skills from the home directory, for a request
+/// without a workspace. Honors the configured sources and disabled ids.
+pub fn global_sections(
+    ai_instructions: &str,
+    config: &AgentContextRuntimeConfig,
+) -> (Vec<BootstrapSection>, Vec<SkillDescriptor>) {
+    let scan = scan_global_agent_context_with_custom(
+        &config.custom_instruction_paths,
+        &config.custom_skill_paths,
+    );
+    global_sections_from_scan(scan, ai_instructions, config)
+}
+
+fn global_sections_from_scan(
+    scan: GlobalAgentContextScan,
+    ai_instructions: &str,
+    config: &AgentContextRuntimeConfig,
+) -> (Vec<BootstrapSection>, Vec<SkillDescriptor>) {
+    let documents = filter_instructions(
+        scan.instructions
+            .into_iter()
+            .filter(|d| source_allowed(&config.instruction_sources, &d.provider))
+            .collect(),
+        &config.disabled_instruction_ids,
+    );
+    let skills = filter_global_skills(scan.skills, config);
+    let instructions =
+        merge_ai_instructions(ai_instructions, &render_instruction_documents(&documents));
+    let sections = vec![
+        instructions_section(&instructions),
+        section("skills", "Skills", skill_lines(skills.iter())),
+    ];
+    (sections, skills)
+}
+
+/// Global skills from the home directory, filtered like `global_sections`.
+pub fn global_skills(config: &AgentContextRuntimeConfig) -> Vec<SkillDescriptor> {
+    let scan = scan_global_agent_context_with_custom(
+        &config.custom_instruction_paths,
+        &config.custom_skill_paths,
+    );
+    filter_global_skills(scan.skills, config)
+}
+
+fn filter_global_skills(
+    skills: Vec<SkillDescriptor>,
+    config: &AgentContextRuntimeConfig,
+) -> Vec<SkillDescriptor> {
+    skills
+        .into_iter()
+        .filter(|d| source_allowed(&config.skill_sources, &d.provider))
+        .filter(|d| !config.disabled_skill_ids.contains(&d.id))
+        .collect()
+}
+
+/// Custom paths count as a source when the list is automatic or names `custom`.
+fn source_allowed(sources: &[String], provider: &str) -> bool {
+    let (effective, auto_enabled) = effective_sources(sources);
+    (auto_enabled && provider == "custom") || effective.iter().any(|source| source == provider)
+}
+
+/// Full discovery for every tool profile, so the compact profile also gets
+/// global home instructions such as `~/.agents/AGENTS.md`.
+fn workspace_instructions(ctx: &ToolContext) -> String {
+    let Some(config) = &ctx.agent_context else {
+        return ctx.current_ai_instructions();
+    };
+    let documents = filter_instructions(
+        discover_instructions(
+            ctx.workspace.root(),
+            &config.instruction_sources,
+            &config.custom_instruction_paths,
+        ),
+        &config.disabled_instruction_ids,
+    );
+    merge_ai_instructions(
+        &ctx.ai_instructions,
+        &render_instruction_documents(&documents),
+    )
+}
+
+fn instructions_section(instructions: &str) -> BootstrapSection {
+    let mut instructions = instructions.trim().to_string();
     redact_text(&mut instructions);
-    let skills = ctx
-        .current_skills()
-        .iter()
-        .map(|skill| {
-            let d = &skill.descriptor;
+    section("instructions", "Configured Instructions", instructions)
+}
+
+fn skill_lines<'a>(skills: impl Iterator<Item = &'a SkillDescriptor>) -> String {
+    skills
+        .map(|d| {
             let description = d
                 .description
                 .split_whitespace()
@@ -78,14 +180,7 @@ pub fn workspace_sections(ctx: &ToolContext) -> Vec<BootstrapSection> {
             format!("- {}: {}: {}", d.id, d.name, description)
         })
         .collect::<Vec<_>>()
-        .join("\n");
-    vec![
-        section("workspace_rules", "Workspace Rules", rules),
-        section("instructions", "Configured Instructions", instructions),
-        section("skills", "Skills", skills),
-        section("planning", "Planning State", planning_body(ctx)),
-        section("history", "History Context", history_body(ctx)),
-    ]
+        .join("\n")
 }
 
 fn planning_body(ctx: &ToolContext) -> String {
@@ -273,6 +368,35 @@ mod tests {
         }];
         let body = workspace_sections(&ctx)[2].body.clone();
         assert_eq!(body, "- agents:demo: demo: Does a demo.");
+    }
+
+    #[test]
+    fn global_sections_load_home_instructions_and_skills() {
+        let home = tempfile::tempdir().expect("home");
+        std::fs::create_dir_all(home.path().join(".agents/skills/demo")).expect("skill dir");
+        std::fs::write(home.path().join(".agents/AGENTS.md"), "Global rule.").expect("agents");
+        std::fs::write(
+            home.path().join(".agents/skills/demo/SKILL.md"),
+            "---\nname: demo\ndescription: Global demo\n---\nBody.",
+        )
+        .expect("skill");
+        let config = AgentContextRuntimeConfig::default();
+        let scan = || crate::agent_context::scan_global_agent_context_at(home.path(), "", "");
+        let (sections, skills) = global_sections_from_scan(scan(), "Typed rule.", &config);
+        assert_eq!(ids(&sections), ["instructions", "skills"]);
+        assert!(sections[0].body.contains("Typed rule."));
+        assert!(sections[0].body.contains("Global rule."));
+        assert_eq!(skills.len(), 1);
+        assert!(sections[1].body.ends_with(": demo: Global demo"));
+
+        let disabled = AgentContextRuntimeConfig {
+            disabled_skill_ids: vec![skills[0].id.clone()],
+            instruction_sources: vec!["claude".into()],
+            ..AgentContextRuntimeConfig::default()
+        };
+        let (sections, skills) = global_sections_from_scan(scan(), "", &disabled);
+        assert!(skills.is_empty());
+        assert!(sections[0].body.is_empty(), "agents source excluded");
     }
 
     #[test]

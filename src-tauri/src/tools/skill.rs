@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 
+use crate::agent_context::SkillDescriptor;
 use crate::tools::context::ToolContext;
 use crate::tools::workspace::{tool_ok, WorkspaceError};
 
@@ -12,6 +13,20 @@ pub fn list_skills(ctx: &ToolContext, _args: &Value) -> Result<Value, WorkspaceE
 }
 
 pub fn get_skill(ctx: &ToolContext, args: &Value) -> Result<Value, WorkspaceError> {
+    let skills = ctx.current_skills();
+    let skill = select_skill(&skills, |skill| &skill.descriptor, args)?;
+    Ok(tool_ok(json!({
+        "skill": skill.descriptor,
+        "content": skill.body
+    })))
+}
+
+/// Pick one skill by `id`, else by case-insensitive `name`.
+pub fn select_skill<'a, T>(
+    skills: &'a [T],
+    descriptor: impl Fn(&T) -> &SkillDescriptor,
+    args: &Value,
+) -> Result<&'a T, WorkspaceError> {
     let id = args
         .get("id")
         .and_then(Value::as_str)
@@ -25,16 +40,15 @@ pub fn get_skill(ctx: &ToolContext, args: &Value) -> Result<Value, WorkspaceErro
     if id.is_none() && name.is_none() {
         return Err(WorkspaceError::invalid_argument("id or name is required"));
     }
-    let skills = ctx.current_skills();
     let matches = if let Some(target_id) = id {
         skills
             .iter()
-            .filter(|skill| skill.descriptor.id == target_id)
+            .filter(|skill| descriptor(skill).id == target_id)
             .collect::<Vec<_>>()
     } else if let Some(target_name) = name {
         skills
             .iter()
-            .filter(|skill| skill.descriptor.name.eq_ignore_ascii_case(target_name))
+            .filter(|skill| descriptor(skill).name.eq_ignore_ascii_case(target_name))
             .collect::<Vec<_>>()
     } else {
         Vec::new()
@@ -46,17 +60,14 @@ pub fn get_skill(ctx: &ToolContext, args: &Value) -> Result<Value, WorkspaceErro
             category: "not_found",
             retryable: false,
         }),
-        [skill] => Ok(tool_ok(json!({
-            "skill": skill.descriptor,
-            "content": skill.body
-        }))),
+        [skill] => Ok(skill),
         _ => Err(WorkspaceError::ToolDetails {
             code: "AMBIGUOUS_SKILL",
             message: "Multiple skills use this name; call get_skill with id instead".into(),
             category: "validation",
             retryable: false,
             details: json!({
-                "matches": matches.iter().map(|skill| &skill.descriptor).collect::<Vec<_>>()
+                "matches": matches.iter().map(|skill| descriptor(skill)).collect::<Vec<_>>()
             }),
         }),
     }

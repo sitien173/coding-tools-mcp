@@ -518,7 +518,6 @@ fn bootstrap_with_workspace_id_returns_full_document() {
         ]
     );
     assert_eq!(data["degraded"], false);
-    assert!(data["next_cursor"].is_null());
     assert_eq!(data["workspace"]["id"], "workspace-a");
     assert!(data["skills"].is_array());
 }
@@ -534,12 +533,44 @@ fn bootstrap_without_workspace_returns_general_document() {
     );
     assert_eq!(
         bootstrap_sections(&response),
-        ["system_prompt", "tools", "workspaces"]
+        [
+            "system_prompt",
+            "instructions",
+            "skills",
+            "tools",
+            "workspaces"
+        ]
     );
     assert!(structured(&response)["workspace"].is_null());
-    let text = bootstrap_text(&response);
+    // Global home context can push the workspace list past the first page.
+    let text = read_all_pages(&state, "chat-a", None);
     assert!(text.contains("workspace-a"));
     assert!(text.contains("workspace-b"));
+}
+
+#[test]
+fn get_skill_without_workspace_searches_global_skills() {
+    let (_a, _b, state) = gateway_fixture();
+    let response = rpc_tool(
+        &state,
+        "chat-a",
+        "get_skill",
+        json!({ "name": "no-such-global-skill-7f3a" }),
+    );
+    assert!(response["error"].is_null(), "response: {response}");
+    assert_eq!(
+        structured(&response)["error"]["code"],
+        "SKILL_NOT_FOUND",
+        "response: {response}"
+    );
+
+    let other = rpc_tool(
+        &state,
+        "chat-a",
+        "read_file",
+        json!({ "path": "README.md" }),
+    );
+    assert_eq!(other["error"]["data"]["reason"], "WORKSPACE_NOT_SELECTED");
 }
 
 #[test]
@@ -615,7 +646,12 @@ fn bootstrap_paging_matches_single_read_and_rejects_bad_input() {
     );
     let (whole_text, _) = split_footer(bootstrap_text(&whole));
     let joined = read_all_pages(&state, "chat-a", Some("workspace-a"));
-    assert_eq!(joined, whole_text);
+    // Global home context can make the document larger than one max page.
+    if structured(&whole)["next_cursor"].is_null() {
+        assert_eq!(joined, whole_text);
+    } else {
+        assert!(joined.starts_with(whole_text));
+    }
 
     let first = rpc_tool(
         &state,
