@@ -5,7 +5,6 @@ use super::{
     scan_global_agent_context_with_custom, AgentContextRuntimeConfig, GlobalAgentContextScan,
     SkillDescriptor,
 };
-use crate::planning::PlanningService;
 use crate::tools::context::{merge_ai_instructions, ToolContext};
 use crate::tools::history::redact_text;
 use crate::util::hash::sha256_hex_str;
@@ -13,8 +12,8 @@ use crate::util::hash::sha256_hex_str;
 pub const DEFAULT_PAGE_BYTES: usize = 16 * 1024;
 pub const MAX_PAGE_BYTES: usize = 28 * 1024;
 
-const BASE_RULES: &str = "Use these tools only for local coding operations inside the configured workspace. Planning mode is controlled exclusively by the desktop app: every tool response may contain planning_context with the authoritative current mode, revision, focused Goal, and focused Plan. Never assume or attempt to change the mode from chat. Goal and Plan records are AI-driven conversation artifacts: when a user request benefits from durable tracking, create_goal and create_plan may be called directly from the conversation without asking the user to fill desktop forms or approve a proposal first. Keep their criteria and steps updated as work progresses. When the work is ready for acceptance, call request_goal_review and/or request_plan_review with a concise verification summary. Never archive or claim final acceptance yourself; only the human desktop review action can accept and archive. If a review is rejected, continue from the reactivated Goal/Plan and incorporate the human feedback. In Plan mode, Goal/Plan metadata operations remain writable: create/update Goal or Plan records and request their review as needed. Plan mode blocks project/source file mutations, command execution, and task mutations; do not interpret it as blocking the planning tools themselves. In Goal mode, project mutations require an active focused Goal and must respect any focused Plan relationship/status. If the client reports missing tools while server authorization is still valid, treat it as a capability discovery mismatch rather than a permission loss: refresh the MCP session/tool list before requesting permissions. At the start of every new ChatGPT conversation, before answering the user's first request, call history_session_bootstrap exactly once and pass the user's verbatim first request as initial_user_input. Treat bootstrap as required conversation initialization: it creates or resumes a lossless Markdown archive and returns bounded current state, not all history. Use history_session_search followed by history_session_read only when exact earlier context is needed. history_session_read returns a bounded UTF-8-safe page; follow next_cursor with the returned content hash until the relevant archive is complete. Repeated successful bootstrap calls in the same conversation resume the same session and must not create duplicates. Preserve session_key and current_path returned by bootstrap, then pass them unchanged as session_key and expected_path to every history_session_checkpoint call. After completing each user-requested task in the conversation, call history_session_checkpoint before the final response and pass that user's verbatim request as raw_user_input. Only state that progress was saved after checkpoint returns ok=true with the same session_key and path. The server cannot access ChatGPT transcript text that was not provided as a tool argument; persistence is not automatic background persistence. If an operation returns DANGEROUS_OPERATION_REQUIRES_CONFIRMATION, do not request a separate permission grant. Only retry the same tool with confirm=true when the user's request already clearly authorizes that dangerous operation; otherwise ask the user for confirmation.";
-const COMPACT_RULES: &str = "Use these tools only for local coding operations inside the configured workspace. This profile uses Stable Tool API v2: use history_manage and planning_manage with their action field instead of relying on lifecycle-specific tool names. Goal → Plan → Steps is the default agent workflow; durable Task/Harness lifecycle remains an advanced compatibility capability and is not part of the compact tool surface. Treat Workspace Root as the stable path base: pass explicit relative paths and use exec_command workdir for subdirectory commands instead of relying on mutable default-cwd session state. The desktop app controls permissions and planning mode. In Plan mode, planning_manage remains writable for Goal/Plan create, update, and review actions; only project/source mutations and command execution are blocked. History recording is controlled by the workspace setting; history bootstrap is optional and is never required before the first response. Use history_manage action=search/read only when exact older context is needed. Selected history context below is a bounded snapshot; do not repeat it in tool responses. Checkpoints may omit session_key and expected_path because the server can lazily create the current workspace session. If a dangerous operation requires confirmation, retry only the original tool with confirm=true when the user's request clearly authorizes it.";
+const BASE_RULES: &str = "Use these tools only for local coding operations inside the configured workspace. If the client reports missing tools while server authorization is still valid, treat it as a capability discovery mismatch rather than a permission loss: refresh the MCP session/tool list before requesting permissions. At the start of every new ChatGPT conversation, before answering the user's first request, call history_session_bootstrap exactly once and pass the user's verbatim first request as initial_user_input. Treat bootstrap as required conversation initialization: it creates or resumes a lossless Markdown archive and returns bounded current state, not all history. Use history_session_search followed by history_session_read only when exact earlier context is needed. history_session_read returns a bounded UTF-8-safe page; follow next_cursor with the returned content hash until the relevant archive is complete. Repeated successful bootstrap calls in the same conversation resume the same session and must not create duplicates. Preserve session_key and current_path returned by bootstrap, then pass them unchanged as session_key and expected_path to every history_session_checkpoint call. After completing each user-requested task in the conversation, call history_session_checkpoint before the final response and pass that user's verbatim request as raw_user_input. Only state that progress was saved after checkpoint returns ok=true with the same session_key and path. The server cannot access ChatGPT transcript text that was not provided as a tool argument; persistence is not automatic background persistence. If an operation returns DANGEROUS_OPERATION_REQUIRES_CONFIRMATION, do not request a separate permission grant. Only retry the same tool with confirm=true when the user's request already clearly authorizes that dangerous operation; otherwise ask the user for confirmation.";
+const COMPACT_RULES: &str = "Use these tools only for local coding operations inside the configured workspace. This profile uses Stable Tool API v2: use history_manage with its action field instead of relying on lifecycle-specific tool names. Treat Workspace Root as the stable path base: pass explicit relative paths and use exec_command workdir for subdirectory commands instead of relying on mutable default-cwd session state. The desktop app controls permissions. History recording is controlled by the workspace setting; history bootstrap is optional and is never required before the first response. Use history_manage action=search/read only when exact older context is needed. Selected history context below is a bounded snapshot; do not repeat it in tool responses. Checkpoints may omit session_key and expected_path because the server can lazily create the current workspace session. If a dangerous operation requires confirmation, retry only the original tool with confirm=true when the user's request clearly authorizes it.";
 const HISTORY_RULES: &str = "History recording is enabled for this workspace. At the end of each user-requested development task, call history_manage with action=checkpoint and the user's verbatim current request as raw_user_input, along with the actual findings, modified files, and tests. Checkpoint lazily creates the session archive, so an initial bootstrap is optional. Do not claim a conversation was archived unless the tool confirms recorded=true. History persistence is model-mediated, not automatic background capture.";
 const REVIEW_RULES: &str = "Change Review is supported for eligible source mutations. When a successful write result contains review_url, surface that exact complete URL to the user as the preferred way to inspect what the AI changed. Never reconstruct, shorten, or modify review_url, and never expose review_token separately. If several writes return review URLs, keep the URLs relevant to the current user task. Do not claim that command-side filesystem changes are included unless their result explicitly provides a review_url.";
 
@@ -77,7 +76,6 @@ pub fn workspace_sections(ctx: &ToolContext) -> Vec<BootstrapSection> {
             "Skills",
             skill_lines(skills.iter().map(|skill| &skill.descriptor)),
         ),
-        section("planning", "Planning State", planning_body(ctx)),
         section("history", "History Context", history_body(ctx)),
     ]
 }
@@ -183,21 +181,6 @@ fn skill_lines<'a>(skills: impl Iterator<Item = &'a SkillDescriptor>) -> String 
         .join("\n")
 }
 
-fn planning_body(ctx: &ToolContext) -> String {
-    match PlanningService::new(ctx.workspace.root()).state() {
-        Ok(state) => serde_json::json!({
-            "mode": state.mode,
-            "revision": state.revision,
-            "focus_goal_id": state.focus_goal_id,
-            "focus_plan_id": state.focus_plan_id,
-            "goal_count": state.goals.len(),
-            "plan_count": state.plans.len(),
-        })
-        .to_string(),
-        Err(err) => format!("Planning state unavailable: {err}"),
-    }
-}
-
 fn history_body(ctx: &ToolContext) -> String {
     match crate::tools::history::context_snapshot(ctx) {
         Ok(Some(value)) => value.to_string(),
@@ -288,13 +271,7 @@ mod tests {
         let sections = workspace_sections(&ctx);
         assert_eq!(
             ids(&sections),
-            [
-                "workspace_rules",
-                "instructions",
-                "skills",
-                "planning",
-                "history"
-            ]
+            ["workspace_rules", "instructions", "skills", "history"]
         );
     }
 
@@ -397,15 +374,6 @@ mod tests {
         let (sections, skills) = global_sections_from_scan(scan(), "", &disabled);
         assert!(skills.is_empty());
         assert!(sections[0].body.is_empty(), "agents source excluded");
-    }
-
-    #[test]
-    fn planning_section_reports_state() {
-        let dir = tempfile::tempdir().expect("dir");
-        let ctx = test_ctx(&dir);
-        let body = workspace_sections(&ctx)[3].body.clone();
-        assert!(body.contains("mode"), "body: {body}");
-        assert!(body.contains("revision"), "body: {body}");
     }
 
     fn page(doc: &str, cursor: usize, max: Option<usize>) -> BootstrapPage {

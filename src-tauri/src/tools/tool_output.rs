@@ -573,23 +573,20 @@ mod tests {
     #[test]
     fn error_content_includes_recovery_guidance_for_agent() {
         let structured = tool_err(WorkspaceError::ToolDetails {
-            code: "PLAN_MODE_READ_ONLY",
-            message: "apply_patch is disabled while this workspace is in Plan mode".into(),
-            category: "permission",
+            code: "DANGEROUS_OPERATION_REQUIRES_CONFIRMATION",
+            message: "exec_command requires confirmation".into(),
+            category: "policy",
             retryable: false,
             details: json!({
-                "suggestion": "Switch the workspace to Goal/Direct mode before retrying."
+                "suggestion": "Retry with confirm=true after the user authorizes it."
             }),
         });
-        let text = concise_content("read_file", &structured);
-        assert!(text.contains("read_file failed [PLAN_MODE_READ_ONLY]"));
-        assert!(text.contains("Category: permission"));
+        let text = concise_content("exec_command", &structured);
+        assert!(text.contains("exec_command failed [DANGEROUS_OPERATION_REQUIRES_CONFIRMATION]"));
+        assert!(text.contains("Category: policy"));
         assert!(text.contains("Retryable: false"));
-        assert!(
-            text.contains("Recovery: Switch the workspace to Goal/Direct mode before retrying.")
-        );
-        assert!(text
-            .contains("Retry when: after the workspace planning mode changes to Goal or Direct"));
+        assert!(text.contains("Recovery: Retry with confirm=true after the user authorizes it."));
+        assert!(text.contains("Retry when: after explicit user authorization"));
     }
 
     #[test]
@@ -599,23 +596,6 @@ mod tests {
         assert_eq!(error["recovery"]["action"], "fix_input");
         assert!(error["recovery"]["instruction"].as_str().is_some());
         assert!(error["recovery"].get("retry_when").is_some());
-    }
-
-    #[test]
-    fn harness_conflict_recovery_tells_agent_when_retry_is_safe() {
-        let error = WorkspaceError::Tool {
-            code: "FILE_CHANGED_EXTERNALLY",
-            message: "workspace changed".into(),
-            category: "permission",
-            retryable: true,
-        }
-        .to_error_value();
-        assert_eq!(error["recovery"]["action"], "review_external_changes");
-        assert_eq!(error["retryable"], true);
-        assert!(error["recovery"]["retry_when"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("Harness baseline"));
     }
 
     #[test]

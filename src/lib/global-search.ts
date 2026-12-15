@@ -232,7 +232,7 @@ export const SETTINGS_SIDEBAR_GROUPS: SettingsNavGroup[] = [
 ];
 
 export function workspaceNavigationGroups(showAdvanced: boolean, activeId: string) {
-  const common = new Set(["overview", "planning", "changes", "history", "settings-project"]);
+  const common = new Set(["overview", "changes", "history", "settings-project"]);
   const items = WORKSPACE_SIDEBAR_GROUPS.flatMap((group) => group.items);
   return [
     { group: t("globalSearch.workspaceGroup.daily"), items: items.filter((item) => common.has(item.id)) },
@@ -245,7 +245,7 @@ export function workspaceNavigationGroups(showAdvanced: boolean, activeId: strin
 
 export interface WorkspaceSubNavItem {
   id: string;
-  tab: "overview" | "planning" | "changes" | "history" | "diagnostics" | "settings";
+  tab: "overview" | "changes" | "history" | "diagnostics" | "settings";
   panel?: "project" | "policy" | "context";
   labelKey: MessageKey;
   subtitleKey: MessageKey;
@@ -283,14 +283,6 @@ export const WORKSPACE_SIDEBAR_GROUPS: Array<{ groupKey: MessageKey; readonly gr
         subtitleKey: "globalSearch.workspace.overview.subtitle",
         keywordsKey: "globalSearch.workspace.overview.keywords",
         keywords: ["overview"],
-      }),
-      makeWorkspaceItem({
-        id: "planning",
-        tab: "planning",
-        labelKey: "globalSearch.workspace.planning.label",
-        subtitleKey: "globalSearch.workspace.planning.subtitle",
-        keywordsKey: "globalSearch.workspace.planning.keywords",
-        keywords: ["planning", "goal", "plan"],
       }),
       makeWorkspaceItem({
         id: "changes",

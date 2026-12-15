@@ -8,7 +8,6 @@ pub mod history;
 mod image_tool;
 pub mod manage;
 pub mod patch;
-pub mod planning;
 pub mod policy;
 pub mod registry;
 mod review_tool;

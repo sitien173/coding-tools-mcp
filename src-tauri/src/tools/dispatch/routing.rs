@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use crate::tools::context::ToolContext;
 use crate::tools::workspace::{tool_err, tool_ok, WorkspaceError, WorkspaceResult};
 use crate::tools::{
-    exec, file, git, history, image_tool, manage, patch, planning, review_tool, session, skill,
+    exec, file, git, history, image_tool, manage, patch, review_tool, session, skill,
 };
 
 pub(super) fn execute_tool(
@@ -18,7 +18,6 @@ pub(super) fn execute_tool(
     let ws = &ctx.workspace;
     match name {
         "history_manage" => manage::history_manage(ctx, args),
-        "planning_manage" => manage::planning_manage(ctx, args),
         "task_manage" => manage::task_manage(ctx, args),
         "history_session_bootstrap" => history::bootstrap(ctx, args),
         "history_session_checkpoint" => history::checkpoint(ctx, args),
@@ -26,13 +25,6 @@ pub(super) fn execute_tool(
         "history_session_search" => history::search(ctx, args),
         "history_session_read" => history::read(ctx, args),
         "capability_health_check" => Ok(capability_health_check(ctx)),
-        "planning_state" => planning::planning_state(ctx, args),
-        "create_goal" => planning::create_goal(ctx, args),
-        "update_goal" => planning::update_goal(ctx, args),
-        "create_plan" => planning::create_plan(ctx, args),
-        "update_plan" => planning::update_plan(ctx, args),
-        "request_goal_review" => planning::request_goal_review(ctx, args),
-        "request_plan_review" => planning::request_plan_review(ctx, args),
         "server_info" => super::server_info(ctx, args),
         "change_review" => review_tool::change_review(ctx, args),
         "check_exec_environment" => super::check_exec_environment(ctx),

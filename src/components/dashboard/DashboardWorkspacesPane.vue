@@ -3,7 +3,6 @@ import { GitBranch, LayoutGrid, List, Pin, Plus, Search, X } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import EmptyState from "$src/components/ui/EmptyState.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
-import StatusPill from "$src/components/ui/StatusPill.vue";
 import WorkspaceRowMenu from "./WorkspaceRowMenu.vue";
 import type { DashboardWorkspaceRow } from "$lib/dashboard-types";
 import { t } from "$lib/i18n";
@@ -125,15 +124,7 @@ const emit = defineEmits<{
                 {{ row.workspace.path }}
               </small>
             </button>
-            <StatusPill
-              :status="row.query.error ? 'error' : row.query.stale ? 'unknown' : row.state?.execution.state"
-              :label="row.query.error ? t('dashboard.workspaces.statusError') : row.query.stale ? t('dashboard.workspaces.statusStale') : undefined"
-            />
           </div>
-
-          <p class="mt-3 line-clamp-2 min-h-[2.5rem] text-xs leading-5 text-[var(--ui-text-secondary)]">
-            {{ row.focus.title }}
-          </p>
         </div>
 
         <div class="mt-3 flex items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-3 text-xs">
@@ -166,8 +157,6 @@ const emit = defineEmits<{
     <div v-else class="ui-workspace-table">
       <div class="ui-workspace-row ui-table-heading">
         <span>{{ t("dashboard.workspaces.colName") }}</span>
-        <span>{{ t("dashboard.workspaces.colTask") }}</span>
-        <span>{{ t("dashboard.workspaces.colStatus") }}</span>
         <span>{{ t("dashboard.workspaces.colChanges") }}</span>
         <span>{{ t("dashboard.workspaces.colActions") }}</span>
       </div>
@@ -176,11 +165,6 @@ const emit = defineEmits<{
           <Pin v-if="pinnedIds.has(row.workspace.id)" :size="12" class="shrink-0" />
           <span class="truncate">{{ row.workspace.name }}</span>
         </button>
-        <span class="ui-truncate text-xs text-[var(--ui-text-secondary)]" :title="row.focus.title">{{ row.focus.title }}</span>
-        <StatusPill
-          :status="row.query.error ? 'error' : row.query.stale ? 'unknown' : row.state?.execution.state"
-          :label="row.query.error ? t('dashboard.workspaces.statusError') : row.query.stale ? t('dashboard.workspaces.statusStale') : undefined"
-        />
         <button class="ui-text-link font-mono text-xs" @click="emit('open-path', `/workspace/${row.workspace.id}/changes`)">
           {{ changedCount(row) }}
         </button>

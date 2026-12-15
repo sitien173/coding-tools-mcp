@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
-import { History, RefreshCw, Search } from "@lucide/vue";
+import { RefreshCw, Search } from "@lucide/vue";
 import SaveBar from "../ui/SaveBar.vue";
 import BaseButton from "../ui/BaseButton.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import { openUrl } from "$lib/api/app-info";
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
-import { getPlanningState, type PlanningStateDto } from "$lib/api/planning";
 import { createSessionReviewUrl, issueWorkspaceReviewUrl, listWorkspaceReviews, type WorkspaceReviewSummaryDto } from "$lib/api/workspaces";
 import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
-import { statusPresentation } from "$lib/ui-model";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import type { WorkspaceProfile } from "$lib/types";
 
-const MAX_RECENT_TASKS = 20;
 const MAX_OPERATION_REVIEWS_PER_SESSION = 3;
 
 const props = defineProps<{
@@ -25,14 +21,11 @@ const props = defineProps<{
   onSave: (recording: boolean, sessions: number[]) => Promise<void>;
 }>();
 
-const router = useRouter();
 const loading = ref(false);
 const saving = ref(false);
 const sessions = ref<HistorySessionSummary[]>([]);
 const reviews = ref<WorkspaceReviewSummaryDto[]>([]);
-const planning = ref<PlanningStateDto | null>(null);
 const reviewError = ref("");
-const planningError = ref("");
 const reviewBusy = ref(false);
 const recording = ref(props.profile.runtime.history_recording ?? true);
 const selected = ref<number[]>([...(props.profile.runtime.history_context_sessions ?? [])]);
@@ -44,14 +37,6 @@ const sessionSearch = ref("");
 let loadGeneration = 0;
 
 const sortedSessions = computed(() => [...sessions.value].sort((a, b) => b.number - a.number));
-const recentTasks = computed(() =>
-  [
-    ...(planning.value?.plans ?? []).map((item) => ({ ...item, kind: t("workspace.historyPanel.kindPlan") })),
-    ...(planning.value?.goals ?? []).map((item) => ({ ...item, kind: t("workspace.historyPanel.kindGoal") })),
-  ]
-    .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))
-    .slice(0, MAX_RECENT_TASKS),
-);
 
 const filteredSessions = computed(() => {
   const q = sessionSearch.value.trim().toLowerCase();
@@ -145,29 +130,20 @@ async function load(clearExisting = false) {
   loading.value = true;
   loadError.value = "";
   reviewError.value = "";
-  planningError.value = "";
   if (clearExisting) {
     sessions.value = [];
     reviews.value = [];
-    planning.value = null;
   }
-  const [history, changeReviews, taskState] = await Promise.allSettled([
+  const [history, changeReviews] = await Promise.allSettled([
     listHistorySessions(workspaceId),
     listWorkspaceReviews(workspaceId),
-    getPlanningState(workspaceId),
   ]);
   if (generation !== loadGeneration || props.workspaceId !== workspaceId) return;
   if (history.status === "fulfilled") sessions.value = history.value.sessions ?? [];
   else loadError.value = String(history.reason);
   if (changeReviews.status === "fulfilled") reviews.value = changeReviews.value;
   else reviewError.value = t("workspace.historyPanel.reviewUnavailable");
-  if (taskState.status === "fulfilled") planning.value = taskState.value;
-  else planningError.value = t("workspace.historyPanel.planningUnavailable", { error: String(taskState.reason) });
   loading.value = false;
-}
-
-function openTask(id: string) {
-  void router.push({ path: "/workspace/" + props.workspaceId + "/planning", query: { item: id } });
 }
 
 function toggle(number: number, checked: boolean) {
@@ -307,30 +283,6 @@ onBeforeUnmount(() => {
             }}
           </p>
         </div>
-      </div>
-    </div>
-
-    <p v-if="planningError" class="ui-muted" role="status">{{ planningError }}</p>
-    <div v-if="recentTasks.length" class="min-w-0">
-      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p class="text-xs font-semibold">{{ t("workspace.historyPanel.taskHistoryTitle") }}</p>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.taskHistoryDesc") }}</p>
-        </div>
-        <History :size="16" class="text-[var(--ui-text-muted)]" />
-      </div>
-      <div class="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-[var(--ui-line)] p-2">
-        <button
-          v-for="task in recentTasks"
-          :key="task.id"
-          type="button"
-          class="flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[var(--ui-surface-hover)]"
-          @click="openTask(task.id)"
-        >
-          <span class="shrink-0 text-[10px] text-[var(--ui-text-muted)]">{{ task.kind }}</span>
-          <span class="min-w-0 flex-1 truncate text-xs font-medium">{{ task.title }}</span>
-          <span class="shrink-0 text-[10px] text-[var(--ui-text-muted)]">{{ statusPresentation(task.status).label }}</span>
-        </button>
       </div>
     </div>
 

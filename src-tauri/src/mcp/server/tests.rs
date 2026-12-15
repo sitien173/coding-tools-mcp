@@ -108,8 +108,8 @@ fn legacy_initialize_keeps_the_history_persistence_workflow() {
     assert!(instructions.contains("not automatic background persistence"));
     assert!(instructions.contains("do not request a separate permission grant"));
     assert!(instructions.contains("confirm=true"));
-    assert!(instructions.contains("planning_context"));
-    assert!(instructions.contains("controlled exclusively by the desktop app"));
+    assert!(!instructions.contains("planning_context"));
+    assert!(!instructions.contains("create_goal"));
 }
 
 #[test]

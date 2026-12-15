@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { Activity, FolderGit2, History, Plus, RefreshCw, Sparkles } from "@lucide/vue";
+import { Activity, FolderGit2, History, Plus, RefreshCw } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import EmptyState from "$src/components/ui/EmptyState.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import PageHeader from "$src/components/ui/PageHeader.vue";
 import PageShell from "$src/components/ui/PageShell.vue";
-import DashboardFocusPane from "$src/components/dashboard/DashboardFocusPane.vue";
 import QuickStartGuide from "$src/components/dashboard/QuickStartGuide.vue";
 import DashboardPreferencesPopover from "$src/components/dashboard/DashboardPreferencesPopover.vue";
 import DashboardUsagePane from "$src/components/dashboard/DashboardUsagePane.vue";
 import DashboardWorkspacesPane from "$src/components/dashboard/DashboardWorkspacesPane.vue";
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
-import { getLastWorkspaceId } from "$lib/api/settings";
 import { getServiceUsageStats, type ServiceUsageStats } from "$lib/api/usage";
 import { openWorkspaceDirectory } from "$lib/api/workspaces";
 import { useClipboard } from "$lib/composables/use-clipboard";
@@ -30,27 +28,19 @@ import {
   updateDashboardPreferences,
   type DashboardModuleId,
 } from "$lib/dashboard-preferences";
-import type { DashboardAttentionItem, DashboardWorkspaceRow } from "$lib/dashboard-types";
+import type { DashboardWorkspaceRow } from "$lib/dashboard-types";
 import { workspaces } from "$lib/stores/app";
-import { globalHealthSummary } from "$lib/stores/health";
 import { showToast } from "$lib/stores/toast";
-import { taskFocus } from "$lib/ui-model";
-import {
-  getCachedPlanningState,
-  getCachedWorkspaceGitSummary,
-  peekCachedPlanningState,
-  peekCachedWorkspaceGitSummary,
-  workspaceResourceState,
-} from "$lib/workspace-status-cache";
+import { getCachedWorkspaceGitSummary, peekCachedWorkspaceGitSummary } from "$lib/workspace-status-cache";
 
-type DashboardPane = "focus" | "workspaces" | "activity" | "usage";
+type DashboardPane = "workspaces" | "activity" | "usage";
+const DASHBOARD_PANES: DashboardPane[] = ["workspaces", "activity", "usage"];
 const USAGE_POLL_INTERVAL_MS = 30_000;
 const MAX_USAGE_SAMPLES = 60;
 const MAX_RECENT_ACTIVITIES = 12;
 
 const router = useRouter();
 const { copyText } = useClipboard(1600);
-const lastId = ref("");
 const preferencesOpen = ref(false);
 const activePane = ref<DashboardPane>("workspaces");
 const workspaceLayout = ref<"cards" | "table">("cards");
@@ -72,10 +62,8 @@ const ordered = computed<DashboardWorkspaceRow[]>(() => {
   const byId = new Map(workspaces.value.map((w) => [w.id, w]));
   return sortWorkspaceIds([...byId.keys()], dashboardPreferences.value).map((id) => {
     const workspace = byId.get(id)!;
-    const state = peekCachedPlanningState(id);
     const git = peekCachedWorkspaceGitSummary(id);
-    const query = workspaceResourceState(id);
-    return { workspace, state, git, query, focus: taskFocus(state) };
+    return { workspace, git };
   });
 });
 
@@ -94,57 +82,10 @@ const filteredWorkspaces = computed(() => {
     if (!q) return true;
     return (
       row.workspace.name.toLowerCase().includes(q) ||
-      row.workspace.path.toLowerCase().includes(q) ||
-      row.focus.title.toLowerCase().includes(q)
+      row.workspace.path.toLowerCase().includes(q)
     );
   });
 });
-
-const spotlightWorkspaces = computed(() => ordered.value.slice(0, 6));
-
-const focused = computed(
-  () =>
-    ordered.value.find((w) => w.workspace.id === lastId.value && (w.focus.plan || w.focus.goal)) ??
-    ordered.value.find((w) => w.focus.plan || w.focus.goal),
-);
-
-const attention = computed<DashboardAttentionItem[]>(() =>
-  ordered.value.flatMap((row) => {
-    const result: DashboardAttentionItem[] = [];
-    const id = row.workspace.id;
-    if (row.query.error || row.query.stale) {
-      result.push({
-        key: id + "fetch",
-        title: t("dashboard.attention.statusStaleTitle", { name: row.workspace.name }),
-        detail: row.query.error || t("dashboard.attention.statusStaleDetail"),
-        path: `/workspace/${id}/planning`,
-      });
-    }
-    for (const item of [...(row.state?.plans ?? []), ...(row.state?.goals ?? [])]) {
-      if (item.status !== "awaiting_acceptance") continue;
-      result.push({
-        key: id + item.id,
-        title: t("dashboard.attention.awaitingAcceptanceTitle", { name: row.workspace.name }),
-        detail: item.title,
-        path: `/workspace/${id}/planning`,
-        query: { item: item.id },
-      });
-    }
-    if (row.state?.execution.last_error || ["blocked", "failed", "error"].includes(row.state?.execution.state ?? "")) {
-      result.push({
-        key: id + "error",
-        title: t("dashboard.attention.executionIssueTitle", { name: row.workspace.name }),
-        detail: row.state?.execution.last_error || t("dashboard.attention.executionBlockedDetail"),
-        path: `/workspace/${id}/diagnostics`,
-      });
-    }
-    return result;
-  }),
-);
-
-const attentionTotal = computed(
-  () => attention.value.length + (["warning", "error"].includes(globalHealthSummary.value.state) ? 1 : 0),
-);
 
 const activities = computed(() =>
   workspaces.value
@@ -256,7 +197,7 @@ async function loadAuxiliary(forceHistory = false) {
 
 async function refresh() {
   await Promise.allSettled(
-    ordered.value.flatMap((row) => [getCachedPlanningState(row.workspace.id, true), getCachedWorkspaceGitSummary(row.workspace.id, true)]),
+    ordered.value.map((row) => getCachedWorkspaceGitSummary(row.workspace.id, true)),
   );
   await loadAuxiliary(true);
 }
@@ -276,8 +217,8 @@ async function copy(path: string) {
 watch(
   () => dashboardPreferences.value.hiddenModules,
   () => {
-    if (activePane.value !== "focus" && !visible(activePane.value)) {
-      selectPane("focus");
+    if (!visible(activePane.value)) {
+      selectPane(DASHBOARD_PANES.find(visible) ?? "workspaces");
     }
   },
 );
@@ -304,15 +245,7 @@ watch(analyticsOpen, open => {
 
 onMounted(() => {
   loadDashboardPreferences();
-  if (!visible("workspaces")) selectPane("focus");
-  void getLastWorkspaceId()
-    .then((id) => {
-      lastId.value = id;
-      if (id) void getCachedPlanningState(id).catch(() => undefined);
-    })
-    .catch((err) => {
-      console.warn("[DashboardView] failed to read last workspace id:", err);
-    });
+  if (!visible("workspaces")) selectPane(DASHBOARD_PANES.find(visible) ?? "workspaces");
 });
 
 onUnmounted(() => {
@@ -348,22 +281,6 @@ onUnmounted(() => {
         <aside class="ui-subnav-rail" :aria-label="t('dashboard.nav.ariaLabel')">
           <div class="ui-subnav-group">
             <div class="ui-subnav-group__title">{{ t("dashboard.nav.groupWork") }}</div>
-            <button
-              type="button"
-              class="ui-subnav-item"
-              :class="{ active: activePane === 'focus' }"
-              @click="selectPane('focus')"
-            >
-              <Sparkles :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">{{ t("dashboard.nav.focusAndAttention") }}</span>
-              <span
-                v-if="attentionTotal > 0"
-                class="rounded-full bg-[var(--ui-warning-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--ui-warning)]"
-              >
-                {{ attentionTotal }}
-              </span>
-            </button>
-
             <button
               v-if="visible('workspaces')"
               type="button"
@@ -411,27 +328,8 @@ onUnmounted(() => {
 
         <!-- Focused Single-Screen Stage -->
         <div :key="activePane" class="ui-subnav-stage ui-stack min-w-0 animate-fade-in-up">
-          <DashboardFocusPane
-            v-if="activePane === 'focus'"
-            :show-focus="visible('focus')"
-            :show-workspaces="visible('workspaces')"
-            :focused="focused"
-            :attention="attention"
-            :attention-total="attentionTotal"
-            :health-state="globalHealthSummary.state"
-            :health-label="globalHealthSummary.label"
-            :health-detail="globalHealthSummary.detail"
-            :spotlight-workspaces="spotlightWorkspaces"
-            :total-workspaces="ordered.length"
-            :pinned-ids="pinnedIds"
-            :changed-count="changedCount"
-            @open-path="router.push($event)"
-            @open-all-workspaces="selectPane('workspaces')"
-            @add-workspace="addWorkspace"
-          />
-
           <DashboardWorkspacesPane
-            v-else-if="activePane === 'workspaces'"
+            v-if="activePane === 'workspaces'"
             v-model:layout="workspaceLayout"
             v-model:search="workspaceSearch"
             v-model:scope="workspaceScope"

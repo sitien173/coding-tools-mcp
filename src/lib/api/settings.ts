@@ -28,10 +28,6 @@ export async function saveFrpProfile(
   return invoke<FrpProfileDto>("save_frp_profile", { profile, token });
 }
 
-export async function getLastWorkspaceId(): Promise<string> {
-  return invoke<string>("get_last_workspace_id");
-}
-
 export async function setLastWorkspace(id: string): Promise<void> {
   return invoke("set_last_workspace", { id });
 }

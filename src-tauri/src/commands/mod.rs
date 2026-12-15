@@ -4,7 +4,6 @@ mod frp_profiles;
 mod global_gateway;
 mod history;
 mod logs;
-mod planning;
 pub(crate) mod runtime;
 mod runtime_settings;
 mod secrets;
@@ -19,8 +18,8 @@ mod workspace;
 pub use agent_context::{scan_agent_context, scan_global_agent_context};
 pub use app_info::{check_app_update, open_url};
 pub use frp_profiles::{
-    delete_frp_profile, get_last_workspace_id, get_proxy, list_frp_profiles, save_frp_profile,
-    set_last_workspace, set_proxy,
+    delete_frp_profile, get_proxy, list_frp_profiles, save_frp_profile, set_last_workspace,
+    set_proxy,
 };
 pub use global_gateway::{
     check_global_gateway_health, get_gemini_local_bridge_status, get_global_gateway_config,
@@ -29,10 +28,6 @@ pub use global_gateway::{
 };
 pub use history::list_history_sessions;
 pub use logs::read_workspace_logs;
-pub use planning::{
-    accept_goal_review, accept_plan_review, delete_plan, get_planning_state, reject_goal_review,
-    reject_plan_review, reset_planning_state, set_planning_mode,
-};
 pub use runtime::{
     get_global_mcp_overview, get_runtime_status, restore_runtime_state, start_runtime, stop_runtime,
 };

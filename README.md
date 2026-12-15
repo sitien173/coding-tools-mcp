@@ -39,7 +39,7 @@ Coding Tools MCP 是面向开发者的 **多工作区 AI 开发工作台与统�
 | 换一个 AI 客户端就要重装或重新配置 GitHub、数据库等 MCP | 外部 MCP 集中配置、统一管理，所有兼容客户端复用同一入口。 |
 | MCP 装得越多，工具列表越长，AI 选工具越来越困难 | 高频工具直接调用，低频工具按需检索；两种方式可以混合使用，减少无关工具占用上下文。 |
 | 对话过长或换模型后，AI 忘记已完成事项和下一步 | 将进度、决策和验证证据保存到项目，按需恢复和搜索，而不是依赖某个聊天平台的历史。 |
-| AI 说“改好了”，但不知道改了什么、测试是否通过 | 通过 Git Diff、任务验收、Quality Gate 和调用记录检查实际成果。 |
+| AI 说“改好了”，但不知道改了什么、测试是否通过 | 通过 Git Diff、Quality Gate 和调用记录检查实际成果。 |
 | 想让网页 AI 或同事临时访问本地开发页面，每次都要手工配置穿透 | 授权后由 AI 自主管理临时 HTTP 预览，复用公网入口，自动到期回收。 |
 
 ## 30 秒看懂怎么用
@@ -92,11 +92,10 @@ Linux 支持独立的 x64 / ARM64 无头二进制、仓库自动发现、systemd
 ## 从需求到交付，跨会话持续开发
 
 <p align="center">
-  <img src="docs/images/mcp-workflow.svg" alt="目标规划、执行、质量验证和历史归档工作流" width="920">
+  <img src="docs/images/mcp-workflow.svg" alt="执行、质量验证和历史归档工作流" width="920">
 </p>
 
-- **小修改直接做，大任务先规划**：Direct / Plan / Goal 按复杂度选择，不强制所有开发任务走重型流程。
-- **交付可验证**：真实的文件变更、Git Diff、Quality Gate 执行证据与人工验收，避免把 AI 的完成声明当成实际结果。
+- **交付可验证**：真实的文件变更、Git Diff、Quality Gate 执行证据，避免把 AI 的完成声明当成实际结果。
 - **进度跟着项目走**：项目内 History 保存检查点、决策和下一步，换模型或新建对话也可恢复；只有 AI 实际调用历史工具时才会保存，不会在后台录制聊天。
 
 ## 从代码到可访问的预览
@@ -290,10 +289,10 @@ git_status
 | Git | `git_status`、`git_diff`、`git_log`、`git_show`、`git_blame` |
 | Workspace 路由 | `workspace_list`、`workspace_current`、`workspace_select`、`workspace_invoke` |
 | 运行时 | `server_info` |
-| 状态管理 | `history_manage`、`planning_manage`；Stable Tool API v2 继续提供聚合式生命周期接口 |
+| 状态管理 | `history_manage`、`task_manage`；Stable Tool API v2 继续提供聚合式生命周期接口 |
 | 上游 MCP 聚合 | 直出 `{alias}__{tool}` 或懒加载代理元工具 `mcp_upstream_list`、`mcp_upstream_tools`、`mcp_upstream_call` |
 
-聚合工具通过 `action` 参数完成生命周期操作，例如 `history_manage(action=search)` 或 `planning_manage(action=update_plan)`。这样新增生命周期行为时不需要持续扩大顶层 MCP Tool Schema；兼容 profile 仍可保留旧工具名。
+聚合工具通过 `action` 参数完成生命周期操作，例如 `history_manage(action=search)` 或 `task_manage(action=status)`。这样新增生命周期行为时不需要持续扩大顶层 MCP Tool Schema；兼容 profile 仍可保留旧工具名。
 
 长运行命令现在归属于 Workspace Runtime，而不是某一次 MCP transport 连接。`exec_command` 返回稳定 `command_id`，重新连接或从同一 Workspace 的另一运行入口仍可继续 `read_output` / `write_stdin` / `kill_session`；旧 `session_id` 参数继续兼容。stdout/stderr 在内存中保留固定预算的 Head + Tail 作为低延迟预览，同时完整原始输出会写入应用缓存目录；因此普通同步命令结束并从 SessionStore 回收后，稳定 `output_ref` 仍可分页读取中间内容。`read_output` 还支持 `query` / `regex` / `case_sensitive` 的受限日志搜索，完整日志不直接塞回模型上下文。
 
@@ -354,7 +353,7 @@ cd src-tauri && cargo test
 cd src-tauri && cargo clippy --all-targets -- -D warnings
 ```
 
-`npm run test:workspace` 专门运行真实 Workspace 生命周期回归，包括旧/损坏 Planning、Plan/Goal 门禁、History/Harness 内部状态和真实外部修改检测。`npm run test:release` 是本地发布前的统一 dogfood 入口，会串联版本检查、前端检查/构建和全部 Rust test targets。
+`npm run test:workspace` 专门运行真实 Workspace 生命周期回归，包括跨上下文共享命令会话和有界命令输出。`npm run test:release` 是本地发布前的统一 dogfood 入口，会串联版本检查、前端检查/构建和全部 Rust test targets。
 
 Windows 也可以双击 `dev-desktop.cmd`。不要只用 `npm run dev` 验证桌面应用，它只启动 Vite，不会启动 Tauri 外壳。
 
@@ -364,7 +363,7 @@ Windows 也可以双击 `dev-desktop.cmd`。不要只用 `npm run dev` 验证桌
 | --- | --- |
 | `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | 零 GTK 无头守护进程 `serve`、工作区自动发现与 `systemd` 服务管理 CLI |
 | `scripts/install-linux.sh` | Linux 无头版一键安装、升级、systemd 集成与卸载脚本 |
-| `src-tauri/src/tools/` | 统一 Tool 内核、Schema、Policy、文件/Git/Exec/History/Planning/Skill |
+| `src-tauri/src/tools/` | 统一 Tool 内核、Schema、Policy、文件/Git/Exec/History/Skill |
 | `src-tauri/src/mcp/` | Global MCP Streamable HTTP 服务、OAuth/Review 路由与 `mcp-stdio` 无头桥接 |
 | `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | 全局 MCP 聚合引擎（Stdio / Streamable HTTP / Legacy SSE 客户端、直出/代理混合网关、客户端扫描与「聚合并替换」无损接管/备份还原） |
 | `src-tauri/src/tool_audit/` & `tool_audit.rs` | 工具调用隐私安全审计、日期分区 JSONL 存储与过期轮转 |

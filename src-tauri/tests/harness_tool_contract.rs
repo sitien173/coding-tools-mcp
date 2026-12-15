@@ -30,75 +30,6 @@ fn 无任务时仍可执行_dry_run_预检() {
 }
 
 #[test]
-fn planning状态更新后正常执行不应被误判为外部变化() {
-    let temp = tempfile::tempdir().expect("创建临时目录");
-    let workspace = temp.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("创建工作区");
-    fs::write(workspace.join("README.md"), "初始内容\n").expect("写入文件");
-    let ctx =
-        ToolContext::for_test(workspace.clone(), temp.path().join("harness")).expect("创建上下文");
-    let started = call_tool(
-        &ctx,
-        "start_task",
-        &json!({"objective": "检查 Harness 自身状态写入"}),
-    );
-    assert_eq!(started["ok"], true);
-    let task_id = started["task"]["id"].as_str().expect("任务 ID");
-
-    let goal = call_tool(
-        &ctx,
-        "create_goal",
-        &json!({
-            "title": "Harness regression",
-            "objective": "验证 Planning 自写不会使 Harness baseline 失效"
-        }),
-    );
-    assert_eq!(goal["ok"], true);
-
-    ctx.harness
-        .check_baseline(task_id)
-        .expect("Planning 状态更新不应被 Harness 当成外部文件变化");
-
-    let result = call_tool(
-        &ctx,
-        "exec_command",
-        &json!({"cmd": "git status", "filesystem_scope": "workspace"}),
-    );
-
-    assert_ne!(result["error"]["code"], "FILE_CHANGED_EXTERNALLY");
-}
-
-#[test]
-fn 默认history写入不应使harness基线失效() {
-    let temp = tempfile::tempdir().expect("创建临时目录");
-    let workspace = temp.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("创建工作区");
-    fs::write(workspace.join("README.md"), "初始内容\n").expect("写入文件");
-    let ctx =
-        ToolContext::for_test(workspace.clone(), temp.path().join("harness")).expect("创建上下文");
-    let started = call_tool(
-        &ctx,
-        "start_task",
-        &json!({"objective": "检查 history 写入"}),
-    );
-    assert_eq!(started["ok"], true);
-    let task_id = started["task"]["id"].as_str().expect("任务 ID");
-
-    let history = call_tool(
-        &ctx,
-        "history_session_bootstrap",
-        &json!({
-            "initial_user_input": "测试 history baseline",
-            "session_key": "harness-history-regression"
-        }),
-    );
-    assert_eq!(history["ok"], true);
-
-    ctx.harness
-        .check_baseline(task_id)
-        .expect("默认 history archive 属于 MCP 管理元数据，不应使 Harness baseline 失效");
-}
-#[test]
 fn codex_patch格式支持新增文件dry_run和实际应用() {
     let temp = tempfile::tempdir().expect("创建临时目录");
     let workspace = temp.path().join("workspace");
@@ -182,7 +113,6 @@ fn 无任务时_exec_command不返回任务门禁错误() {
     assert_ne!(result["error"]["code"], "TASK_STATE_REQUIRED");
     assert_eq!(result["harness_mode"], "standalone");
     assert_eq!(result["execution_mode"], "direct");
-    assert_eq!(result["task_required"], false);
     assert_eq!(result["command"], "git status");
     assert_eq!(result["status"], "exited");
     assert!(result["exit_code"].is_i64() || result["exit_code"].is_u64());
@@ -210,7 +140,6 @@ fn 无任务时_exec错误不应建议启动任务() {
     );
 
     assert_eq!(result["harness_mode"], "standalone");
-    assert_eq!(result["task_required"], false);
     assert_eq!(result["next_actions"], json!([]));
     assert!(result["recovery_hint"].is_string());
     if let Some(actions) = result["harness"]["next_actions"].as_array() {
@@ -234,91 +163,22 @@ fn workspace_allows_exec_during_transition() {
 }
 
 #[test]
-fn harness_tools_support_task_lifecycle() {
-    let temp = tempfile::tempdir().expect("创建临时目录");
-    let workspace = temp.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("创建工作区");
-    fs::write(workspace.join("README.md"), "初始内容\n").expect("写入文件");
-    let ctx = ToolContext::for_test(workspace, temp.path().join("harness")).expect("创建上下文");
-
-    let started = call_tool(
-        &ctx,
-        "start_task",
-        &json!({"objective": "补齐 Harness 状态"}),
-    );
-    assert_eq!(started["ok"], true);
-    let task_id = started["task"]["id"].as_str().expect("任务 ID");
-
-    let updated = call_tool(
-        &ctx,
-        "update_task",
-        &json!({"task_id": task_id, "pending_steps": ["接入门禁"]}),
-    );
-    assert_eq!(updated["ok"], true);
-    let context = call_tool(&ctx, "task_context", &json!({}));
-    assert_eq!(context["ok"], true);
-    assert_eq!(context["task"]["id"], task_id);
-    assert!(!context["events"].as_array().expect("事件").is_empty());
-
-    let finished = call_tool(
-        &ctx,
-        "finish_task",
-        &json!({"task_id": task_id, "allow_unverified": true}),
-    );
-    assert_eq!(finished["ok"], true);
-    assert_eq!(finished["task"]["status"], "completed_unverified");
-}
-
-#[test]
-fn 外部修改会在写工具执行前被拒绝() {
-    let temp = tempfile::tempdir().expect("创建临时目录");
-    let workspace = temp.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("创建工作区");
-    fs::write(workspace.join("README.md"), "初始内容\n").expect("写入文件");
-    let ctx =
-        ToolContext::for_test(workspace.clone(), temp.path().join("harness")).expect("创建上下文");
-    let started = call_tool(&ctx, "start_task", &json!({"objective": "检查外部变化"}));
-    let task_id = started["task"]["id"].as_str().expect("任务 ID");
-    fs::write(workspace.join("README.md"), "外部修改\n").expect("模拟外部修改");
-
-    let result = call_tool(
-        &ctx,
-        "exec_command",
-        &json!({"cmd": "git status", "filesystem_scope": "workspace"}),
-    );
-
-    assert_eq!(result["ok"], false);
-    assert_eq!(result["error"]["code"], "FILE_CHANGED_EXTERNALLY");
-    assert_eq!(
-        result["error"]["recovery"]["action"],
-        "review_external_changes"
-    );
-    assert_eq!(result["error"]["retryable"], true);
-    assert_eq!(
-        ctx.harness
-            .current_task()
-            .expect("读取任务")
-            .expect("活动任务")
-            .id,
-        task_id
-    );
-}
-
-#[test]
-fn 工具清单包含项目状态和任务上下文能力() {
+fn 工具清单包含项目状态和变更摘要能力() {
     let tools = coding_tools_mcp_desktop_lib::tools::list_tools_for_profile("advanced");
     let names = tools
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect::<Vec<_>>();
-    for expected in [
-        "project_state",
+    for expected in ["project_state", "change_summary"] {
+        assert!(names.contains(&expected), "缺少工具 {expected}");
+    }
+    for removed in [
         "start_task",
         "task_context",
         "list_task_events",
-        "change_summary",
+        "create_goal",
     ] {
-        assert!(names.contains(&expected), "缺少工具 {expected}");
+        assert!(!names.contains(&removed), "不应包含工具 {removed}");
     }
     assert!(!names.contains(&"undo_last_patch"));
 }

@@ -6,12 +6,9 @@ import BaseButton from "../ui/BaseButton.vue";
 import GlassCard from "../ui/GlassCard.vue";
 import { readWorkspaceLogs, type LogChunk } from "$lib/api/logs";
 import { t } from "$lib/i18n";
-import { useWorkspaceStatus } from "$lib/workspace-status-cache";
-import StatusPill from "../ui/StatusPill.vue";
 
 const props = defineProps<{ workspaceId: string }>();
 const router = useRouter();
-const { planning, query, refresh } = useWorkspaceStatus(() => props.workspaceId);
 const logs = ref<LogChunk[]>([]);
 const logsBusy = ref(false);
 const error = ref("");
@@ -40,31 +37,6 @@ onMounted(() => {
 
 <template>
   <div class="ui-stack">
-    <GlassCard v-if="planning?.execution.last_error || ['blocked', 'failed', 'error'].includes(planning?.execution.state ?? '')">
-      <div class="ui-section-heading">
-        <div>
-          <h2>{{ t("workspace.diagnostics.blockedTitle") }}</h2>
-          <p>{{ t("workspace.diagnostics.blockedDesc") }}</p>
-        </div>
-        <StatusPill :status="query.stale || query.error ? 'stale' : planning?.execution.state" />
-      </div>
-      <div class="ui-banner ui-banner--danger text-xs">
-        <p class="whitespace-pre-wrap break-words" role="alert">{{ planning?.execution.last_error || t("workspace.diagnostics.blockedFallback") }}</p>
-      </div>
-      <p v-if="query.error || query.stale" class="ui-muted mt-3">{{ query.error || t("workspace.diagnostics.staleCacheHint") }}</p>
-      <div class="ui-actions mt-4">
-        <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("workspace.diagnostics.refreshExecution") }}</BaseButton>
-        <BaseButton
-          v-if="planning?.execution.plan_id || planning?.execution.goal_id"
-          variant="ghost"
-          size="sm"
-          @click="router.push({ path: `/workspace/${workspaceId}/planning`, query: { item: planning?.execution.plan_id || planning?.execution.goal_id } })"
-        >
-          {{ t("workspace.diagnostics.viewLinkedTask") }}
-        </BaseButton>
-      </div>
-    </GlassCard>
-
     <GlassCard class="min-w-0">
       <div class="ui-section-heading flex-wrap">
         <div class="flex items-center gap-3">

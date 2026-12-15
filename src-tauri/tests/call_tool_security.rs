@@ -569,21 +569,6 @@ fn apply_patch_rejects_curdir_prefixed_git_and_github_paths() {
 }
 
 #[test]
-fn harness_store_rejects_path_traversal_task_id() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let store = coding_tools_mcp_desktop_lib::harness::HarnessStore::new(dir.path().to_path_buf())
-        .expect("harness store");
-    let err = store
-        .load_task("ws-1", "../escape")
-        .expect_err("path traversal task_id must be rejected");
-    assert_eq!(err.code(), "INVALID_ARGUMENT");
-    let ev_err = store
-        .list_events("ws-1", "../escape", 0, 10)
-        .expect_err("path traversal task_id in list_events must be rejected");
-    assert_eq!(ev_err.code(), "INVALID_ARGUMENT");
-}
-
-#[test]
 fn invalid_glob_returns_invalid_argument_error() {
     let fx = tiny_js_fixture();
     let ctx = ctx_for(&fx.root);

@@ -127,13 +127,3 @@ pub async fn set_last_workspace(app: AppHandle, id: String) -> AppResult<()> {
     .await
     .map_err(|err| AppError::Message(format!("更新最近工作区失败: {err}")))?
 }
-
-#[tauri::command]
-pub async fn get_last_workspace_id(app: AppHandle) -> AppResult<String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        app.state::<AppState>()
-            .with_settings(|store| Ok(store.data().last_workspace_id.clone()))
-    })
-    .await
-    .map_err(|err| AppError::Message(format!("读取最近工作区失败: {err}")))?
-}

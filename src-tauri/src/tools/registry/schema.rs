@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 pub fn input_schema(name: &str) -> Value {
     management_schema(name)
         .or_else(|| history_schema(name))
-        .or_else(|| planning_schema(name))
         .or_else(|| harness_schema(name))
         .or_else(|| file_schema(name))
         .or_else(|| exec_schema(name))
@@ -23,7 +22,6 @@ fn empty_object_schema() -> Value {
 fn management_schema(name: &str) -> Option<Value> {
     match name {
         "history_manage" => Some(history_manage_schema()),
-        "planning_manage" => Some(planning_manage_schema()),
         "task_manage" => Some(task_manage_schema()),
         "server_info" => Some(json!({
             "type": "object",
@@ -96,64 +94,18 @@ fn history_manage_schema() -> Value {
     })
 }
 
-fn planning_manage_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "action": { "type": "string", "enum": ["state", "create_goal", "update_goal", "create_plan", "update_plan", "request_goal_review", "request_plan_review"] },
-            "goal_id": { "type": "string", "minLength": 1 },
-            "plan_id": { "type": "string", "minLength": 1 },
-            "title": { "type": "string", "minLength": 1 },
-            "objective": { "type": "string", "minLength": 1 },
-            "success_criteria": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "constraints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "completed_criteria_ids": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "status": { "type": "string", "enum": ["draft", "active", "paused", "cancelled"] },
-            "focus": { "type": "boolean" },
-            "steps": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "step_updates": step_updates_schema(),
-            "summary": { "type": "string", "minLength": 1 }
-        },
-        "required": ["action"],
-        "additionalProperties": false
-    })
-}
-
 fn task_manage_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "action": { "type": "string", "enum": ["status", "operation_log", "project_state", "start", "update", "pause", "resume", "finish", "context", "events", "change_summary"] },
-            "task_id": { "type": "string", "minLength": 1 },
-            "objective": { "type": "string", "minLength": 1 },
-            "completed_steps": { "type": "array", "items": { "type": "string" } },
-            "pending_steps": { "type": "array", "items": { "type": "string" } },
-            "summary": { "type": "string" },
-            "allow_unverified": { "type": "boolean", "default": false },
+            "action": { "type": "string", "enum": ["status", "operation_log", "project_state", "change_summary"] },
             "cursor": { "type": "integer", "minimum": 0, "default": 0 },
             "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 },
             "max_files": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 200 },
-            "max_bytes": { "type": "integer", "minimum": 8192, "maximum": 131072, "default": 32768 },
             "change_id": { "type": "string" }
         },
         "required": ["action"],
         "additionalProperties": false
-    })
-}
-
-fn step_updates_schema() -> Value {
-    json!({
-        "type": "array",
-        "items": {
-            "type": "object",
-            "properties": {
-                "step_id": { "type": "string", "minLength": 1 },
-                "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "blocked", "skipped"] },
-                "notes": { "type": "string" }
-            },
-            "required": ["step_id", "status"],
-            "additionalProperties": false
-        }
     })
 }
 
@@ -230,78 +182,6 @@ fn history_schema(name: &str) -> Option<Value> {
     }
 }
 
-fn planning_schema(name: &str) -> Option<Value> {
-    match name {
-        "planning_state" => Some(empty_object_schema()),
-        "create_goal" => Some(json!({
-            "type": "object",
-            "properties": {
-                "title": { "type": "string", "minLength": 1 },
-                "objective": { "type": "string", "minLength": 1 },
-                "success_criteria": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-                "constraints": { "type": "array", "items": { "type": "string", "minLength": 1 } }
-            },
-            "required": ["title", "objective"],
-            "additionalProperties": false
-        })),
-        "update_goal" => Some(json!({
-            "type": "object",
-            "properties": {
-                "goal_id": { "type": "string", "minLength": 1 },
-                "title": { "type": "string", "minLength": 1 },
-                "objective": { "type": "string", "minLength": 1 },
-                "status": { "type": "string", "enum": ["active", "paused", "cancelled"] },
-                "constraints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-                "completed_criteria_ids": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-                "focus": { "type": "boolean" }
-            },
-            "required": ["goal_id"],
-            "additionalProperties": false
-        })),
-        "create_plan" => Some(json!({
-            "type": "object",
-            "properties": {
-                "goal_id": { "type": "string", "minLength": 1 },
-                "title": { "type": "string", "minLength": 1 },
-                "objective": { "type": "string", "minLength": 1 },
-                "steps": { "type": "array", "items": { "type": "string", "minLength": 1 } }
-            },
-            "required": ["title", "objective"],
-            "additionalProperties": false
-        })),
-        "update_plan" => Some(json!({
-            "type": "object",
-            "properties": {
-                "plan_id": { "type": "string", "minLength": 1 },
-                "status": { "type": "string", "enum": ["draft", "active", "paused", "cancelled"] },
-                "focus": { "type": "boolean" },
-                "step_updates": step_updates_schema()
-            },
-            "required": ["plan_id"],
-            "additionalProperties": false
-        })),
-        "request_goal_review" => Some(json!({
-            "type": "object",
-            "properties": {
-                "goal_id": { "type": "string", "minLength": 1 },
-                "summary": { "type": "string", "minLength": 1 }
-            },
-            "required": ["goal_id", "summary"],
-            "additionalProperties": false
-        })),
-        "request_plan_review" => Some(json!({
-            "type": "object",
-            "properties": {
-                "plan_id": { "type": "string", "minLength": 1 },
-                "summary": { "type": "string", "minLength": 1 }
-            },
-            "required": ["plan_id", "summary"],
-            "additionalProperties": false
-        })),
-        _ => None,
-    }
-}
-
 fn harness_schema(name: &str) -> Option<Value> {
     match name {
         "harness_status" | "exec_health_check" => Some(empty_object_schema()),
@@ -320,61 +200,10 @@ fn harness_schema(name: &str) -> Option<Value> {
             },
             "additionalProperties": false
         })),
-        "start_task" => Some(json!({
-            "type": "object",
-            "properties": {
-                "objective": { "type": "string", "minLength": 1 }
-            },
-            "required": ["objective"],
-            "additionalProperties": false
-        })),
-        "update_task" => Some(json!({
-            "type": "object",
-            "properties": {
-                "task_id": { "type": "string", "minLength": 1 },
-                "completed_steps": { "type": "array", "items": { "type": "string" } },
-                "pending_steps": { "type": "array", "items": { "type": "string" } }
-            },
-            "required": ["task_id"],
-            "additionalProperties": false
-        })),
-        "pause_task" | "resume_task" => Some(json!({
-            "type": "object",
-            "properties": { "task_id": { "type": "string", "minLength": 1 } },
-            "required": ["task_id"],
-            "additionalProperties": false
-        })),
-        "finish_task" => Some(json!({
-            "type": "object",
-            "properties": {
-                "task_id": { "type": "string", "minLength": 1 },
-                "summary": { "type": "string" },
-                "allow_unverified": { "type": "boolean", "default": false }
-            },
-            "required": ["task_id"],
-            "additionalProperties": false
-        })),
-        "task_context" => Some(json!({
-            "type": "object",
-            "properties": {
-                "task_id": { "type": "string" },
-                "max_bytes": { "type": "integer", "minimum": 8192, "maximum": 131072, "default": 32768 }
-            },
-            "additionalProperties": false
-        })),
-        "list_task_events" => Some(json!({
-            "type": "object",
-            "properties": {
-                "task_id": { "type": "string", "minLength": 1 },
-                "cursor": { "type": "integer", "minimum": 0, "default": 0 },
-                "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
-            },
-            "required": ["task_id"],
-            "additionalProperties": false
-        })),
         "change_summary" => Some(json!({
             "type": "object",
-            "properties": { "task_id": { "type": "string" }, "change_id": { "type": "string" } },
+            "properties": { "change_id": { "type": "string", "minLength": 1 } },
+            "required": ["change_id"],
             "additionalProperties": false
         })),
         _ => None,

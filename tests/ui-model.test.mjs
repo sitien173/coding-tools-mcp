@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRenderer, nextTick, ref } from "vue";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { taskFocus, planProgress, statusPresentation, connectionHealthPresentation, legacySettingsSection, WORKSPACE_NAV, SETTINGS_NAV } = await loadTs("src/lib/ui-model.ts");
+const { statusPresentation, connectionHealthPresentation, legacySettingsSection, WORKSPACE_NAV, SETTINGS_NAV } = await loadTs("src/lib/ui-model.ts");
 const { createResource } = await loadTs("src/lib/async-resource.ts");
 const { mergeOwnedChanges } = await loadTs("src/lib/runtime-settings-draft.ts");
 const { createWriteQueue } = await loadTs("src/lib/queued-writes.ts");
@@ -18,52 +18,6 @@ const defer = () => {
   });
   return { promise, resolve, reject };
 };
-
-test("计划作为当前任务标题，关联目标提供说明，执行步骤准确定位", () => {
-  const prevLocale = locale.value;
-  try {
-    setLocale("en");
-    const state = {
-      focus_goal_id: "g2",
-      focus_plan_id: "p",
-      goals: [{ id: "g", title: "所属目标" }, { id: "g2", title: "其他目标" }],
-      plans: [{ id: "p", goal_id: "g", title: "当前计划", steps: [{ id: "s", title: "正在执行", status: "in_progress" }] }],
-      execution: { step_id: "s" },
-    };
-    const focus = taskFocus(state);
-    assert.equal(focus.title, "当前计划");
-    assert.equal(focus.detail, "所属目标");
-    assert.equal(focus.step.id, "s");
-    assert.equal(taskFocus(null).title, "No current task");
-
-    setLocale("zh-CN");
-    assert.equal(taskFocus(null).title, "暂无当前任务");
-  } finally {
-    setLocale(prevLocale);
-  }
-});
-
-test("完成与跳过分别计数，零步骤不伪造进度", () => {
-  const prevLocale = locale.value;
-  try {
-    setLocale("en");
-    assert.deepEqual(
-      planProgress({ steps: [{ status: "completed" }, { status: "skipped" }, { status: "pending" }, { status: "in_progress" }] }),
-      { completed: 1, skipped: 1, total: 4, percent: 50, label: "Done 2/4 · Completed 1 · Skipped 1" },
-    );
-    assert.equal(planProgress(null).percent, 0);
-    assert.equal(planProgress({ steps: [] }).label, "No steps defined");
-
-    setLocale("zh-CN");
-    assert.deepEqual(
-      planProgress({ steps: [{ status: "completed" }, { status: "skipped" }, { status: "pending" }, { status: "in_progress" }] }),
-      { completed: 1, skipped: 1, total: 4, percent: 50, label: "已处理 2/4 · 完成 1 · 跳过 1" },
-    );
-    assert.equal(planProgress({ steps: [] }).label, "未定义步骤");
-  } finally {
-    setLocale(prevLocale);
-  }
-});
 
 test("未知状态保持中性，执行中与待验收和完成分别表达", () => {
   const prevLocale = locale.value;
@@ -87,14 +41,14 @@ test("未知状态保持中性，执行中与待验收和完成分别表达", ()
   }
 });
 
-test("旧设置入口映射到唯一管理位置，导航具有完整六页与五分类", () => {
+test("旧设置入口映射到唯一管理位置，导航具有完整五页与五分类", () => {
   assert.deepEqual(legacySettingsSection("keys"), { section: "connection", panel: "keys" });
   for (const path of ["gateway", "frp"]) {
     assert.equal(legacySettingsSection(path).section, "connection");
   }
   assert.deepEqual(legacySettingsSection("software"), { section: "tools", panel: "software" });
   assert.equal(legacySettingsSection("general"), null);
-  assert.equal(new Set(WORKSPACE_NAV.map((x) => x.value)).size, 6);
+  assert.equal(new Set(WORKSPACE_NAV.map((x) => x.value)).size, 5);
   assert.equal(SETTINGS_NAV.length, 5);
 });
 
@@ -249,20 +203,6 @@ test("草稿保护支持取消、失败保留、保存并离开与放弃；卸�
   } finally {
     setLocale(prevLocale);
   }
-});
-
-test("无明确目标关联时不猜测关系，其他计划的执行步骤不作为当前步骤", () => {
-  const state = {
-    focus_goal_id: "other",
-    focus_plan_id: "p",
-    goals: [{ id: "other", title: "其他目标" }],
-    plans: [{ id: "p", goal_id: null, title: "独立计划", objective: "独立工作", steps: [{ id: "shared-id", title: "未开始", status: "pending" }] }],
-    execution: { plan_id: "different", step_id: "shared-id" },
-  };
-  const focus = taskFocus(state);
-  assert.equal(focus.goal, null);
-  assert.equal(focus.detail, "独立工作");
-  assert.equal(focus.step, null);
 });
 
 test("公网未启用和连接未检查保持中性，不表达为连接正常", () => {

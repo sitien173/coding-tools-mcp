@@ -238,12 +238,8 @@ fn core_profile_keeps_the_default_capabilities_and_adds_history_tools() {
     assert!(names.contains("history_session_validate"));
     assert!(names.contains("history_session_search"));
     assert!(names.contains("history_session_read"));
-    assert!(names.contains("planning_state"));
-    assert!(names.contains("create_goal"));
-    assert!(names.contains("update_goal"));
-    assert!(names.contains("create_plan"));
-    assert!(names.contains("update_plan"));
-    assert!(!names.contains("set_planning_mode"));
+    assert!(!names.contains("planning_state"));
+    assert!(!names.contains("create_goal"));
     assert!(!names.contains("harness_status"));
     assert!(!names.contains("start_task"));
 }
@@ -275,7 +271,6 @@ fn native_diagnostics_support_pwd_and_ls_without_a_shell() {
         .contains("tiny-js-project"));
     assert_eq!(pwd["execution_mode"], "native_builtin");
     assert_eq!(pwd["harness_mode"], "standalone");
-    assert_eq!(pwd["task_required"], false);
     assert_eq!(pwd["command_runner"], "native_builtin");
     assert_eq!(pwd["status"], "exited");
     assert_eq!(pwd["exit_code"], 0);
@@ -306,7 +301,6 @@ fn direct_exec_uses_the_same_result_contract() {
     assert_eq!(payload["command"], format!("{TEST_PYTHON} --version"));
     assert_eq!(payload["execution_mode"], "direct");
     assert_eq!(payload["harness_mode"], "standalone");
-    assert_eq!(payload["task_required"], false);
     assert_eq!(payload["status"], "exited");
     assert_eq!(payload["exit_code"], 0);
     assert!(payload["stdout"].is_string());

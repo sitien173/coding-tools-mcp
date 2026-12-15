@@ -125,37 +125,6 @@ fn recovery_contract_value(code: &str, category: &str, retryable: bool, details:
         .map(str::to_string);
 
     let (action, default_instruction, retry_when): (&str, &str, Option<&str>) = match code {
-        "PLAN_MODE_READ_ONLY" => (
-            "switch_planning_mode",
-            "Use read/planning tools, or switch the workspace to Goal/Direct mode before retrying project mutation.",
-            Some("after the workspace planning mode changes to Goal or Direct"),
-        ),
-        "GOAL_CONTEXT_REQUIRED" | "GOAL_CONTEXT_INVALID" | "GOAL_NOT_ACTIVE"
-        | "PLAN_CONTEXT_INVALID" | "PLAN_GOAL_MISMATCH" | "PLAN_NOT_EXECUTABLE" => (
-            "fix_planning_context",
-            "Select or reactivate a compatible Goal/Plan before retrying project mutation.",
-            Some("after an active compatible Goal/Plan is focused"),
-        ),
-        "PLANNING_STATE_UNAVAILABLE" => (
-            "repair_or_reset_planning_state",
-            "Repair or reset the project planning state before retrying protected mutations.",
-            Some("after .coding-tools/planning/state.json is readable again"),
-        ),
-        "FILE_CHANGED_EXTERNALLY" => (
-            "review_external_changes",
-            "Review the external workspace changes and refresh or restart the Harness task baseline before continuing.",
-            Some("after the external changes are reviewed and the Harness baseline is refreshed"),
-        ),
-        "BASELINE_STALE" => (
-            "refresh_harness_baseline",
-            "Refresh or restart the Harness task after reviewing the branch/HEAD change.",
-            Some("after the Harness baseline matches the current branch and HEAD"),
-        ),
-        "TASK_ALREADY_ACTIVE" => (
-            "reuse_or_finish_active_task",
-            "Reuse, pause, or finish the active Harness task instead of starting a duplicate task.",
-            Some("after the active task is reused or finished"),
-        ),
         "HIGH_RISK_TEMPORARY_AUTHORIZATION_REQUIRED" => (
             "local_owner_authorization",
             "Ask the target device owner to enable temporary high-risk command authorization locally. MCP cannot grant it.",

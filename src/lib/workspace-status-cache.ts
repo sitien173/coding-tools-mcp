@@ -1,6 +1,5 @@
 import { computed, shallowReactive, shallowRef, watch, type Ref, type ShallowRef } from "vue";
 import { createResource, type ResourceState } from "./async-resource";
-import { getPlanningState, type PlanningStateDto } from "$lib/api/planning";
 import {
   detectInstalledIdes,
   getGlobalMcpOverview,
@@ -16,19 +15,18 @@ import {
 
 /**
  * Git status starts several OS processes per repository, so it uses a longer TTL
- * than lightweight planning/global reads.
+ * than lightweight global reads.
  */
 export const WORKSPACE_STATUS_TTL_MS = {
   git: 15_000,
-  planning: 6_000,
   activity: 10_000,
   reviews: 6_000,
   global: 6_000,
   ides: 60_000,
 } as const;
 
-type WorkspaceResourceKind = "git" | "planning" | "activity" | "reviews";
-const WORKSPACE_RESOURCE_KINDS: readonly WorkspaceResourceKind[] = ["git", "planning", "activity", "reviews"];
+type WorkspaceResourceKind = "git" | "activity" | "reviews";
+const WORKSPACE_RESOURCE_KINDS: readonly WorkspaceResourceKind[] = ["git", "activity", "reviews"];
 
 const EMPTY_RESOURCE_STATE = Object.freeze({
   value: null,
@@ -46,7 +44,7 @@ function ttlForKey(key: string): number {
   if (key.startsWith("activity:")) return WORKSPACE_STATUS_TTL_MS.activity;
   if (key.startsWith("reviews:")) return WORKSPACE_STATUS_TTL_MS.reviews;
   if (key === "ides") return WORKSPACE_STATUS_TTL_MS.ides;
-  return WORKSPACE_STATUS_TTL_MS.planning;
+  return WORKSPACE_STATUS_TTL_MS.global;
 }
 
 function syncSlot(key: string, state: ResourceState<unknown>) {
@@ -84,7 +82,7 @@ function readResourceState(key: string) {
   return { ...snapshot, stale: entry ? entry.stale() : false };
 }
 
-export function workspaceResourceState(workspaceId: string, kind: WorkspaceResourceKind = "planning") {
+export function workspaceResourceState(workspaceId: string, kind: WorkspaceResourceKind) {
   return readResourceState(`${kind}:${workspaceId}`);
 }
 
@@ -97,21 +95,6 @@ export function getCachedWorkspaceGitSummary(id: string, force = false) {
 
 export function peekCachedWorkspaceGitSummary(id: string) {
   return peekValue<WorkspaceGitSummaryDto>(`git:${id}`);
-}
-
-export function getCachedPlanningState(id: string, force = false) {
-  return ensureResource<PlanningStateDto>(`planning:${id}`, WORKSPACE_STATUS_TTL_MS.planning).get(
-    () => getPlanningState(id),
-    force,
-  );
-}
-
-export function peekCachedPlanningState(id: string) {
-  return peekValue<PlanningStateDto>(`planning:${id}`);
-}
-
-export function setCachedPlanningState(id: string, value: PlanningStateDto) {
-  ensureResource<PlanningStateDto>(`planning:${id}`, WORKSPACE_STATUS_TTL_MS.planning).set(value);
 }
 
 export function getCachedWorkspaceActivityMetrics(id: string, force = false) {
@@ -179,18 +162,14 @@ export function useWorkspaceStatus(id: Ref<string> | (() => string), options: { 
   watch(read, value => {
     if (!value) return;
     // Errors are captured into each resource's reactive state.error for UI display.
-    void getCachedPlanningState(value).catch(() => undefined);
     if (options.git) void getCachedWorkspaceGitSummary(value).catch(() => undefined);
     if (options.global) void getCachedGlobalMcpOverview().catch(() => undefined);
   }, { immediate: true });
   return {
-    planning: computed(() => peekCachedPlanningState(read())),
     git: computed(() => peekCachedWorkspaceGitSummary(read())),
-    query: computed(() => workspaceResourceState(read())),
     gitQuery: computed(() => workspaceResourceState(read(), "git")),
     refresh: () =>
       Promise.allSettled([
-        getCachedPlanningState(read(), true),
         ...(options.git ? [getCachedWorkspaceGitSummary(read(), true)] : []),
         ...(options.global ? [getCachedGlobalMcpOverview(true)] : []),
       ]),

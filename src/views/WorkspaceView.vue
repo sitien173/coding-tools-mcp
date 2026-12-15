@@ -10,7 +10,6 @@ import {
   GitPullRequestDraft,
   History,
   LayoutDashboard,
-  ListTodo,
   RotateCw,
   TerminalSquare,
 } from "@lucide/vue";
@@ -45,7 +44,6 @@ import { workspaceNavigationGroups, type WorkspaceSubNavItem } from "$lib/global
 import { t } from "$lib/i18n";
 import type { WorkspaceProfile } from "$lib/types";
 
-const WorkspacePlanning = defineAsyncComponent(() => import("../components/workspace/WorkspacePlanning.vue"));
 const WorkspaceChanges = defineAsyncComponent(() => import("../components/workspace/WorkspaceChanges.vue"));
 const HistoryContextPanel = defineAsyncComponent(() => import("../components/workspace/HistoryContextPanel.vue"));
 const WorkspaceDiagnostics = defineAsyncComponent(() => import("../components/workspace/WorkspaceDiagnostics.vue"));
@@ -94,8 +92,6 @@ function selectSubItem(item: WorkspaceSubNavItem) {
 
 function subItemIcon(id: string) {
   switch (id) {
-    case "planning":
-      return ListTodo;
     case "changes":
       return GitPullRequestDraft;
     case "history":
@@ -311,11 +307,6 @@ onBeforeUnmount(() => {
               v-if="activeTab === 'overview'"
               :workspace-id="workspaceId"
               :profile="profile"
-              @navigate="navigate"
-            />
-            <WorkspacePlanning
-              v-else-if="activeTab === 'planning'"
-              :workspace-id="workspaceId"
               @navigate="navigate"
             />
             <WorkspaceChanges v-else-if="activeTab === 'changes'" :workspace-id="workspaceId" />

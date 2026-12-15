@@ -20,7 +20,6 @@ const emit = defineEmits<{
 }>();
 
 const modules = computed<Array<[DashboardModuleId, string, string]>>(() => [
-  ["focus", t("dashboard.prefs.moduleFocusTitle"), t("dashboard.prefs.moduleFocusDesc")],
   ["workspaces", t("dashboard.prefs.moduleWorkspacesTitle"), t("dashboard.prefs.moduleWorkspacesDesc")],
   ["activity", t("dashboard.prefs.moduleActivityTitle"), t("dashboard.prefs.moduleActivityDesc")],
   ["usage", t("dashboard.prefs.moduleUsageTitle"), t("dashboard.prefs.moduleUsageDesc")],

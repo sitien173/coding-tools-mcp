@@ -469,7 +469,6 @@ fn bootstrap_with_workspace_id_returns_full_document() {
             "instructions",
             "skills",
             "tools",
-            "planning",
             "history"
         ]
     );

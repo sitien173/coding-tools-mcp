@@ -62,20 +62,12 @@ pub const CORE_TOOLS: &[&str] = &[
     "server_info",
     "change_review",
     "history_manage",
-    "planning_manage",
     "task_manage",
     "history_session_bootstrap",
     "history_session_checkpoint",
     "history_session_validate",
     "history_session_search",
     "history_session_read",
-    "planning_state",
-    "create_goal",
-    "update_goal",
-    "create_plan",
-    "update_plan",
-    "request_goal_review",
-    "request_plan_review",
     "capability_health_check",
     "check_exec_environment",
     "get_default_cwd",
@@ -107,7 +99,6 @@ pub const COMPACT_TOOLS: &[&str] = &[
     "server_info",
     "change_review",
     "history_manage",
-    "planning_manage",
     "get_skill",
     "read_file",
     "list_dir",
@@ -131,7 +122,6 @@ pub const COMPACT_TOOLS: &[&str] = &[
 pub const CORE_READ_ONLY_TOOLS: &[&str] = &[
     "server_info",
     "change_review",
-    "planning_state",
     "check_exec_environment",
     "get_default_cwd",
     "list_skills",
@@ -215,9 +205,6 @@ fn compact_description<'a>(name: &str, fallback: &'a str) -> &'a str {
             "Create a frozen Workspace or Session aggregate diff and return a remote review_url."
         }
         "history_manage" => "Manage project history through one stable action-based API.",
-        "planning_manage" => {
-            "Manage Goal and Plan state through one stable action-based API. Goal/Plan writes remain allowed in Plan mode."
-        }
         "read_file" => "Read a bounded UTF-8 text range from a workspace file.",
         "search_text" | "grep_text" => "Search workspace text with bounded previews.",
         "apply_patch" => "Apply a workspace patch and return a change summary.",

@@ -7,7 +7,6 @@
         "src/App.vue",
         "src/components/audit/AuditFilterBar.vue",
         "src/components/audit/AuditOverviewAndRetention.vue",
-        "src/components/dashboard/DashboardFocusPane.vue",
         "src/components/dashboard/DashboardWorkspacesPane.vue",
         "src/components/dashboard/QuickStartGuide.vue",
         "src/components/dashboard/WelcomeGuide.vue",
@@ -40,7 +39,7 @@
         "src/views/ToolAuditView.vue",
         "src/views/WorkspaceView.vue"
       ],
-      "count": 35
+      "count": 34
     },
     {
       "name": "ConfirmDialog",
@@ -56,20 +55,18 @@
       "name": "EmptyState",
       "path": "src/components/ui/EmptyState.vue",
       "consumers": [
-        "src/components/dashboard/DashboardFocusPane.vue",
         "src/components/dashboard/DashboardWorkspacesPane.vue",
         "src/components/settings/UpstreamServerListCard.vue",
         "src/views/ComponentGalleryView.vue",
         "src/views/DashboardView.vue"
       ],
-      "count": 5
+      "count": 4
     },
     {
       "name": "GlassCard",
       "path": "src/components/ui/GlassCard.vue",
       "consumers": [
         "src/components/audit/AuditOverviewAndRetention.vue",
-        "src/components/dashboard/DashboardFocusPane.vue",
         "src/components/dashboard/DashboardUsagePane.vue",
         "src/components/dashboard/DashboardWorkspacesPane.vue",
         "src/components/dashboard/QuickStartGuide.vue",
@@ -92,7 +89,7 @@
         "src/views/ToolAuditView.vue",
         "src/views/WorkspaceView.vue"
       ],
-      "count": 23
+      "count": 22
     },
     {
       "name": "ModalDialog",
@@ -178,15 +175,13 @@
       "name": "StatusPill",
       "path": "src/components/ui/StatusPill.vue",
       "consumers": [
-        "src/components/dashboard/DashboardFocusPane.vue",
-        "src/components/dashboard/DashboardWorkspacesPane.vue",
         "src/components/settings/GatewayHealthCard.vue",
         "src/components/settings/GatewayTunnelConfigCard.vue",
         "src/components/settings/UpstreamServerListCard.vue",
         "src/views/ComponentGalleryView.vue",
         "src/views/settings/GatewaySettingsView.vue"
       ],
-      "count": 7
+      "count": 5
     },
     {
       "name": "TextAreaField",

@@ -39,7 +39,7 @@ This community-maintained downstream originates from [Coding Tools MCP by xyTom]
 | Each AI client needs another copy of your GitHub, database or other MCP configuration | Configure external MCP servers centrally and reuse the same gateway across compatible clients. |
 | Too many MCP tools make discovery and context management difficult | Expose frequent tools directly and discover the rest on demand, with hybrid direct and lazy proxy modes. |
 | Long chats or model switches lose decisions and progress | Store checkpoints and evidence in the project, with searchable, on-demand context recovery. |
-| An AI claims a task is done, but you cannot tell what changed or whether tests ran | Inspect real Git diffs, quality-gate evidence, task acceptance and audit records. |
+| An AI claims a task is done, but you cannot tell what changed or whether tests ran | Inspect real Git diffs, quality-gate evidence and audit records. |
 | Sharing a local development page requires manual tunnel configuration | After approval, AI manages temporary HTTP previews through the existing public gateway, with automatic expiry. |
 
 ## Understand the workflow in 30 seconds
@@ -92,11 +92,10 @@ Ordinary one-click connection only adds Coding Tools MCP. To consolidate existin
 ## From intent to delivery, across conversations
 
 <p align="center">
-  <img src="docs/images/mcp-workflow.svg" alt="Goal planning, execution, verification and history workflow" width="920">
+  <img src="docs/images/mcp-workflow.svg" alt="Execution, verification and history workflow" width="920">
 </p>
 
-- **Match the workflow to the task:** Direct, Plan and Goal modes let small changes stay simple while larger work can use structured plans and acceptance criteria.
-- **Verify delivery:** Inspect actual file changes, Git diffs, Quality Gate evidence and human acceptance instead of trusting a completion claim.
+- **Verify delivery:** Inspect actual file changes, Git diffs, Quality Gate evidence instead of trusting a completion claim.
 - **Keep progress with the project:** Project-local History stores checkpoints, decisions and next steps for recovery in a new chat or model. History requires actual AI tool calls; it does not record chats in the background.
 
 ## From code to a shareable preview
@@ -280,10 +279,10 @@ The default `compact` profile provides a stable, composable development tool set
 | Git | `git_status`, `git_diff`, `git_log`, `git_show`, `git_blame` |
 | Workspace routing | `workspace_list`, `workspace_current`, `workspace_select`, `workspace_invoke` |
 | Runtime | `server_info` |
-| State management | `history_manage`, `planning_manage`; Stable Tool API v2 continues to provide aggregate lifecycle interfaces |
+| State management | `history_manage`, `task_manage`; Stable Tool API v2 continues to provide aggregate lifecycle interfaces |
 | Upstream MCP Hub | Direct `{alias}__{tool}` or lazy proxy meta-tools `mcp_upstream_list`, `mcp_upstream_tools`, `mcp_upstream_call` |
 
-Aggregate tools use an `action` field, for example `history_manage(action=search)` or `planning_manage(action=update_plan)`. This keeps the top-level MCP schema stable as lifecycle behavior grows while compatibility profiles can retain legacy tool names.
+Aggregate tools use an `action` field, for example `history_manage(action=search)` or `task_manage(action=status)`. This keeps the top-level MCP schema stable as lifecycle behavior grows while compatibility profiles can retain legacy tool names.
 
 Long-running commands are owned by the Workspace Runtime rather than one MCP transport connection. `exec_command` returns a stable `command_id`, so reconnecting or using another runtime entry point for the same Workspace can continue with `read_output`, `write_stdin`, or `kill_session`; legacy `session_id` arguments remain supported. stdout and stderr keep a bounded in-memory head and tail for low-latency previews while the complete raw streams are appended to the application cache. A stable `output_ref` therefore remains pageable after a normal synchronous command has completed and its SessionStore entry has been reclaimed. `read_output` also supports bounded `query` / `regex` / `case_sensitive` searches without injecting the entire raw log into model context.
 
@@ -344,7 +343,7 @@ cd src-tauri && cargo test
 cd src-tauri && cargo clippy --all-targets -- -D warnings
 ```
 
-`npm run test:workspace` runs the real Workspace lifecycle regression suite, including legacy/corrupt Planning, Plan/Goal gates, managed History/Harness state, and real external-change detection. `npm run test:release` is the local pre-release dogfood entry point and runs version checks, frontend checks/build, and every Rust test target.
+`npm run test:workspace` runs the real Workspace lifecycle regression suite, including command sessions shared across contexts and bounded command output. `npm run test:release` is the local pre-release dogfood entry point and runs version checks, frontend checks/build, and every Rust test target.
 
 On Windows, you can also run `dev-desktop.cmd`. Do not use `npm run dev` alone to validate the desktop application; it starts Vite without the Tauri shell.
 
@@ -354,7 +353,7 @@ On Windows, you can also run `dev-desktop.cmd`. Do not use `npm run dev` alone t
 | --- | --- |
 | `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | Zero-GTK headless daemon (`serve`), `.git` auto-discovery, and `systemd` CLI |
 | `scripts/install-linux.sh` | One-line Linux headless installer, in-place upgrader, systemd integration, and uninstaller |
-| `src-tauri/src/tools/` | Shared file, Patch, Exec, Git, Planning, History, and Skill tool kernel |
+| `src-tauri/src/tools/` | Shared file, Patch, Exec, Git, History, and Skill tool kernel |
 | `src-tauri/src/mcp/` | Global MCP Streamable HTTP server, OAuth/Review routes, and `mcp-stdio` bridge |
 | `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | Global MCP aggregation hub (Stdio / Streamable HTTP / Legacy SSE clients, Direct/Proxy hybrid gateway, 7-client scanner & Aggregate & Replace takeover/backup/restore) |
 | `src-tauri/src/tool_audit/` & `tool_audit.rs` | Privacy-safe tool-call auditing, daily JSONL storage, and retention rotation |

@@ -18,7 +18,7 @@ import { t } from "$lib/i18n";
 
 const text = ref(t("gallery.sample.draft"));
 const option = ref("one");
-const mode = ref("direct");
+const mode = ref("day");
 const on = ref(true);
 const modal = ref(false);
 </script>
@@ -93,9 +93,9 @@ const modal = ref(false);
             <SegmentedControl
               v-model="mode"
               :items="[
-                { value: 'direct', label: t('gallery.forms.segDirect') },
-                { value: 'plan', label: t('gallery.forms.segPlan') },
-                { value: 'goal', label: t('gallery.forms.segGoal') },
+                { value: 'day', label: t('gallery.forms.segDay') },
+                { value: 'week', label: t('gallery.forms.segWeek') },
+                { value: 'month', label: t('gallery.forms.segMonth') },
               ]"
             />
           </div>

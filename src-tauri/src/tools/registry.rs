@@ -22,12 +22,6 @@ pub struct ToolDefinition {
     pub open_world: bool,
 }
 
-impl ToolDefinition {
-    pub fn is_mutating(self) -> bool {
-        !self.read_only || matches!(self.name, "set_default_cwd")
-    }
-}
-
 macro_rules! tool_definitions {
     ($(($name:expr, $title:expr, $description:expr, $read_only:expr, $destructive:expr, $open_world:expr,)),* $(,)?) => {
         &[
@@ -47,7 +41,7 @@ pub const P0_TOOLS: &[ToolDefinition] = tool_definitions![
     (
         "harness_status",
         "Harness status",
-        "Return durable task, workspace, capability, and recovery status.",
+        "Return workspace, capability, and recovery status.",
         true,
         false,
         false,
@@ -55,7 +49,7 @@ pub const P0_TOOLS: &[ToolDefinition] = tool_definitions![
     (
         "operation_log",
         "Operation log",
-        "Return Workspace-level operation history independent of Task state.",
+        "Return Workspace-level operation history.",
         true,
         false,
         false,
@@ -84,19 +78,12 @@ pub const P0_TOOLS: &[ToolDefinition] = tool_definitions![
         false,
         false,
     ),
-    (
-        "planning_manage",
-        "Planning manager",
-        "Stable Tool API v2 entry point for Goal and Plan state, lifecycle updates, and review requests.",
-        false,
-        false,
-        false,
-    ),
+
     (
         "task_manage",
         "Task manager",
-        "Stable Tool API v2 entry point for durable task state, lifecycle, events, and change summaries.",
-        false,
+        "Stable Tool API v2 entry point for workspace status, operation log, project state, and change summaries.",
+        true,
         false,
         false,
     ),
@@ -140,14 +127,7 @@ pub const P0_TOOLS: &[ToolDefinition] = tool_definitions![
         false,
         false,
     ),
-    (
-        "planning_state",
-        "Planning state",
-        "Return project-local Goal and Plan state stored inside the configured workspace.",
-        true,
-        false,
-        false,
-    ),
+
     (
         "capability_health_check",
         "Capability health check",
@@ -156,122 +136,31 @@ pub const P0_TOOLS: &[ToolDefinition] = tool_definitions![
         false,
         false,
     ),
-    (
-        "create_goal",
-        "Create goal",
-        "AI conversation workflow: create and focus a durable project Goal when the user's request benefits from an explicit objective, success criteria, and constraints. No pre-approval is required.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "update_goal",
-        "Update goal",
-        "Update Goal status, focus, constraints, or completed success criteria.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "create_plan",
-        "Create plan",
-        "AI conversation workflow: create, activate, and focus a durable project Plan, optionally linked to a Goal. This planning-metadata write is allowed in Plan mode; no pre-approval is required.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "update_plan",
-        "Update plan",
-        "Update Plan status, focus, and individual step progress. This planning-metadata write is allowed in Plan mode.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "request_goal_review",
-        "Request goal review",
-        "Submit a completed Goal to the desktop app for human acceptance. This does not archive the Goal; only the human UI can accept and archive it.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "request_plan_review",
-        "Request plan review",
-        "Submit a completed Plan to the desktop app for human acceptance. This does not archive the Plan; only the human UI can accept and archive it.",
-        false,
-        false,
-        false,
-    ),
+
+
+
+
+
+
     (
         "project_state",
         "Project state",
-        "Return the current project, task, change, and verification state.",
+        "Return the current Git branch, HEAD, and changed files.",
         true,
         false,
         false,
     ),
-    (
-        "start_task",
-        "Start task",
-        "Start a durable coding task and capture the workspace baseline.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "update_task",
-        "Update task",
-        "Update task steps and durable progress.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "pause_task",
-        "Pause task",
-        "Pause the active coding task.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "resume_task",
-        "Resume task",
-        "Resume a paused or failed coding task.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "finish_task",
-        "Finish task",
-        "Finish a task with verification status and change summary.",
-        false,
-        false,
-        false,
-    ),
-    (
-        "task_context",
-        "Task context",
-        "Return a bounded durable task context for a new conversation.",
-        true,
-        false,
-        false,
-    ),
-    (
-        "list_task_events",
-        "List task events",
-        "Read task event history with pagination.",
-        true,
-        false,
-        false,
-    ),
+
+
+
+
+
+
+
     (
         "change_summary",
         "Change summary",
-        "Explain what changed, why, and what evidence exists.",
+        "Return the change review summary for a change_id.",
         true,
         false,
         false,
@@ -475,17 +364,11 @@ pub fn tool_definition(name: &str) -> Option<&'static ToolDefinition> {
     P0_TOOLS.iter().find(|tool| tool.name == canonical)
 }
 
-pub fn static_tool_is_mutating(name: &str) -> bool {
-    tool_definition(name)
-        .map(|tool| tool.is_mutating())
-        .unwrap_or(false)
-}
-
 pub fn tool_api_descriptor() -> Value {
     json!({
         "version": TOOL_API_VERSION,
         "profile": "stable-aggregate",
-        "aggregate_tools": ["history_manage", "planning_manage", "task_manage"],
+        "aggregate_tools": ["history_manage", "task_manage"],
         "legacy_compatibility": true
     })
 }
@@ -495,18 +378,12 @@ mod tests {
     use std::collections::HashSet;
 
     use super::{
-        canonical_tool_name, input_schema, list_tools_for_profile, static_tool_is_mutating,
-        tool_api_descriptor, tool_definition,
+        canonical_tool_name, input_schema, list_tools_for_profile, tool_api_descriptor,
+        tool_definition,
     };
 
     #[test]
-    fn tool_definition_is_the_static_mutability_source() {
-        assert!(static_tool_is_mutating("apply_patch"));
-        assert!(static_tool_is_mutating("exec_command"));
-        assert!(static_tool_is_mutating("set_default_cwd"));
-        assert!(!static_tool_is_mutating("read_file"));
-        assert!(!static_tool_is_mutating("grep"));
-
+    fn grep_is_an_alias_of_grep_text() {
         assert_eq!(canonical_tool_name("grep"), "grep_text");
         assert_eq!(
             tool_definition("grep").map(|tool| tool.name),
@@ -523,10 +400,10 @@ mod tests {
             .collect();
         let unique: HashSet<_> = names.iter().copied().collect();
 
-        assert_eq!(tools.len(), 39);
+        assert_eq!(tools.len(), 31);
         assert_eq!(unique.len(), tools.len());
         assert!(names.contains(&"history_manage"));
-        assert!(names.contains(&"planning_manage"));
+        assert!(!names.contains(&"planning_manage"));
         assert!(names.contains(&"change_review"));
         assert!(names.contains(&"task_manage"));
         assert!(names.contains(&"history_session_bootstrap"));
@@ -534,14 +411,7 @@ mod tests {
         assert!(names.contains(&"history_session_validate"));
         assert!(names.contains(&"history_session_search"));
         assert!(names.contains(&"history_session_read"));
-        assert!(names.contains(&"planning_state"));
-        assert!(names.contains(&"create_goal"));
-        assert!(names.contains(&"update_goal"));
-        assert!(names.contains(&"create_plan"));
-        assert!(names.contains(&"update_plan"));
-        assert!(names.contains(&"request_goal_review"));
-        assert!(names.contains(&"request_plan_review"));
-        assert!(!names.contains(&"set_planning_mode"));
+        assert!(!names.contains(&"create_goal"));
         assert!(names.contains(&"grep_text"));
         assert!(!names.contains(&"grep"));
         assert!(!names.contains(&"request_permissions"));
@@ -564,12 +434,12 @@ mod tests {
             .map(|tool| tool["name"].as_str().expect("tool name"))
             .collect();
 
-        assert_eq!(names.len(), 22);
+        assert_eq!(names.len(), 21);
         assert!(names.contains(&"read_file"));
         assert!(names.contains(&"apply_patch"));
         assert!(names.contains(&"exec_command"));
         assert!(names.contains(&"history_manage"));
-        assert!(names.contains(&"planning_manage"));
+        assert!(!names.contains(&"planning_manage"));
         assert!(!names.contains(&"task_manage"));
         assert!(!names.contains(&"history_session_search"));
         assert!(!names.contains(&"history_session_read"));

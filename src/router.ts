@@ -12,7 +12,7 @@ const router = createRouter({
   routes: [
     { path: "/", name: "dashboard", component: DashboardView },
     { path: "/workspace/:id/services", redirect: (to) => `/workspace/${to.params.id}/settings` },
-    { path: "/workspace/:id/:tab(overview|planning|changes|history|diagnostics|settings)?", name: "workspace", component: WorkspaceView },
+    { path: "/workspace/:id/:tab(overview|changes|history|diagnostics|settings)?", name: "workspace", component: WorkspaceView },
     { path: "/audit", name: "tool-audit", component: ToolAuditView },
     { path: "/settings", redirect: "/settings/general" },
     ...["keys", "gateway", "frp"].map((panel) => ({

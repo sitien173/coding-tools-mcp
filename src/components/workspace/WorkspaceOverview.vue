@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { Code2, GitBranch, RefreshCw, Sparkles } from "@lucide/vue";
+import { Code2, GitBranch, RefreshCw } from "@lucide/vue";
 import BaseButton from "../ui/BaseButton.vue";
 import GlassCard from "../ui/GlassCard.vue";
 import StatusPill from "../ui/StatusPill.vue";
@@ -18,7 +18,7 @@ import {
 import { openWorkspaceInIde, type DetectedIdeDto } from "$lib/api/workspaces";
 import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
-import { statusPresentation, taskFocus } from "$lib/ui-model";
+import { statusPresentation } from "$lib/ui-model";
 import type { WorkspaceProfile } from "$lib/types";
 import type { WorkspaceTab } from "$lib/workspace-page";
 
@@ -31,8 +31,7 @@ const emit = defineEmits<{
   navigate: [tab: WorkspaceTab];
 }>();
 
-const { planning, git, query, gitQuery, refresh } = useWorkspaceStatus(() => props.workspaceId, { git: true, global: true });
-const focus = computed(() => taskFocus(planning.value));
+const { git, gitQuery, refresh } = useWorkspaceStatus(() => props.workspaceId, { git: true, global: true });
 const ides = ref<DetectedIdeDto[]>([]);
 const globalQuery = computed(globalResourceState);
 const activity = computed(() => peekCachedWorkspaceActivityMetrics(props.workspaceId));
@@ -54,7 +53,6 @@ const effectivePermission = computed(() => props.profile.runtime.inherit_global_
 const changes = computed(() =>
   git.value ? (git.value.available ? git.value.changedFiles : 0) + git.value.subRepositories.reduce((n, r) => n + r.changedFiles, 0) : null,
 );
-const pending = computed(() => [...(planning.value?.plans ?? []), ...(planning.value?.goals ?? [])].filter((i) => i.status === "awaiting_acceptance"));
 const { copyText } = useClipboard(1600);
 const projectPrompt = computed(() => t("workspace.overview.projectPrompt", { name: props.profile.name, id: props.workspaceId }));
 
@@ -84,8 +82,8 @@ onMounted(() => {
 
 <template>
   <div class="ui-stack">
-    <div v-if="query.error || query.stale || gitQuery.error" class="ui-banner ui-banner--warning" role="status">
-      <span>{{ query.error || gitQuery.error ? t("workspace.overview.summaryFailed", { error: query.error || gitQuery.error || "" }) : t("workspace.overview.summaryStale") }}</span>
+    <div v-if="gitQuery.error" class="ui-banner ui-banner--warning" role="status">
+      <span>{{ t("workspace.overview.summaryFailed", { error: gitQuery.error }) }}</span>
       <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("common.retry") }}</BaseButton>
     </div>
 
@@ -98,83 +96,6 @@ onMounted(() => {
         <BaseButton size="sm" @click="copyText(projectPrompt, { key: 'project-prompt', label: t('workspace.overview.projectPromptLabel') })">{{ t("workspace.overview.copyProjectPrompt") }}</BaseButton>
         <BaseButton size="sm" variant="secondary" @click="router.push('/settings/connection')">{{ t("workspace.overview.connectClients") }}</BaseButton>
         <BaseButton size="sm" variant="secondary" @click="emit('navigate', 'changes')">{{ t("workspace.overview.viewChanges") }}</BaseButton>
-      </div>
-    </GlassCard>
-
-    <GlassCard v-if="pending.length || planning?.execution.last_error">
-      <div class="ui-section-heading">
-        <div>
-          <h2>{{ t("workspace.overview.attentionTitle") }}</h2>
-          <p>{{ t("workspace.overview.attentionDesc") }}</p>
-        </div>
-      </div>
-      <div class="space-y-1">
-        <button
-          v-for="item in pending"
-          :key="item.id"
-          class="ui-list-action"
-          @click="router.push({ path: `/workspace/${workspaceId}/planning`, query: { item: item.id } })"
-        >
-          <span>
-            <strong>{{ t("workspace.overview.pendingReviewTitle", { title: item.title }) }}</strong>
-            <small>{{ t("workspace.overview.pendingReviewDesc") }}</small>
-          </span>
-          <span>{{ t("workspace.overview.goToReview") }}</span>
-        </button>
-        <button v-if="planning?.execution.last_error" class="ui-list-action" @click="emit('navigate', 'diagnostics')">
-          <span>
-            <strong>{{ t("workspace.overview.recentExecIssue") }}</strong>
-            <small>{{ planning.execution.last_error }}</small>
-          </span>
-          <span>{{ t("workspace.overview.viewDiagnostics") }}</span>
-        </button>
-      </div>
-    </GlassCard>
-
-    <GlassCard v-if="focus.plan || focus.goal || planning?.execution.state === 'blocked' || planning?.execution.state === 'failed'" variant="focal">
-      <div class="ui-section-heading">
-        <div class="inline-flex items-center gap-2">
-          <span class="grid h-7 w-7 place-items-center rounded-full bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]">
-            <Sparkles :size="14" />
-          </span>
-          <h2>{{ t("workspace.overview.focusTitle") }}</h2>
-        </div>
-        <StatusPill
-          v-if="focus.plan || focus.goal"
-          :status="query.error || query.stale ? 'unknown' : (focus.plan?.status ?? focus.goal?.status)"
-        />
-        <StatusPill
-          v-else
-          :status="query.error || query.stale ? 'unknown' : (planning?.execution.state === 'blocked' || planning?.execution.state === 'failed' ? planning.execution.state : 'idle')"
-          :label="query.error || query.stale ? undefined : (planning?.execution.state === 'blocked' || planning?.execution.state === 'failed' ? undefined : t('workspace.overview.idleLabel'))"
-        />
-      </div>
-
-      <template v-if="focus.plan || focus.goal">
-        <h3 class="ui-focus-title">{{ focus.title }}</h3>
-        <p class="ui-secondary line-clamp-2 text-sm">{{ focus.detail }}</p>
-        <div v-if="focus.step" class="ui-inset mt-4 px-3.5 py-2.5 text-xs text-[var(--ui-text-secondary)]">
-          <span class="text-[var(--ui-text-muted)]">{{ t("workspace.overview.currentStepLabel") }}</span>
-          <strong class="font-medium text-[var(--ui-text)]">{{ focus.step.title }}</strong>
-        </div>
-        <div class="mt-4 flex items-center justify-between text-xs text-[var(--ui-text-muted)]">
-          <span>{{ focus.progress.label }}</span>
-          <span class="font-mono font-medium text-[var(--ui-text-secondary)]">{{ focus.progress.percent }}%</span>
-        </div>
-        <div class="ui-progress">
-          <span :style="{ width: focus.progress.percent + '%' }" />
-        </div>
-        <div class="ui-actions mt-5">
-          <BaseButton @click="emit('navigate', 'planning')">{{ t("workspace.overview.viewTaskDetails") }}</BaseButton>
-          <BaseButton variant="secondary" @click="emit('navigate', 'changes')">{{ t("workspace.overview.viewChangesEvidence") }}</BaseButton>
-        </div>
-      </template>
-      <div v-else class="ui-inset flex items-center justify-between gap-4 px-4 py-3.5 text-xs">
-        <div class="min-w-0">
-          <strong class="block text-sm font-semibold text-[var(--ui-text)]">{{ query.loading ? t("workspace.overview.loadingTasks") : t("workspace.overview.noTask") }}</strong>
-          <p class="mt-0.5 text-[var(--ui-text-muted)]">{{ t("workspace.overview.noTaskDesc") }}</p>
-        </div>
-        <BaseButton variant="secondary" size="sm" @click="emit('navigate', 'planning')">{{ t("workspace.overview.viewTaskList") }}</BaseButton>
       </div>
     </GlassCard>
 
@@ -213,7 +134,7 @@ onMounted(() => {
           </span>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-2 gap-3">
           <button class="ui-metric-action" @click="emit('navigate', 'changes')">
             <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.changedFiles") }}</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ changes ?? "—" }}</strong>
@@ -222,10 +143,6 @@ onMounted(() => {
             <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.activeSessions") }}</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ mcp?.sessions.filter((s) => s.workspaceId === workspaceId).length ?? "—" }}</strong>
           </div>
-          <button class="ui-metric-action" @click="emit('navigate', 'planning')">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.verificationRecords") }}</span>
-            <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ planning?.execution.verification.length ?? "—" }}</strong>
-          </button>
         </div>
 
         <p v-if="git?.lastCommit" class="ui-inset mt-3.5 truncate px-3.5 py-2.5 font-mono text-xs text-[var(--ui-text-secondary)]" :title="git.lastCommit">
@@ -266,10 +183,6 @@ onMounted(() => {
             <StatusPill :status="globalQuery.error || globalQuery.stale ? 'unknown' : mcp?.state" />
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.executionMode") }}</span>
-            <strong class="font-medium">{{ statusPresentation(planning?.mode).label }}</strong>
-          </div>
-          <div class="ui-data-row text-sm">
             <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.toolProfile") }}</span>
             <strong class="font-medium">{{ statusPresentation(profile.runtime.tool_profile).label }}</strong>
           </div>
@@ -286,7 +199,6 @@ onMounted(() => {
             <strong class="font-medium">{{ profile.runtime.history_recording === false ? t("workspace.overview.recordingOff") : t("workspace.overview.recordingOn") }}</strong>
           </div>
           </div>
-          <p class="ui-muted mt-3.5 leading-relaxed">{{ t("workspace.overview.verificationNote") }}</p>
         </details>
       </GlassCard>
     </div>

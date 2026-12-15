@@ -1,9 +1,9 @@
 import { ref } from "vue";
 
 export type DashboardDensity = "comfortable" | "compact";
-export type DashboardModuleId = "focus" | "workspaces" | "activity" | "usage";
+export type DashboardModuleId = "workspaces" | "activity" | "usage";
 
-const VALID_MODULE_IDS = new Set<DashboardModuleId>(["focus", "workspaces", "activity", "usage"]);
+const VALID_MODULE_IDS = new Set<DashboardModuleId>(["workspaces", "activity", "usage"]);
 
 export interface DashboardPreferences {
   density: DashboardDensity;

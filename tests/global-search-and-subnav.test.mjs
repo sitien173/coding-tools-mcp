@@ -42,7 +42,7 @@ test("opening a native terminal is a desktop-only action, not a new MCP host cap
 test("workspace navigation keeps everyday pages visible and advanced deep links reachable", async () => {
   const { workspaceNavigationGroups, WORKSPACE_SIDEBAR_GROUPS } = await loadTs("src/lib/global-search.ts");
   const ids = (groups) => groups.flatMap(group => group.items.map(item => item.id));
-  assert.deepEqual(ids(workspaceNavigationGroups(false, "overview")), ["overview", "planning", "changes", "history", "settings-project"]);
+  assert.deepEqual(ids(workspaceNavigationGroups(false, "overview")), ["overview", "changes", "history", "settings-project"]);
   assert.equal(ids(workspaceNavigationGroups(true, "overview")).length, ids(WORKSPACE_SIDEBAR_GROUPS).length);
   assert.ok(ids(workspaceNavigationGroups(false, "settings-policy")).includes("settings-policy"));
   assert.ok(ids(workspaceNavigationGroups(false, "diagnostics")).includes("diagnostics"));
@@ -94,7 +94,7 @@ test("global search indexes all split settings subpages, workspaces, workspace t
   const allSettingsItems = SETTINGS_SIDEBAR_GROUPS.flatMap((g) => g.items);
   assert.equal(allSettingsItems.length, 12);
   assert.equal(new Set(allSettingsItems.map((i) => i.id)).size, 12);
-  assert.equal(WORKSPACE_SIDEBAR_GROUPS.flatMap((g) => g.items).length, 8);
+  assert.equal(WORKSPACE_SIDEBAR_GROUPS.flatMap((g) => g.items).length, 7);
 
   assert.equal(resolveActiveSettingsItemId("connection", "health"), "gateway");
   assert.equal(resolveActiveSettingsItemId("connection", "upstream-mcp"), "upstream-mcp");

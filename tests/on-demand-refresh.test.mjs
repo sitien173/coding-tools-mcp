@@ -9,7 +9,6 @@ test("sidebar workspace items render cached status without subscribing or pollin
   const sidebar = await source("src/components/WorkspaceNavItem.vue");
   const cache = await source("src/lib/workspace-status-cache.ts");
   assert.match(sidebar, /peekCachedWorkspaceGitSummary/);
-  assert.match(sidebar, /peekCachedPlanningState/);
   assert.doesNotMatch(sidebar, /useWorkspaceStatus\s*\(/);
   assert.doesNotMatch(cache, /setInterval\s*\(/);
   assert.match(cache, /watch\(read, value =>/);

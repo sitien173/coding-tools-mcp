@@ -61,7 +61,7 @@ Codex、Claude Code、Gemini CLI、OpenCode 等属于可按其 MCP 能力接入�
 先调用 workspace_list，确认目标设备与 Workspace。
 每次项目工具调用显式传入目标 workspace_id。
 远程文件、命令和 Git 操作使用 MCP 工具，不使用本机 Shell 代替。
-复杂任务维护 Goal / Plan，执行后运行 Quality Gate 并检查 Diff。
+执行后运行 Quality Gate 并检查 Diff。
 在完成或交接时保存必要的 History。
 ```
 
