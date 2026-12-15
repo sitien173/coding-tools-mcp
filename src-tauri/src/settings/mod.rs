@@ -7,5 +7,5 @@ pub(crate) use model::{
 };
 pub use model::{
     resolved_mcp_server_name, resolved_mcp_server_title, AppSettings, DownloadConfig, FrpProfile,
-    GlobalGatewayConfig, LanFederationConfig, PairedPeerConfig, ProxyConfig,
+    GlobalGatewayConfig, ProxyConfig,
 };

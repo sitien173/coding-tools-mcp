@@ -58,12 +58,6 @@ pub fn collect_global_mcp_overview(state: &AppState) -> AppResult<GlobalMcpOverv
         .iter()
         .map(|workspace| (workspace.id.clone(), workspace.name.clone()))
         .collect::<std::collections::HashMap<_, _>>();
-    let peer_names = state
-        .with_settings(|store| Ok(store.settings().lan_federation.paired_peers))
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| (p.device_id, p.device_name))
-        .collect::<std::collections::HashMap<_, _>>();
     let sessions = state
         .gateway
         .sessions
@@ -75,12 +69,6 @@ pub fn collect_global_mcp_overview(state: &AppState) -> AppResult<GlobalMcpOverv
                 "未选择 Workspace".into()
             } else if let Some(local_name) = names.get(&workspace_id) {
                 local_name.clone()
-            } else if let Some((dev_id, remote_ws)) = workspace_id.split_once(':') {
-                if let Some(peer_name) = peer_names.get(dev_id) {
-                    format!("[{peer_name}] {remote_ws}")
-                } else {
-                    "已删除或未配对 Workspace".into()
-                }
             } else {
                 "已删除 Workspace".into()
             };
@@ -310,17 +298,16 @@ pub async fn restore_runtime_state_inner(state: &AppState) -> AppResult<()> {
     Ok(())
 }
 
-/// Run one periodic maintenance pass (session expiry, idle command reaping, idle upstream MCP reaping, LAN cache prune).
+/// Run one periodic maintenance pass (session expiry, idle command reaping, idle upstream MCP reaping).
 pub async fn run_maintenance_pass(gateway: &crate::mcp::gateway::GatewayState) {
-    let (sessions, capabilities) = gateway.sessions.maintenance_sweep();
+    let sessions = gateway.sessions.maintenance_sweep();
     let completed_commands = crate::tools::session::reap_idle_command_sessions().await;
     let reaped_upstreams = gateway.upstream.reap_idle_clients(None).await;
-    crate::lan_peer::prune_caches();
     #[cfg(target_os = "macos")]
     crate::platform::macos::process::trim_process_heap();
-    if sessions > 0 || capabilities > 0 || completed_commands > 0 || reaped_upstreams > 0 {
+    if sessions > 0 || completed_commands > 0 || reaped_upstreams > 0 {
         eprintln!(
-            "[memory-maintenance] expired_sessions={sessions} expired_capabilities={capabilities} completed_commands={completed_commands} reaped_upstreams={reaped_upstreams}"
+            "[memory-maintenance] expired_sessions={sessions} completed_commands={completed_commands} reaped_upstreams={reaped_upstreams}"
         );
     }
 }

@@ -421,7 +421,6 @@ version = "0.3.12"
 dependencies = [
  "axum",
  "base64 0.22.1",
- "cc",
  "dirs",
  "flate2",
  "futures-core",
@@ -435,7 +434,6 @@ dependencies = [
  "libc",
  "regex",
  "reqwest 0.12.28",
- "ring",
  "serde",
  "serde_json",
  "sha2",

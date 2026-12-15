@@ -12,38 +12,6 @@ use super::{
 };
 
 #[test]
-fn computer_audit_records_client_and_action_but_never_user_input_or_tokens() {
-    let secret_text = "SUPER_SECRET_TYPED_PASSWORD";
-    let private_token = "cu1_SUPER_SECRET_CAPABILITY";
-    let body = json!({
-        "params": {
-            "name": "computer_action",
-            "arguments": {
-                "action": "type",
-                "text": secret_text,
-                "session_token": private_token
-            }
-        }
-    });
-    let record = ToolAuditCall::new(ToolAuditInput {
-        request_id: &json!(42),
-        tool_name: "computer_action",
-        session_id: Some("opaque-server-session"),
-        auth_method: "oauth",
-        client_id: Some("chatgpt-oauth-client"),
-        request_bytes: 1234,
-        body: &body,
-    })
-    .finish(None, &json!({"result": {"isError": false}}));
-    assert_eq!(record.tool_name, "computer_action");
-    assert_eq!(record.action_name.as_deref(), Some("type"));
-    assert_eq!(record.client_id.as_deref(), Some("chatgpt-oauth-client"));
-    let serialized = serde_json::to_string(&record).unwrap();
-    assert!(!serialized.contains(secret_text));
-    assert!(!serialized.contains(private_token));
-}
-
-#[test]
 fn benign_grep_exit_code_1_classifies_as_success_while_real_failures_remain_error() {
     let benign_grep = json!({
         "result": {

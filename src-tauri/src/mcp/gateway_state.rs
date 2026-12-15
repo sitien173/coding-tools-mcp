@@ -4,11 +4,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use crate::agent_context::{merge_id_lists, merge_source_lists, AgentContextRuntimeConfig};
-#[cfg(test)]
-use crate::lan_peer::LAN_PEER_SECRETS_SCOPE;
 use crate::settings::AppSettings;
-#[cfg(test)]
-use crate::settings::PairedPeerConfig;
 use crate::tools::context::{merge_ai_instructions, merge_executable_paths};
 use crate::tools::policy::PolicySettings;
 use crate::tools::{SharedToolContext, ToolContext, Workspace};
@@ -106,18 +102,6 @@ impl GatewayState {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn clone_for_test(&self) -> Self {
-        let usage_snapshot = self.usage.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        Self {
-            registry: self.registry.clone(),
-            sessions: self.sessions.clone(),
-            upstream: Arc::clone(&self.upstream),
-            usage: Mutex::new(usage_snapshot),
-            settings_override: self.settings_override.clone(),
-        }
-    }
-
     pub fn settings_snapshot(&self) -> Option<AppSettings> {
         self.settings_override
             .lock()
@@ -137,40 +121,6 @@ impl GatewayState {
             return Arc::new(override_settings.clone());
         }
         AppSettings::load_shared_or_default()
-    }
-
-    #[cfg(test)]
-    pub fn is_test_override(&self) -> bool {
-        self.settings_override
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .is_some()
-    }
-
-    #[cfg(test)]
-    pub fn register_test_paired_peer(&self, peer: PairedPeerConfig, shared_secret: String) {
-        let mut guard = self
-            .settings_override
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        if let Some(settings) = guard.as_mut() {
-            settings.lan_federation.enabled = true;
-            if let Some(existing) = settings
-                .lan_federation
-                .paired_peers
-                .iter_mut()
-                .find(|p| p.device_id == peer.device_id)
-            {
-                *existing = peer.clone();
-            } else {
-                settings.lan_federation.paired_peers.push(peer.clone());
-            }
-            settings
-                .app_secrets
-                .entry(LAN_PEER_SECRETS_SCOPE.to_string())
-                .or_default()
-                .insert(peer.device_id, shared_secret);
-        }
     }
 
     pub fn usage_for(&self, workspace_id: &str) -> Arc<ServiceUsage> {

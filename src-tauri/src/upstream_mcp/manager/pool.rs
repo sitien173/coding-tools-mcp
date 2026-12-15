@@ -214,7 +214,7 @@ impl UpstreamHub {
         let secrets = resolve_secrets_for_server(server, settings);
         let extra_paths =
             crate::tools::context::merge_executable_paths("", &settings.global_executable_paths);
-        let origin_device_id = settings.lan_federation.device_id.clone();
+        let origin_device_id = crate::upstream_mcp::instance_id().to_string();
         let slot_for_cb = Arc::clone(&slot);
         let rev_tx_for_cb = self.tools_revision_tx.clone();
         let on_tools_changed = Arc::new(move || {

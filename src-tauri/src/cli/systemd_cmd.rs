@@ -39,7 +39,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=\"{escaped}\" serve --lan
+ExecStart=\"{escaped}\" serve
 Restart=on-failure
 RestartSec=3
 Environment=RUST_BACKTRACE=1

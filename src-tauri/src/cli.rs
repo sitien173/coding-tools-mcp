@@ -1,7 +1,7 @@
 //! Unified CLI & headless server entrypoint for `coding-tools-mcp`.
 
+mod config_cmd;
 mod daemon;
-mod lan_config_cmd;
 mod systemd_cmd;
 mod upstream_cmd;
 mod workspace_cmd;
@@ -22,7 +22,6 @@ pub fn is_cli_subcommand(arg: &str) -> bool {
             | "workspace"
             | "ws"
             | "upstream"
-            | "lan"
             | "config"
             | "service"
             | "help"
@@ -43,11 +42,9 @@ USAGE:
   coding-tools-mcp <COMMAND> [OPTIONS]
 
 COMMANDS:
-  serve                     前台启动无 UI 守护进程（Global MCP + 局域网联邦 + 可选隧道）
+  serve                     前台启动无 UI 守护进程（Global MCP + 可选隧道）
     --port <PORT>           指定本地监听端口（覆盖保存配置）
-    --lan                   开启局域网 / EasyTier 跨设备配对与联邦发现
-    --allow-lan-mcp         允许局域网未配对客户端直连 /mcp
-    --pair-pin              启动后立即生成并打印 6 位跨机配对码（2 分钟有效）
+    --allow-lan-mcp         允许局域网客户端直连 /mcp
     --auto-root <DIR>       注册父目录自动发现（自动纳管其下一级 .git 仓库）
 
   status                    查看运行中的守护进程状态、监听地址与已纳管工作区统计
@@ -63,17 +60,9 @@ COMMANDS:
                             管理工作区自动发现父目录（例如 ~/code）
   workspace scan            立即扫描所有 auto-root 并将新 .git 仓库持久化入库
 
-  lan status                查看本机设备标识、局域网/组网 IP 与已配对节点列表
-  lan enable | disable      开启或关闭局域网与虚拟组网联邦能力
-  lan pin                   向运行中的守护进程申请 6 位一次性配对码
-  lan scan                  主动扫描局域网及 EasyTier / Tailscale 组网内的在线节点
-  lan pair <HOST[:PORT]> <PIN>
-                            使用对方显示的 6 位配对码发起双向加密配对
-  lan unpair <DEVICE_ID>    解除与指定设备 ID 的配对信任
-
-  config show               显示全局 MCP 端口、认证模式、组网子网与代理配置
+  config show               显示全局 MCP 端口、认证模式与代理配置
   config set <KEY> <VALUE>  修改配置项（port|auth|server-name|allow-local-noauth|
-                            allow-lan-mcp|lan-trust|extra-subnets|proxy-mode|proxy-url）
+                            allow-lan-mcp|proxy-mode|proxy-url）
 
   upstream list | add | remove | enable | disable | mode | test | sync | tools | import
                             管理聚合的上游 MCP 服务（Stdio / Streamable HTTP / SSE）
@@ -131,8 +120,7 @@ pub fn run_cli(args: &[String]) -> i32 {
             "reload" => daemon::cmd_reload().await,
             "workspace" | "ws" => workspace_cmd::cmd_workspace(rest).await,
             "upstream" => upstream_cmd::cmd_upstream(rest).await,
-            "lan" => lan_config_cmd::cmd_lan(rest).await,
-            "config" => lan_config_cmd::cmd_config(rest).await,
+            "config" => config_cmd::cmd_config(rest).await,
             "service" => systemd_cmd::cmd_service(rest),
             other => Err(format!(
                 "未知子命令 `{other}`。运行 `coding-tools-mcp --help` 查看完整用法。"

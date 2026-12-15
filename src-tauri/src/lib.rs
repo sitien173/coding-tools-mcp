@@ -8,12 +8,10 @@ mod auth;
 pub mod cli;
 #[cfg(feature = "desktop-ui")]
 mod commands;
-mod computer;
 mod data;
 mod error;
 mod global_gateway;
 pub mod harness;
-pub(crate) mod lan_peer;
 mod local_network;
 mod mcp;
 pub mod planning;
@@ -42,44 +40,34 @@ mod desktop_shell {
     use super::*;
     use app_state::AppState;
     use commands::{
-        accept_goal_review, accept_plan_review, approve_computer_screen_request,
-        cancel_lan_pairing_pin, check_app_update, check_global_gateway_health,
-        clear_tool_audit_records, configure_local_harness, create_lan_pairing_pin,
-        create_session_review_url, create_workspace, create_workspace_review_url,
-        decide_computer_sensitive_action, delete_frp_profile, delete_plan,
+        accept_goal_review, accept_plan_review, check_app_update, check_global_gateway_health,
+        clear_tool_audit_records, configure_local_harness, create_session_review_url,
+        create_workspace, create_workspace_review_url, delete_frp_profile, delete_plan,
         delete_upstream_mcp_server, delete_workspace, delete_workspace_review,
-        detect_installed_ides, detect_local_harnesses, enable_computer_access, enter_compact_mode,
-        get_computer_screen_status, get_download_config, get_gemini_local_bridge_status,
-        get_global_gateway_config, get_global_gateway_status, get_global_mcp_overview,
-        get_global_runtime_settings, get_lan_peers_overview, get_last_workspace_id,
+        detect_installed_ides, detect_local_harnesses, enter_compact_mode, get_download_config,
+        get_gemini_local_bridge_status, get_global_gateway_config, get_global_gateway_status,
+        get_global_mcp_overview, get_global_runtime_settings, get_last_workspace_id,
         get_planning_state, get_proxy, get_runtime_status, get_service_usage_stats,
         get_shared_secret, get_upstream_mcp_overview, get_webview_memory_sample,
         get_workspace_activity_metrics, get_workspace_git_summary, hide_to_tray,
         import_upstream_mcp_candidates, install_software, issue_workspace_review_url,
-        list_computer_available_apps, list_frp_profiles, list_history_sessions, list_software,
-        list_tool_audit_records, list_upstream_mcp_takeover_backups, list_workspace_reviews,
-        list_workspaces, open_url, open_workspace_directory, open_workspace_in_ide,
-        open_workspace_terminal, pair_lan_peer, parse_upstream_mcp_json, pause_computer_access,
-        prepare_gemini_local_bridge, preview_upstream_mcp_takeover, probe_lan_peer_address,
+        list_frp_profiles, list_history_sessions, list_software, list_tool_audit_records,
+        list_upstream_mcp_takeover_backups, list_workspace_reviews, list_workspaces, open_url,
+        open_workspace_directory, open_workspace_in_ide, open_workspace_terminal,
+        parse_upstream_mcp_json, prepare_gemini_local_bridge, preview_upstream_mcp_takeover,
         quit_app, read_workspace_logs, recreate_ui_webview, regenerate_shared_secret,
-        reject_goal_review, reject_plan_review, remove_lan_paired_peer, rename_lan_paired_peer,
-        request_computer_accessibility_permission, request_computer_screen_permission,
-        reset_planning_state, restart_global_cloudflare_tunnel, restore_runtime_state,
-        restore_upstream_mcp_takeover_backup, resume_computer_access,
-        revoke_computer_screen_access, save_frp_profile, save_lan_federation_settings,
-        save_upstream_mcp_server, scan_agent_context, scan_global_agent_context, scan_lan_peers,
-        scan_local_upstream_mcp_clients, set_download_config, set_global_gateway_config,
-        set_global_runtime_settings, set_lan_paired_peer_enabled, set_last_workspace,
-        set_planning_mode, set_proxy, set_shared_secrets, set_tool_audit_retention_days,
-        set_upstream_mcp_global_settings, set_upstream_mcp_server_enabled,
-        set_upstream_mcp_server_mode, start_runtime, stop_runtime, sync_all_upstream_mcp_servers,
-        test_and_sync_upstream_mcp_server, uninstall_software, update_upstream_mcp_disabled_tools,
-        update_workspace,
+        reject_goal_review, reject_plan_review, reset_planning_state,
+        restart_global_cloudflare_tunnel, restore_runtime_state,
+        restore_upstream_mcp_takeover_backup, save_frp_profile, save_upstream_mcp_server,
+        scan_agent_context, scan_global_agent_context, scan_local_upstream_mcp_clients,
+        set_download_config, set_global_gateway_config, set_global_runtime_settings,
+        set_last_workspace, set_planning_mode, set_proxy, set_shared_secrets,
+        set_tool_audit_retention_days, set_upstream_mcp_global_settings,
+        set_upstream_mcp_server_enabled, set_upstream_mcp_server_mode, start_runtime, stop_runtime,
+        sync_all_upstream_mcp_servers, test_and_sync_upstream_mcp_server, uninstall_software,
+        update_upstream_mcp_disabled_tools, update_workspace,
     };
-    use commands::{
-        close_port_tunnel, get_port_tunnel_status, set_port_tunnel_incoming_policy,
-        set_port_tunnel_policy,
-    };
+    use commands::{close_port_tunnel, get_port_tunnel_status, set_port_tunnel_policy};
     use commands::{enable_high_risk_grant, get_high_risk_grant, revoke_high_risk_grant};
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -420,21 +408,10 @@ mod desktop_shell {
             .invoke_handler(tauri::generate_handler![
                 get_port_tunnel_status,
                 set_port_tunnel_policy,
-                set_port_tunnel_incoming_policy,
                 close_port_tunnel,
                 get_high_risk_grant,
                 enable_high_risk_grant,
                 revoke_high_risk_grant,
-                get_computer_screen_status,
-                enable_computer_access,
-                approve_computer_screen_request,
-                decide_computer_sensitive_action,
-                list_computer_available_apps,
-                revoke_computer_screen_access,
-                pause_computer_access,
-                resume_computer_access,
-                request_computer_screen_permission,
-                request_computer_accessibility_permission,
                 list_workspaces,
                 get_workspace_activity_metrics,
                 get_workspace_git_summary,
@@ -497,16 +474,6 @@ mod desktop_shell {
                 check_global_gateway_health,
                 get_global_runtime_settings,
                 set_global_runtime_settings,
-                get_lan_peers_overview,
-                save_lan_federation_settings,
-                create_lan_pairing_pin,
-                cancel_lan_pairing_pin,
-                scan_lan_peers,
-                probe_lan_peer_address,
-                pair_lan_peer,
-                remove_lan_paired_peer,
-                set_lan_paired_peer_enabled,
-                rename_lan_paired_peer,
                 get_upstream_mcp_overview,
                 set_upstream_mcp_global_settings,
                 save_upstream_mcp_server,

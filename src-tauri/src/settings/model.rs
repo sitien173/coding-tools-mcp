@@ -124,90 +124,6 @@ fn default_cloudflare_http2() -> bool {
     true
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairedPeerConfig {
-    pub device_id: String,
-    pub device_name: String,
-    pub fingerprint: String,
-    #[serde(default)]
-    pub os: String,
-    #[serde(default)]
-    pub arch: String,
-    #[serde(default)]
-    pub version: String,
-    pub host: String,
-    pub port: u16,
-    #[serde(default)]
-    pub addresses: Vec<String>,
-    #[serde(default = "default_peer_enabled")]
-    pub enabled: bool,
-    #[serde(default)]
-    pub paired_at_ms: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LanFederationConfig {
-    #[serde(default)]
-    pub enabled: bool,
-    #[serde(default)]
-    pub device_id: String,
-    #[serde(default)]
-    pub device_name: String,
-    /// "all" | "selected"
-    #[serde(default = "default_lan_share_mode")]
-    pub share_mode: String,
-    #[serde(default)]
-    pub shared_workspace_ids: Vec<String>,
-    /// "full" | "readonly"
-    #[serde(default = "default_lan_trust_level")]
-    pub trust_level: String,
-    /// Whether paired LAN peers may route Computer Use calls to this host
-    /// (still strictly gated by this host's own local Computer Use policy and TCC).
-    #[serde(default = "default_lan_allow_computer_use")]
-    pub allow_computer_use: bool,
-    /// Optional custom subnets (CIDRs such as `10.144.144.0/24`, `192.168.2.0/24`)
-    /// or explicit seed nodes (`10.144.144.2:28765`) for EasyTier, Tailscale, ZeroTier,
-    /// WireGuard, and cross-subnet VLAN environments.
-    #[serde(default)]
-    pub extra_subnets: Vec<String>,
-    #[serde(default)]
-    pub paired_peers: Vec<PairedPeerConfig>,
-}
-
-impl Default for LanFederationConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            device_id: String::new(),
-            device_name: String::new(),
-            share_mode: default_lan_share_mode(),
-            shared_workspace_ids: Vec::new(),
-            trust_level: default_lan_trust_level(),
-            allow_computer_use: default_lan_allow_computer_use(),
-            extra_subnets: Vec::new(),
-            paired_peers: Vec::new(),
-        }
-    }
-}
-
-fn default_peer_enabled() -> bool {
-    true
-}
-
-fn default_lan_share_mode() -> String {
-    "all".to_string()
-}
-
-fn default_lan_trust_level() -> String {
-    "full".to_string()
-}
-
-fn default_lan_allow_computer_use() -> bool {
-    true
-}
-
 pub(crate) fn default_allow_local_noauth() -> bool {
     true
 }
@@ -306,8 +222,6 @@ pub struct AppSettings {
     pub restore_mcp_workspace_ids: Vec<String>,
     #[serde(default)]
     pub global_gateway: GlobalGatewayConfig,
-    #[serde(default)]
-    pub lan_federation: LanFederationConfig,
     #[serde(default)]
     pub upstream_mcp: UpstreamMcpConfig,
     /// Shared secrets indexed by key name (e.g. "bearer_token").
@@ -545,7 +459,6 @@ impl AppSettings {
             global_mcp_migration_notice: data.global_mcp_migration_notice.clone(),
             restore_mcp_workspace_ids: data.restore_mcp_workspace_ids.clone(),
             global_gateway: data.global_gateway.clone(),
-            lan_federation: data.lan_federation.clone(),
             upstream_mcp: data.upstream_mcp.clone(),
             shared_secrets: data.shared_secrets.clone(),
             workspace_secrets: data.workspace_secrets.clone(),
@@ -580,7 +493,6 @@ impl AppSettings {
         data.global_mcp_migration_notice = self.global_mcp_migration_notice.clone();
         data.restore_mcp_workspace_ids = self.restore_mcp_workspace_ids.clone();
         data.global_gateway = self.global_gateway.clone();
-        data.lan_federation = self.lan_federation.clone();
         data.upstream_mcp = self.upstream_mcp.clone();
     }
 

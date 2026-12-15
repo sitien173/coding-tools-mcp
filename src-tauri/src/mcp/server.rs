@@ -12,7 +12,7 @@ use crate::tools::{call_tool, list_tools_for_profile, wrap_mcp_tool_result, Shar
 pub type SharedState = SharedToolContext;
 
 /// Map `review::find_review` error strings consistently to HTTP status codes across
-/// both the local review HTTP routes and LAN peer review endpoints.
+/// the local review HTTP routes.
 pub(crate) fn review_error_status(message: &str) -> StatusCode {
     match message {
         "invalid review token" => StatusCode::UNAUTHORIZED,
@@ -52,7 +52,6 @@ pub(crate) fn inject_workspace_session_args(
 pub struct GatewayResponse {
     pub body: Value,
     pub workspace: Option<WorkspaceRequestContext>,
-    pub federated_workspace_id: Option<String>,
     pub execution_host: Option<String>,
 }
 

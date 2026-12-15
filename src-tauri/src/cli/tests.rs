@@ -10,7 +10,7 @@ use super::systemd_cmd::render_systemd_user_unit;
 fn classifies_cli_subcommands_without_intercepting_desktop_autostart_flags() {
     assert!(is_cli_subcommand("serve"));
     assert!(is_cli_subcommand("workspace"));
-    assert!(is_cli_subcommand("lan"));
+    assert!(!is_cli_subcommand("lan"));
     assert!(is_cli_subcommand("mcp-stdio"));
     assert!(is_cli_subcommand("--version"));
     assert!(!is_cli_subcommand("--autostart"));
@@ -19,9 +19,9 @@ fn classifies_cli_subcommands_without_intercepting_desktop_autostart_flags() {
 }
 
 #[test]
-fn systemd_unit_quotes_paths_with_spaces_and_enables_lan_serve() {
+fn systemd_unit_quotes_paths_with_spaces() {
     let unit = render_systemd_user_unit(Path::new("/opt/Coding Tools/coding-tools-mcp"));
-    assert!(unit.contains("ExecStart=\"/opt/Coding Tools/coding-tools-mcp\" serve --lan"));
+    assert!(unit.contains("ExecStart=\"/opt/Coding Tools/coding-tools-mcp\" serve\n"));
     assert!(unit.contains("Restart=on-failure"));
     assert!(unit.contains("WantedBy=default.target"));
 }

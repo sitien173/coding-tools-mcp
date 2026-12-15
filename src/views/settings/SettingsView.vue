@@ -9,18 +9,14 @@ import {
   Globe2,
   Info,
   KeyRound,
-  Laptop,
-  MonitorUp,
   Network,
   Palette,
   PlugZap,
-  Radar,
   Search,
   Server,
   ShieldCheck,
   Sparkles,
   TerminalSquare,
-  Waypoints,
   X,
 } from "@lucide/vue";
 import PageShell from "$src/components/ui/PageShell.vue";
@@ -35,8 +31,6 @@ import {
 
 const GeneralSettingsView = defineAsyncComponent(() => import("./GeneralSettingsView.vue"));
 const UpstreamMcpSettingsView = defineAsyncComponent(() => import("./UpstreamMcpSettingsView.vue"));
-const LanPeersSettingsView = defineAsyncComponent(() => import("./LanPeersSettingsView.vue"));
-const ComputerSettingsView = defineAsyncComponent(() => import("./ComputerSettingsView.vue"));
 const KeysSettingsView = defineAsyncComponent(() => import("./KeysSettingsView.vue"));
 const FrpSettingsView = defineAsyncComponent(() => import("./FrpSettingsView.vue"));
 const SoftwareSettingsView = defineAsyncComponent(() => import("./SoftwareSettingsView.vue"));
@@ -57,12 +51,6 @@ const activeViewGroup = computed(() => {
       return "gateway";
     case "upstream-mcp":
       return "upstream-mcp";
-    case "lan":
-    case "lan-peers":
-      return "lan";
-    case "computer-control":
-    case "computer-audit":
-      return "computer";
     case "keys":
       return "keys";
     case "frp":
@@ -108,10 +96,6 @@ function itemIcon(id: string) {
       return Sparkles;
     case "auth":
       return ShieldCheck;
-    case "lan":
-      return Laptop;
-    case "lan-peers":
-      return Radar;
     case "keys":
       return KeyRound;
     case "frp":
@@ -120,10 +104,6 @@ function itemIcon(id: string) {
       return TerminalSquare;
     case "context":
       return Bot;
-    case "computer-control":
-      return MonitorUp;
-    case "computer-audit":
-      return Waypoints;
     case "proxy":
       return Network;
     case "software":
@@ -212,8 +192,6 @@ function itemIcon(id: string) {
           <div :key="activeViewGroup" class="ui-stack animate-fade-in-up">
             <GatewaySettingsView v-if="activeViewGroup === 'gateway'" :panel="activeItemId === 'gemini' ? 'gemini' : 'gateway'" :show-health="panel === 'health'" />
             <UpstreamMcpSettingsView v-else-if="activeViewGroup === 'upstream-mcp'" />
-            <LanPeersSettingsView v-else-if="activeViewGroup === 'lan'" :panel="activeItemId === 'lan-peers' ? 'lan-peers' : 'lan'" />
-            <ComputerSettingsView v-else-if="activeViewGroup === 'computer'" :panel="activeItemId === 'computer-audit' ? 'audit' : 'control'" />
             <KeysSettingsView v-else-if="activeViewGroup === 'keys'" />
             <FrpSettingsView v-else-if="activeViewGroup === 'frp'" />
             <SoftwareSettingsView v-else-if="activeViewGroup === 'software'" />

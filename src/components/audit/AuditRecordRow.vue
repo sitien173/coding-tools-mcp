@@ -74,27 +74,13 @@ const emit = defineEmits<{
                   {{ t("audit.row.changedFilesBadge", { n: record.changedFileCount ?? 0 }) }}
                 </span>
 
-                <!-- Upstream MCP / Cross-device federation pill -->
+                <!-- Upstream MCP pill -->
                 <span
                   v-if="record.executionHost && record.executionHost.startsWith('upstream:')"
                   class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-accent)]/30 bg-[var(--ui-accent-soft)] px-2 py-0.5 text-xs text-[var(--ui-accent)]"
                   :title="t('audit.row.upstreamTitle')"
                 >
                   {{ t("audit.row.upstreamBadge", { target: record.executionHost.replace(/^upstream:/, "") }) }}
-                </span>
-                <span
-                  v-else-if="record.executionHost && record.executionHost !== 'local'"
-                  class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-2 py-0.5 text-xs text-[var(--ui-text-secondary)]"
-                  :title="t('audit.row.forwardedTitle')"
-                >
-                  {{ t("audit.row.forwardedBadge", { target: record.executionHost.replace(/^peer:/, "") }) }}
-                </span>
-                <span
-                  v-else-if="record.sourcePeer"
-                  class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-2 py-0.5 text-xs text-[var(--ui-text-secondary)]"
-                  :title="t('audit.row.fromPeerTitle')"
-                >
-                  {{ t("audit.row.fromPeerBadge", { peer: record.sourcePeer }) }}
                 </span>
               </div>
 

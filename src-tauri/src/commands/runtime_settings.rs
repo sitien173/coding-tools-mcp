@@ -29,27 +29,9 @@ pub fn set_port_tunnel_policy(
     enabled: bool,
     minutes: u64,
     ports: Vec<u16>,
-    device_id: Option<String>,
     dynamic_ports: Option<bool>,
 ) -> AppResult<serde_json::Value> {
-    crate::port_tunnel::local_config(
-        enabled,
-        minutes,
-        ports,
-        device_id,
-        dynamic_ports.unwrap_or(false),
-    )
-    .map_err(AppError::Message)
-}
-
-#[tauri::command]
-pub fn set_port_tunnel_incoming_policy(
-    peer_id: Option<String>,
-    minutes: u64,
-    ports: Vec<u16>,
-    dynamic_ports: Option<bool>,
-) -> AppResult<serde_json::Value> {
-    crate::port_tunnel::configure_incoming(peer_id, minutes, ports, dynamic_ports.unwrap_or(false))
+    crate::port_tunnel::local_config(enabled, minutes, ports, dynamic_ports.unwrap_or(false))
         .map_err(AppError::Message)
 }
 

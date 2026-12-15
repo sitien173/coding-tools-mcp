@@ -13,15 +13,11 @@
         "src/components/dashboard/WelcomeGuide.vue",
         "src/components/dashboard/WorkspaceRowMenu.vue",
         "src/components/settings/AgentContextPicker.vue",
-        "src/components/settings/ComputerAuditPanel.vue",
-        "src/components/settings/ComputerDiagnosticsBanner.vue",
         "src/components/settings/GatewayHealthCard.vue",
         "src/components/settings/GatewayTunnelConfigCard.vue",
         "src/components/settings/GeneralContextCard.vue",
         "src/components/settings/HighRiskGrantCard.vue",
         "src/components/settings/KeyValueSecretEditor.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/LocalClientSetup.vue",
         "src/components/settings/PortTunnelCard.vue",
         "src/components/settings/UpstreamImportModal.vue",
@@ -35,18 +31,16 @@
         "src/components/workspace/WorkspaceHeader.vue",
         "src/views/ComponentGalleryView.vue",
         "src/views/DashboardView.vue",
-        "src/views/settings/ComputerSettingsView.vue",
         "src/views/settings/FrpSettingsView.vue",
         "src/views/settings/GatewaySettingsView.vue",
         "src/views/settings/GeneralSettingsView.vue",
         "src/views/settings/KeysSettingsView.vue",
-        "src/views/settings/LanPeersSettingsView.vue",
         "src/views/settings/SoftwareSettingsView.vue",
         "src/views/settings/UpstreamMcpSettingsView.vue",
         "src/views/ToolAuditView.vue",
         "src/views/WorkspaceView.vue"
       ],
-      "count": 41
+      "count": 35
     },
     {
       "name": "ConfirmDialog",
@@ -84,14 +78,11 @@
         "src/components/settings/GeneralContextCard.vue",
         "src/components/settings/GeneralPermissionsCard.vue",
         "src/components/settings/GeneralProxyCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/LocalClientSetup.vue",
         "src/components/settings/UpstreamServerListCard.vue",
         "src/components/settings/UpstreamTakeoverBackupsCard.vue",
         "src/views/ComponentGalleryView.vue",
         "src/views/DashboardView.vue",
-        "src/views/settings/ComputerSettingsView.vue",
         "src/views/settings/FrpSettingsView.vue",
         "src/views/settings/GatewaySettingsView.vue",
         "src/views/settings/GeneralSettingsView.vue",
@@ -101,7 +92,7 @@
         "src/views/ToolAuditView.vue",
         "src/views/WorkspaceView.vue"
       ],
-      "count": 26
+      "count": 23
     },
     {
       "name": "ModalDialog",
@@ -109,14 +100,13 @@
       "consumers": [
         "src/components/audit/AuditOverviewAndRetention.vue",
         "src/components/dashboard/WelcomeGuide.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/UpstreamImportModal.vue",
         "src/components/settings/UpstreamServerEditorModal.vue",
         "src/components/settings/UpstreamToolsModal.vue",
         "src/components/ui/ConfirmDialog.vue",
         "src/views/ComponentGalleryView.vue"
       ],
-      "count": 8
+      "count": 7
     },
     {
       "name": "PageHeader",
@@ -146,14 +136,13 @@
         "src/components/settings/GeneralContextCard.vue",
         "src/components/settings/GeneralPermissionsCard.vue",
         "src/components/settings/GeneralProxyCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
         "src/views/ComponentGalleryView.vue",
         "src/views/settings/FrpSettingsView.vue",
         "src/views/settings/GeneralSettingsView.vue",
         "src/views/settings/KeysSettingsView.vue",
         "src/views/settings/SoftwareSettingsView.vue"
       ],
-      "count": 10
+      "count": 9
     },
     {
       "name": "SegmentedControl",
@@ -176,16 +165,14 @@
         "src/components/settings/GeneralPermissionsCard.vue",
         "src/components/settings/GeneralProxyCard.vue",
         "src/components/settings/HighRiskGrantCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
         "src/components/settings/LocalClientSetup.vue",
         "src/components/settings/PortTunnelCard.vue",
         "src/components/workspace/RuntimePolicyPanel.vue",
         "src/views/ComponentGalleryView.vue",
-        "src/views/settings/ComputerSettingsView.vue",
         "src/views/settings/GeneralSettingsView.vue",
         "src/views/settings/SoftwareSettingsView.vue"
       ],
-      "count": 12
+      "count": 10
     },
     {
       "name": "StatusPill",
@@ -195,14 +182,11 @@
         "src/components/dashboard/DashboardWorkspacesPane.vue",
         "src/components/settings/GatewayHealthCard.vue",
         "src/components/settings/GatewayTunnelConfigCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/UpstreamServerListCard.vue",
         "src/views/ComponentGalleryView.vue",
-        "src/views/settings/ComputerSettingsView.vue",
         "src/views/settings/GatewaySettingsView.vue"
       ],
-      "count": 10
+      "count": 7
     },
     {
       "name": "TextAreaField",
@@ -210,13 +194,12 @@
       "consumers": [
         "src/components/settings/GeneralContextCard.vue",
         "src/components/settings/GeneralPermissionsCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
         "src/components/settings/UpstreamImportModal.vue",
         "src/components/settings/UpstreamServerEditorModal.vue",
         "src/components/workspace/RuntimePolicyPanel.vue",
         "src/views/ComponentGalleryView.vue"
       ],
-      "count": 7
+      "count": 6
     },
     {
       "name": "TextField",
@@ -225,8 +208,6 @@
         "src/components/settings/GatewayTunnelConfigCard.vue",
         "src/components/settings/GeneralContextCard.vue",
         "src/components/settings/GeneralProxyCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/UpstreamServerEditorModal.vue",
         "src/components/workspace/RuntimePolicyPanel.vue",
         "src/views/ComponentGalleryView.vue",
@@ -234,26 +215,23 @@
         "src/views/settings/GeneralSettingsView.vue",
         "src/views/settings/SoftwareSettingsView.vue"
       ],
-      "count": 11
+      "count": 9
     },
     {
       "name": "ToggleSwitch",
       "path": "src/components/ui/ToggleSwitch.vue",
       "consumers": [
         "src/components/settings/GatewayTunnelConfigCard.vue",
-        "src/components/settings/LanLocalDeviceCard.vue",
-        "src/components/settings/LanPeersDiscoveryCard.vue",
         "src/components/settings/UpstreamImportModal.vue",
         "src/components/settings/UpstreamServerEditorModal.vue",
         "src/components/settings/UpstreamServerListCard.vue",
         "src/components/workspace/RuntimePolicyPanel.vue",
         "src/views/ComponentGalleryView.vue",
-        "src/views/settings/ComputerSettingsView.vue",
         "src/views/settings/FrpSettingsView.vue",
         "src/views/settings/GeneralSettingsView.vue",
         "src/views/settings/UpstreamMcpSettingsView.vue"
       ],
-      "count": 12
+      "count": 9
     }
   ],
   "developmentGallery": "/dev/ui"

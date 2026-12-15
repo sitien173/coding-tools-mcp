@@ -17,15 +17,7 @@ test("audit console delegates data ownership to one composable and focused subco
   assert.doesNotMatch(page, /listToolAuditRecords\(/);
 });
 
-test("Computer and Gateway settings views delegate state and cards to focused modules", async () => {
-  const computerView = await source("src/views/settings/ComputerSettingsView.vue");
-  const computerComposable = await source("src/lib/computer/use-computer-settings.ts");
-  assert.match(computerView, /useComputerSettings\(\)/);
-  assert.match(computerView, /<ComputerDiagnosticsBanner/);
-  assert.match(computerView, /<ComputerAuditPanel/);
-  assert.doesNotMatch(computerView, /listToolAuditRecords\(/);
-  assert.match(computerComposable, /export function useComputerSettings\(\)/);
-
+test("Gateway settings view delegates cards to focused modules", async () => {
   const gatewayView = await source("src/views/settings/GatewaySettingsView.vue");
   assert.match(gatewayView, /<GatewayTunnelConfigCard/);
   assert.match(gatewayView, /<GatewayHealthCard/);
@@ -44,28 +36,6 @@ test("Global MCP routing isolates scope resolution from tool dispatch", async ()
   assert.match(scope, /fn remove_workspace_scope\(/);
   assert.match(scope, /INVALID_WORKSPACE_SCOPE/);
   assert.match(scope, /WORKSPACE_NOT_SELECTED/);
-});
-
-test("Computer Use isolates native FFI, geometry, action policy, and schemas from lease state", async () => {
-  const computer = await source("src-tauri/src/computer.rs");
-  const native = await source("src-tauri/src/computer/native.rs");
-  const geometry = await source("src-tauri/src/computer/geometry.rs");
-  const actionPolicy = await source("src-tauri/src/computer/action_policy.rs");
-  const schema = await source("src-tauri/src/computer/schema.rs");
-  const tests = await source("src-tauri/src/computer/tests.rs");
-  assert.match(computer, /mod native;/);
-  assert.match(computer, /mod geometry;/);
-  assert.match(computer, /mod action_policy;/);
-  assert.match(computer, /mod schema;/);
-  assert.match(computer, /fn prepare_or_request_sensitive_action/);
-  assert.doesNotMatch(computer, /fn computer_native_(?:capture|action|windows|free)/);
-  assert.match(native, /unsafe extern "C"/);
-  assert.match(native, /struct NativeOwnedString/);
-  assert.match(native, /computer_native_free\(self\.0\)/);
-  assert.match(geometry, /pub\(super\) struct CaptureFrame/);
-  assert.match(actionPolicy, /pub\(super\) fn validate_action/);
-  assert.match(schema, /pub fn tool_definitions\(\)/);
-  assert.match(tests, /high_risk_confirmation_is_local_exact_and_single_use/);
 });
 
 test("audit rows use typed output events rather than mutating parent filters", async () => {

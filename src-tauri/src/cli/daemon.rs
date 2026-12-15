@@ -16,9 +16,7 @@ use crate::workspace::auto_discover::{add_auto_root, sync_auto_discovered_worksp
 #[derive(Default)]
 struct ServeOptions {
     port: Option<u16>,
-    enable_lan: bool,
     allow_lan_mcp: bool,
-    issue_pair_pin: bool,
     auto_roots: Vec<String>,
 }
 
@@ -38,17 +36,12 @@ fn parse_serve_options(args: &[String]) -> Result<ServeOptions, String> {
                 opts.port = Some(port);
                 idx += 2;
             }
-            "--lan" => {
-                opts.enable_lan = true;
+            "--lan" | "--pair-pin" => {
+                eprintln!("警告: `{}` 已移除，忽略该参数。", args[idx]);
                 idx += 1;
             }
             "--allow-lan-mcp" => {
                 opts.allow_lan_mcp = true;
-                idx += 1;
-            }
-            "--pair-pin" => {
-                opts.enable_lan = true;
-                opts.issue_pair_pin = true;
                 idx += 1;
             }
             "--auto-root" => {
@@ -78,15 +71,12 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
     let _ = sync_auto_discovered_workspaces();
 
     let state = Arc::new(AppState::new().map_err(|e| format!("初始化应用状态失败: {e}"))?);
-    if opts.port.is_some() || opts.enable_lan || opts.allow_lan_mcp {
+    if opts.port.is_some() || opts.allow_lan_mcp {
         state
             .with_settings(|store| {
                 let mut settings = store.settings();
                 if let Some(port) = opts.port {
                     settings.global_gateway.local_port = port;
-                }
-                if opts.enable_lan {
-                    settings.lan_federation.enabled = true;
                 }
                 if opts.allow_lan_mcp {
                     settings.allow_lan_access = true;
@@ -94,7 +84,6 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
                 store.update_settings(settings)
             })
             .map_err(|e| format!("保存启动参数失败: {e}"))?;
-        crate::lan_peer::sync_discovery_daemon();
     }
 
     let shutdown_notify = Arc::new(Notify::new());
@@ -124,13 +113,6 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
         .descriptors()
         .map(|v| v.len())
         .unwrap_or(0);
-    let (lan_cfg, _) = crate::lan_peer::ensure_local_identity().unwrap_or_default();
-    let ips: Vec<String> = crate::local_network::local_lan_ipv4_addrs_with_subnets(
-        &settings.lan_federation.extra_subnets,
-    )
-    .into_iter()
-    .map(|ip| ip.to_string())
-    .collect();
 
     println!(
         "Coding Tools MCP v{} (Headless Daemon)",
@@ -151,33 +133,6 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
         }
     );
     println!("  纳管工作区 : {workspaces} 个");
-    if settings.lan_federation.enabled {
-        let port = settings.global_gateway.local_port;
-        let addr_list = if ips.is_empty() {
-            "未探测到局域网/组网 IPv4".to_string()
-        } else {
-            ips.iter()
-                .map(|ip| format!("{ip}:{port}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        println!(
-            "  局域网联邦 : 已开启（设备: {} [{}] · 节点地址: {}）",
-            lan_cfg.device_name, lan_cfg.device_id, addr_list
-        );
-    } else {
-        println!("  局域网联邦 : 未开启（加 `--lan` 或执行 `coding-tools-mcp lan enable` 开启）");
-    }
-
-    if opts.issue_pair_pin {
-        let pin = crate::lan_peer::generate_pairing_pin();
-        println!("  ──────────────────────────────────────────────");
-        println!(
-            "  一次性配对码 : {} （{} 秒内有效，可在另一台电脑输入完成双向配对）",
-            pin.pin, pin.remaining_seconds
-        );
-        println!("  ──────────────────────────────────────────────");
-    }
 
     wait_for_shutdown_signal(&shutdown_notify).await;
     println!("\n正在优雅停止 Global MCP 服务…");
@@ -235,22 +190,6 @@ pub async fn cmd_status() -> Result<(), String> {
         println!(
             "MCP 聚合   : {} 个已启用上游（直出 {} 工具）",
             status.upstream_enabled_count, status.upstream_direct_tools_count
-        );
-        println!(
-            "局域网联邦 : {}（{} [{}] · 已配对 {} 台 · IP: {}）",
-            if status.lan_enabled {
-                "开启"
-            } else {
-                "关闭"
-            },
-            status.device_name,
-            status.device_id,
-            status.paired_peers_count,
-            if status.addresses.is_empty() {
-                "-".into()
-            } else {
-                status.addresses.join(", ")
-            }
         );
         return Ok(());
     }

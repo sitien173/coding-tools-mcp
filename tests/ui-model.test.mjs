@@ -87,7 +87,7 @@ test("未知状态保持中性，执行中与待验收和完成分别表达", ()
   }
 });
 
-test("旧设置入口映射到唯一管理位置，导航具有完整六页与六分类", () => {
+test("旧设置入口映射到唯一管理位置，导航具有完整六页与五分类", () => {
   assert.deepEqual(legacySettingsSection("keys"), { section: "connection", panel: "keys" });
   for (const path of ["gateway", "frp"]) {
     assert.equal(legacySettingsSection(path).section, "connection");
@@ -95,8 +95,7 @@ test("旧设置入口映射到唯一管理位置，导航具有完整六页与�
   assert.deepEqual(legacySettingsSection("software"), { section: "tools", panel: "software" });
   assert.equal(legacySettingsSection("general"), null);
   assert.equal(new Set(WORKSPACE_NAV.map((x) => x.value)).size, 6);
-  assert.equal(SETTINGS_NAV.length, 6);
-  assert.ok(SETTINGS_NAV.some((item) => item.value === "computer"));
+  assert.equal(SETTINGS_NAV.length, 5);
 });
 
 test("同一工作区请求去重，包括强制刷新；不同资源互不覆盖", async () => {

@@ -77,12 +77,6 @@ export function formatAuditAuthLabel(record: ToolAuditRecord): { text: string; k
       kind: "oauth",
     };
   }
-  if (record.authMethod === "lan_peer") {
-    return {
-      text: t("audit.auth.lanPeer", { peer: record.sourcePeer || record.clientId || t("audit.auth.pairedNode") }),
-      kind: "oauth",
-    };
-  }
   if (record.authMethod === "local_loopback") {
     return { text: t("audit.auth.localLoopback"), kind: "none" };
   }

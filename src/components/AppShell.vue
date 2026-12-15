@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Activity, ClipboardList, LayoutDashboard, Menu, Minimize2, Monitor, PlugZap, Plus, Search, Settings, X } from "@lucide/vue";
+import { Activity, ClipboardList, LayoutDashboard, Menu, Minimize2, PlugZap, Plus, Search, Settings, X } from "@lucide/vue";
 import appIcon from "$src/assets/app-icon.png";
 import ThemeToggle from "./ThemeToggle.vue";
 import { APP_VERSION } from "$lib/app-meta";
@@ -14,7 +14,6 @@ defineProps<{
   auditActive?: boolean;
   settingsActive?: boolean;
   connectionActive?: boolean;
-  devicesActive?: boolean;
 }>();
 
 const workspaceFilter = defineModel<string>("workspaceFilter", { default: "" });
@@ -26,7 +25,6 @@ const emit = defineEmits<{
   addWorkspace: [];
   openSettings: [];
   openConnection: [];
-  openDevices: [];
   openHealth: [];
   compactUi: [];
 }>();
@@ -111,10 +109,6 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
         >
           <PlugZap :size="17" />
           <span>{{ t("shell.nav.connectClients") }}</span>
-        </button>
-        <button type="button" class="ui-nav-link" :class="{ active: devicesActive }" :aria-current="devicesActive ? 'page' : undefined" @click="emit('openDevices'); navOpen = false">
-          <Monitor :size="17" />
-          <span>{{ t("shell.nav.devices") }}</span>
         </button>
 
         <div class="ui-sidebar-section">

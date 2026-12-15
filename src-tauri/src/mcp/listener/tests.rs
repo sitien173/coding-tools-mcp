@@ -16,7 +16,8 @@ use crate::workspace::{AuthConfig, WorkspaceProfile};
 
 use super::{
     bind_listener, build_router, mcp_discovery, mcp_discovery_payload, oauth_http,
-    require_mcp_auth, resolve_mcp_resource_base, ListenerState, LiveListenerPolicy,
+    reject_upstream_self_loop, require_mcp_auth, resolve_mcp_resource_base, ListenerState,
+    LiveListenerPolicy,
 };
 
 #[test]
@@ -25,6 +26,22 @@ fn bind_listener_reports_port_conflict_synchronously() {
     let port = occupied.local_addr().expect("读取测试端口").port();
 
     assert!(bind_listener(port, false).is_err());
+}
+
+#[test]
+fn upstream_self_loop_guard_rejects_only_own_instance_id() {
+    use crate::upstream_mcp::{instance_id, UPSTREAM_ORIGIN_HEADER};
+
+    let body = json!({ "id": 7 });
+    let mut own = HeaderMap::new();
+    own.insert(UPSTREAM_ORIGIN_HEADER, instance_id().parse().unwrap());
+    let rejected = reject_upstream_self_loop(&own, &body).expect("own instance must be rejected");
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+
+    let mut other = HeaderMap::new();
+    other.insert(UPSTREAM_ORIGIN_HEADER, "another-instance".parse().unwrap());
+    assert!(reject_upstream_self_loop(&other, &body).is_none());
+    assert!(reject_upstream_self_loop(&HeaderMap::new(), &body).is_none());
 }
 
 #[tokio::test]
@@ -479,169 +496,6 @@ async fn http_transport_issues_and_requires_server_owned_sessions() {
 }
 
 #[tokio::test]
-async fn stateless_computer_use_requires_capability_and_never_trusts_metadata() {
-    let app = build_router(test_listener_state());
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
-        .await
-        .expect("listen");
-    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let client = reqwest::Client::new();
-    let call = |id: u64, name: &str, arguments: serde_json::Value| {
-        client.post(&url).json(&json!({
-            "jsonrpc": "2.0", "id": id, "method": "tools/call",
-            "params": { "name": name, "arguments": arguments,
-                "_meta": { "openai/session": "untrusted-client-supplied-id" } }
-        }))
-    };
-
-    let request: serde_json::Value = call(
-        1,
-        "computer_session",
-        json!({"action": "request", "scope": "observe"}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(request["result"]["isError"], false);
-    let token = request["result"]["structuredContent"]["session_token"]
-        .as_str()
-        .expect("secret returned to stateless client");
-    assert!(token.starts_with("cu1_") && token.len() == 68);
-    assert_ne!(token, "untrusted-client-supplied-id");
-
-    let status: serde_json::Value = call(
-        2,
-        "computer_session",
-        json!({"action":"status", "session_token":token}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(status["result"]["structuredContent"]["status"], "pending");
-
-    let denied: serde_json::Value = call(3, "computer_observe", json!({"action":"windows"}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(
-        denied["result"]["structuredContent"]["error"],
-        "COMPUTER_SESSION_REQUIRED"
-    );
-    let unapproved: serde_json::Value = call(
-        4,
-        "computer_observe",
-        json!({"action":"windows", "session_token":token}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert!(unapproved["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("COMPUTER_NOT_APPROVED"));
-    let invalid: serde_json::Value = call(
-        5,
-        "computer_session",
-        json!({"action":"status", "session_token":"cu1_invalid"}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(
-        invalid["result"]["structuredContent"]["error"],
-        "COMPUTER_SESSION_REQUIRED"
-    );
-
-    let stopped: serde_json::Value = call(
-        6,
-        "computer_session",
-        json!({"action":"stop", "session_token":token}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(stopped["result"]["structuredContent"]["status"], "stopped");
-    let revoked: serde_json::Value = call(
-        7,
-        "computer_session",
-        json!({"action":"status", "session_token":token}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(
-        revoked["result"]["structuredContent"]["error"],
-        "COMPUTER_SESSION_REQUIRED"
-    );
-
-    // A stale explicit transport ID is rejected before Computer Use dispatch.
-    let forged_header = client
-        .post(&url)
-        .header(super::MCP_SESSION_HEADER, "stale-client-session")
-        .json(&json!({
-            "jsonrpc":"2.0", "id":8, "method":"tools/call",
-            "params": { "name":"computer_session",
-                "arguments":{"action":"request","scope":"observe"} }
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(forged_header.status(), reqwest::StatusCode::NOT_FOUND);
-    let requested_again: serde_json::Value = call(
-        9,
-        "computer_session",
-        json!({"action":"request", "scope":"observe"}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    let token = requested_again["result"]["structuredContent"]["session_token"]
-        .as_str()
-        .expect("stateless capability still works without a stale header");
-    let stopped_again: serde_json::Value = call(
-        10,
-        "computer_session",
-        json!({"action":"stop", "session_token":token}),
-    )
-    .send()
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
-    assert_eq!(
-        stopped_again["result"]["structuredContent"]["status"],
-        "stopped"
-    );
-    server.abort();
-}
-
-#[tokio::test]
 async fn http_host_metadata_session_keeps_workspace_selection_without_transport_header() {
     let first = tempfile::tempdir().expect("workspace a");
     let second = tempfile::tempdir().expect("workspace b");
@@ -874,67 +728,6 @@ async fn http_request_scoped_workspace_id_survives_transport_session_churn() {
     assert_eq!(
         read_after_churn["result"]["structuredContent"]["content"],
         "ONLY-A"
-    );
-    server.abort();
-}
-
-#[tokio::test]
-async fn computer_http_tool_catalog_and_default_deny() {
-    let app = build_router(test_listener_state());
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
-        .await
-        .expect("listen");
-    let url = format!("http://{}/mcp", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let client = reqwest::Client::new();
-    let session = initialize_session(&client, &url).await;
-
-    let tools: serde_json::Value = client
-        .post(&url)
-        .header(super::MCP_SESSION_HEADER, &session)
-        .json(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let catalog = tools["result"]["tools"].as_array().unwrap();
-    for name in ["computer_session", "computer_observe", "computer_action"] {
-        assert!(catalog.iter().any(|tool| tool["name"] == name));
-    }
-
-    for (name, args) in [
-        ("computer_observe", json!({"action":"screenshot"})),
-        ("computer_action", json!({"action":"click","x":100,"y":100})),
-    ] {
-        let result = call_tool(&client, &url, &session, 3, name, args).await;
-        assert_eq!(result["result"]["isError"], true);
-        assert!(result["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains(if name == "computer_observe" {
-                "COMPUTER_NOT_APPROVED"
-            } else {
-                "CONTROL_NOT_APPROVED"
-            }));
-    }
-    let forged: serde_json::Value = client
-        .post(&url)
-        .json(&json!({
-            "jsonrpc":"2.0","id":5,"method":"tools/call",
-            "params":{"name":"computer_observe","arguments":{"action":"screenshot"},
-                      "_meta":{"openai/session":"untrusted-client"}}
-        }))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(
-        forged["result"]["structuredContent"]["error"],
-        "COMPUTER_SESSION_REQUIRED"
     );
     server.abort();
 }

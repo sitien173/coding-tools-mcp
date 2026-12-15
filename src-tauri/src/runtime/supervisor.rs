@@ -102,7 +102,7 @@ impl RuntimeSupervisor {
         if entry.bound_port != settings.global_gateway.local_port {
             return ListenerRebindNeed::PortChanged;
         }
-        let want_all = settings.allow_lan_access || settings.lan_federation.enabled;
+        let want_all = settings.allow_lan_access;
         if entry.bound_all_interfaces != want_all {
             return ListenerRebindNeed::BindHostOnly;
         }

@@ -14,36 +14,24 @@ const FRP_PROFILE_TOKEN_SCOPE: &str = "frp_profile_token";
 #[cfg(test)]
 pub(super) fn apply_settings_update(base: &AppData, latest: &mut AppData, settings: AppSettings) {
     let gateway_changed = settings.global_gateway != base.global_gateway;
-    let lan_changed = settings.lan_federation != base.lan_federation;
     let upstream_changed = settings.upstream_mcp != base.upstream_mcp;
-    apply_settings_update_with_flags(
-        latest,
-        settings,
-        gateway_changed,
-        lan_changed,
-        upstream_changed,
-    );
+    apply_settings_update_with_flags(latest, settings, gateway_changed, upstream_changed);
 }
 
 fn apply_settings_update_with_flags(
     latest: &mut AppData,
     settings: AppSettings,
     gateway_changed_by_caller: bool,
-    lan_changed_by_caller: bool,
     upstream_changed_by_caller: bool,
 ) {
-    // Global Gateway, LAN Peer Pairing, and Upstream MCP Hub can persist state
+    // Global Gateway and Upstream MCP Hub can persist state
     // outside a long-lived DataStore snapshot. Unrelated settings saves must
     // preserve those newer values instead of overwriting them.
     let latest_gateway = (!gateway_changed_by_caller).then(|| latest.global_gateway.clone());
-    let latest_lan = (!lan_changed_by_caller).then(|| latest.lan_federation.clone());
     let latest_upstream = (!upstream_changed_by_caller).then(|| latest.upstream_mcp.clone());
     settings.apply_to(latest);
     if let Some(gateway) = latest_gateway {
         latest.global_gateway = gateway;
-    }
-    if let Some(lan) = latest_lan {
-        latest.lan_federation = lan;
     }
     if let Some(upstream) = latest_upstream {
         latest.upstream_mcp = upstream;
@@ -57,16 +45,9 @@ impl DataStore {
 
     pub fn update_settings(&mut self, settings: AppSettings) -> AppResult<()> {
         let gateway_changed = settings.global_gateway != self.data.global_gateway;
-        let lan_changed = settings.lan_federation != self.data.lan_federation;
         let upstream_changed = settings.upstream_mcp != self.data.upstream_mcp;
         self.update_latest(move |data| {
-            apply_settings_update_with_flags(
-                data,
-                settings,
-                gateway_changed,
-                lan_changed,
-                upstream_changed,
-            );
+            apply_settings_update_with_flags(data, settings, gateway_changed, upstream_changed);
             Ok(())
         })
     }

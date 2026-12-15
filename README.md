@@ -5,7 +5,7 @@
 <h1 align="center">Coding Tools MCP</h1>
 
 <p align="center">
-  一个 MCP，连接你的 AI、所有设备、所有项目和开发工具。
+  一个 MCP，连接你的 AI、所有项目和开发工具。
 </p>
 
 <p align="center">
@@ -20,22 +20,22 @@
   <a href="README.md">中文</a> · <a href="README.en.md">English</a> · <a href="https://github.com/lengsukq/coding-tools-mcp/releases/latest">下载最新版</a>
 </p>
 
-Coding Tools MCP 是面向开发者的 **跨设备 AI 开发工作台与统一 MCP 网关**。
+Coding Tools MCP 是面向开发者的 **多工作区 AI 开发工作台与统一 MCP 网关**。
 
-你不需要换掉正在使用的 AI，也不需要为每台电脑重新配置一套开发助手。把 ChatGPT、Codex、Claude Code、Cursor、Gemini 等兼容 MCP 的客户端连接到同一个入口，就能让 AI 在你授权的电脑和服务器上读取项目、修改代码、运行测试、查看 Git，并继续上一次开发任务。
+你不需要换掉正在使用的 AI，也不需要为每台电脑重新配置一套开发助手。把 ChatGPT、Codex、Claude Code、Cursor、Gemini 等兼容 MCP 的客户端连接到同一个入口，就能让 AI 在你授权的项目中读取文件、修改代码、运行测试、查看 Git，并继续上一次开发任务。
 
-**用你喜欢的 AI，开发你所有设备上的项目。**
+**用你喜欢的 AI，开发你所有的项目。**
 
 本项目源自 [xyTom 的 Coding Tools MCP](https://github.com/xyTom/coding-tools-mcp)，基于 [mybolide 的 Rust/Tauri 桌面版](https://github.com/mybolide/coding-tools-mcp) 继续开发，是社区维护的下游版本，非官方发行版。感谢两位上游作者及所有贡献者；参见 [上游文档](https://coding-tools-mcp.github.io/docs/)、[LICENSE](LICENSE) 和 [NOTICE](NOTICE)。
 
-[快速开始](#五分钟开始使用) · [多设备开发](#一次连接开发所有设备上的项目) · [MCP 聚合](#一个入口聚合所有外部-mcp支持一键接管) · [版本对比](#不同版本怎么选) · [Linux 无头部署](docs/linux-headless.md) · [接入指南](docs/harness-connectors.md)
+[快速开始](#五分钟开始使用) · [多工作区开发](#一次连接开发所有项目) · [MCP 聚合](#一个入口聚合所有外部-mcp支持一键接管) · [版本对比](#不同版本怎么选) · [Linux 无头部署](docs/linux-headless.md) · [接入指南](docs/harness-connectors.md)
 
 ## 为什么需要它
 
 | 你遇到的问题 | Coding Tools MCP 如何解决 |
 | --- | --- |
 | 在网页或手机上和 AI 聊代码，AI 却看不到本机仓库、不能运行测试 | 让支持远程 MCP 的 AI 客户端调用真实文件、命令、Git 和测试工具，不再手动复制代码与日志。 |
-| Mac、Windows、Linux 项目分散，来回 SSH、切换桌面或重新配置 AI | 一个 MCP 连接访问已配对设备上的多个授权工作区，操作在目标设备执行。 |
+| 项目分散在多个目录，每个项目都要单独配置 AI | 一个 MCP 连接访问本机的多个授权工作区。 |
 | 换一个 AI 客户端就要重装或重新配置 GitHub、数据库等 MCP | 外部 MCP 集中配置、统一管理，所有兼容客户端复用同一入口。 |
 | MCP 装得越多，工具列表越长，AI 选工具越来越困难 | 高频工具直接调用，低频工具按需检索；两种方式可以混合使用，减少无关工具占用上下文。 |
 | 对话过长或换模型后，AI 忘记已完成事项和下一步 | 将进度、决策和验证证据保存到项目，按需恢复和搜索，而不是依赖某个聊天平台的历史。 |
@@ -63,30 +63,11 @@ Coding Tools MCP 不内置模型、不要求将项目迁移到某个 IDE，也�
 
 兼容客户端可通过原生 Rust stdio 桥接或 Streamable HTTP 接入；支持远程 MCP 的网页客户端可使用 HTTPS。具体可用工具、调用限制和订阅额度取决于客户端，项目不会增加或绕过平台额度。
 
-## 一次连接，开发所有设备上的项目
+## 一次连接，开发所有项目
 
-<p align="center">
-  <img src="docs/images/mcp-federation.svg" alt="多个 AI 客户端通过统一入口访问本机、远程电脑与 Linux 服务器" width="920">
-</p>
-
-这是与传统单工作区 MCP 的核心区别：**一个 Global MCP 入口，可以路由到不同设备、不同项目，而不必为每个项目暴露一个独立 MCP 服务。**
-
-假设你在 MacBook 上使用 Codex，家里有一台 Mac mini，还有 Windows 测试机和 Linux 云服务器：
-
-| 设备 | AI 可以通过统一入口做什么 |
-| --- | --- |
-| MacBook | 开发日常项目、检查代码变更 |
-| Mac mini | 修改授权项目，构建 macOS / iOS 应用 |
-| Windows | 执行 Windows 平台构建及测试 |
-| Linux | 管理授权的后端项目、运行测试、查看工作区日志 |
-
-你可以在同一个 AI 对话中说：“先修改 Mac mini 上的项目，再去 Windows 运行测试，最后检查 Linux 上的后端项目。”
-
-每个请求都可以显式指定工作区和设备，真实文件与命令在目标设备执行。无需复制整个仓库，也无需在每台执行设备单独安装同一个 AI Harness。
+这是与传统单工作区 MCP 的核心区别：**一个 Global MCP 入口，可以路由到多个项目，而不必为每个项目暴露一个独立 MCP 服务。** 每个请求都可以显式指定工作区。
 
 Linux 支持独立的 x64 / ARM64 无头二进制、仓库自动发现、systemd 常驻和一键安装，服务器不需要桌面环境。[Linux 部署指南](docs/linux-headless.md)
-
-> 跨设备开发要求设备在线、完成配对并授权工作区，可通过局域网或可信 overlay 网络连接。只有经 MCP 调用的工具会远程路由；客户端自带 Shell 和编辑器不会自动接管为远程工具。
 
 ## 一个入口，聚合所有外部 MCP（支持一键接管）
 
@@ -116,14 +97,13 @@ Linux 支持独立的 x64 / ARM64 无头二进制、仓库自动发现、systemd
 
 - **小修改直接做，大任务先规划**：Direct / Plan / Goal 按复杂度选择，不强制所有开发任务走重型流程。
 - **交付可验证**：真实的文件变更、Git Diff、Quality Gate 执行证据与人工验收，避免把 AI 的完成声明当成实际结果。
-- **真实设备交互**：在 macOS 上可按需授权原生 Computer Use，让 AI 观察屏幕、操作鼠标和键盘，辅助图形界面验证；保留操作审计和紧急暂停。
 - **进度跟着项目走**：项目内 History 保存检查点、决策和下一步，换模型或新建对话也可恢复；只有 AI 实际调用历史工具时才会保存，不会在后台录制聊天。
 
 ## 从代码到可访问的预览
 
 AI 启动本地开发服务后，可以使用 `port_tunnel` 创建临时 HTTPS 预览链接，不需要再启动额外的穿透进程或逐个填写端口。一次明确授权后，AI 可自行选择开发端口，关闭旧映射并创建新映射。
 
-同一入口最多 **5 条活动映射**，默认 **10 分钟**，有效期上限可配置至 24 小时；到期自动关闭。配对设备需单独授权，保留常见敏感端口保护和访问凭证。链接持有者可访问服务，只用于可信开发环境，具体 SPA/HMR 限制见 [端口穿透指南](docs/port-tunnel.md)。
+同一入口最多 **5 条活动映射**，默认 **10 分钟**，有效期上限可配置至 24 小时；到期自动关闭。保留常见敏感端口保护和访问凭证。链接持有者可访问服务，只用于可信开发环境，具体 SPA/HMR 限制见 [端口穿透指南](docs/port-tunnel.md)。
 
 ## 不同版本怎么选
 
@@ -133,7 +113,7 @@ AI 启动本地开发服务后，可以使用 `port_tunnel` 创建临时 HTTPS �
 | --- | --- | --- | --- |
 | [xyTom 原版](https://github.com/xyTom/coding-tools-mcp/tree/9f37c8313344d7a3e4486dacbd36bb0c3a59b48d) | 单仓库、CLI、容器化或嵌入式运行 | Python MCP 核心、单工作区边界、默认 safe 权限、公开合规与真实任务评测、Docker/云沙箱方案 | 更聚焦执行内核，不以跨设备桌面管理为主要目标。 |
 | [mybolide 桌面版](https://github.com/mybolide/coding-tools-mcp/tree/a90e49ab27a9778773a5f4fa386035507c910548) | 希望用图形界面管理项目、远程接入及历史进度 | Rust/Tauri 桌面端、多工作区管理、项目历史、FRP/Cloudflare、ChatGPT MCP 和 GPT Actions | 公开文档中的连接与公网地址以工作区为中心。 |
-| **[lengsukq 本项目](https://github.com/lengsukq/coding-tools-mcp)** | 多电脑、多项目、多 AI 客户端的日常开发 | 单入口多工作区路由、跨设备联邦、Linux Headless、外部 MCP 聚合与迁移、动态端口预览、渐进式接入引导 | 功能更多，跨平台维护与授权管理更复杂；尚不提供 GPT Actions 网关或整机 AI 终端授权。 |
+| **[lengsukq 本项目](https://github.com/lengsukq/coding-tools-mcp)** | 多电脑、多项目、多 AI 客户端的日常开发 | 单入口多工作区路由、Linux Headless、外部 MCP 聚合与迁移、动态端口预览、渐进式接入引导 | 功能更多，跨平台维护与授权管理更复杂；尚不提供 GPT Actions 网关或整机 AI 终端授权。 |
 
 对比依据为 2026-12-09 查阅的两份上游 main 源码目录与 README（链接固定到所查阅提交），以及本项目当前源码。未进行统一性能、资源占用或安全基准测试，不宣称任何分支全面优于其他分支。原版的执行边界及评测工程、mybolide 的桌面化与项目历史都是值得保留和尊重的基础。
 
@@ -158,14 +138,14 @@ macOS 安装包目前未签名。如果系统阻止首次打开，请在“系�
 # 1) 一键安装无头二进制（自动识别 x86_64 / aarch64）
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
 
-# 2) 一键安装 + systemd 开机常驻 + 开启跨设备联邦 + 自动纳管 ~/code 下全部 .git 仓库 + 打印 6 位配对码
+# 2) 一键安装 + systemd 开机常驻 + 自动纳管 ~/code 下全部 .git 仓库
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
-  bash -s -- --service --lan --auto-root ~/code --pair-pin
+  bash -s -- --service --auto-root ~/code
 ```
 
 - 以 `sudo bash -s -- --service ...` 执行时自动安装 **root 系统级 systemd**（`/etc/systemd/system/coding-tools-mcp.service`）；普通用户自动安装 **`systemd --user`**。
 - 国内网络可附加 `--mirror https://gh-proxy.com/`；如需从最新源码直接编译可附加 `--from-source`。
-- 完整 CLI 子命令、systemd 日志、跨网段组网与排障说明见：[Linux 无头模式与服务器部署指南](docs/linux-headless.md)。
+- 完整 CLI 子命令、systemd 日志与排障说明见：[Linux 无头模式与服务器部署指南](docs/linux-headless.md)。
 
 ### 2. 添加项目工作区
 
@@ -176,7 +156,6 @@ curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scri
 ### 3. 配置公网隧道或本地连接
 
 - **本机客户端（推荐）**：打开左侧「连接 AI 客户端」，选择「本机连接」，无需公网隧道。支持本地回环 HTTP 或原生 `mcp-stdio` 桥接。
-- **跨设备局域网协同**：在左侧「设备管理」中发现并配对设备，通过 6 位配对码安全握手，使用 `{device_id}:{workspace_id}` 访问目标设备上的授权项目。
 - **公网远程访问（ChatGPT / Gemini 网页版 / claude.ai / Grok）**：在「连接 AI 客户端」选择网页与远程连接，再展开高级连接配置：
   - **零门槛推荐：Cloudflare Quick Tunnel**。选择 Cloudflare 快速模式，无需账号即可生成 `https://<随机>.trycloudflare.com` 公网地址，并支持在面板中一键强制重启隧道；长期使用建议 FRP 固定子域名或外部反向代理。
   - 在 **「应用设置 → 网络与工具」** 中安装或识别 `frpc` / `cloudflared`。
@@ -353,7 +332,7 @@ git_status
 
 ## AI 自主管理临时端口穿透
 
-在「应用设置 → 展开高级设置 → 权限与命令白名单 → 临时端口穿透」选择目标设备及有效期上限，确认授权即可，无需手填端口。AI 使用 `port_tunnel` 的 `create/list/status/close/capabilities` 管理临时链接：同一入口最多 5 条活动映射，默认 10 分钟（不超过设置上限），最长 24 小时。关闭或到期后可创建新映射，无需再次批准端口；新映射生成新链接，重复创建不会续期。远端需独立批准配对设备。保留认证、常见敏感端口拦截、审计和撤销；链接持有者可访问服务，仅用于可信开发环境。公网地址变化、网关停止或重启会使旧映射失效。详见 [端口穿透指南](docs/port-tunnel.md)。
+在「应用设置 → 展开高级设置 → 权限与命令白名单 → 临时端口穿透」选择有效期上限，确认授权即可，无需手填端口。AI 使用 `port_tunnel` 的 `create/list/status/close/capabilities` 管理临时链接：同一入口最多 5 条活动映射，默认 10 分钟（不超过设置上限），最长 24 小时。关闭或到期后可创建新映射，无需再次批准端口；新映射生成新链接，重复创建不会续期。保留认证、常见敏感端口拦截、审计和撤销；链接持有者可访问服务，仅用于可信开发环境。公网地址变化、网关停止或重启会使旧映射失效。详见 [端口穿透指南](docs/port-tunnel.md)。
 
 ## 本地开发
 
@@ -383,15 +362,13 @@ Windows 也可以双击 `dev-desktop.cmd`。不要只用 `npm run dev` 验证桌
 
 | 路径 | 作用 |
 | --- | --- |
-| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | 零 GTK 无头守护进程 `serve`、终端联邦配对、工作区自动发现与 `systemd` 服务管理 CLI |
+| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | 零 GTK 无头守护进程 `serve`、工作区自动发现与 `systemd` 服务管理 CLI |
 | `scripts/install-linux.sh` | Linux 无头版一键安装、升级、systemd 集成与卸载脚本 |
 | `src-tauri/src/tools/` | 统一 Tool 内核、Schema、Policy、文件/Git/Exec/History/Planning/Skill |
 | `src-tauri/src/mcp/` | Global MCP Streamable HTTP 服务、OAuth/Review 路由与 `mcp-stdio` 无头桥接 |
 | `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | 全局 MCP 聚合引擎（Stdio / Streamable HTTP / Legacy SSE 客户端、直出/代理混合网关、客户端扫描与「聚合并替换」无损接管/备份还原） |
-| `src-tauri/src/lan_peer/` & `lan_peer.rs` | 跨平台局域网设备发现、6 位配对码握手、HMAC 对等 RPC 与公网隔离 |
-| `src-tauri/src/computer/` & `computer.rs` | macOS 原生 Computer Use（ScreenCaptureKit 截图观察、受控输入与权限门控） |
 | `src-tauri/src/tool_audit/` & `tool_audit.rs` | 工具调用隐私安全审计、日期分区 JSONL 存储与过期轮转 |
-| `src-tauri/src/review/` & `review.rs` | 工作区/会话/跨设备变更快照生成与 Unified/Split Diff 服务 |
+| `src-tauri/src/review/` & `review.rs` | 工作区/会话变更快照生成与 Unified/Split Diff 服务 |
 | `src-tauri/src/tunnel/` | FRP / Cloudflare 隧道下载、配置与进程监督 |
 | `src-tauri/tests/fixtures/` | 当前 Rust 集成测试使用的隔离 fixture |
 | `src/` | Vue 3 + Vue Router + Tailwind CSS 4 桌面界面与多主题设计系统 |

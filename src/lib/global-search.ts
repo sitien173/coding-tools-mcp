@@ -74,7 +74,7 @@ function computeSearchIndex(
 
 export interface SettingsNavItem {
   id: string;
-  section: "general" | "connection" | "execution" | "computer" | "tools" | "about";
+  section: "general" | "connection" | "execution" | "tools" | "about";
   panel?: string;
   labelKey: MessageKey;
   subtitleKey: MessageKey;
@@ -153,24 +153,6 @@ export const SETTINGS_SIDEBAR_GROUPS: SettingsNavGroup[] = [
       keywords: ["server name", "oauth", "bearer", "noauth", "lan", "127.0.0.1"],
     }),
     makeSettingsItem({
-      id: "lan",
-      section: "connection",
-      panel: "lan",
-      labelKey: "globalSearch.settings.lan.label",
-      subtitleKey: "globalSearch.settings.lan.subtitle",
-      keywordsKey: "globalSearch.settings.lan.keywords",
-      keywords: ["pin", "easytier", "tailscale", "zerotier", "wireguard", "cidr"],
-    }),
-    makeSettingsItem({
-      id: "lan-peers",
-      section: "connection",
-      panel: "lan-peers",
-      labelKey: "globalSearch.settings.lanPeers.label",
-      subtitleKey: "globalSearch.settings.lanPeers.subtitle",
-      keywordsKey: "globalSearch.settings.lanPeers.keywords",
-      keywords: ["mac mini", "windows", "peer"],
-    }),
-    makeSettingsItem({
       id: "keys",
       section: "connection",
       panel: "keys",
@@ -207,24 +189,6 @@ export const SETTINGS_SIDEBAR_GROUPS: SettingsNavGroup[] = [
       subtitleKey: "globalSearch.settings.context.subtitle",
       keywordsKey: "globalSearch.settings.context.keywords",
       keywords: ["instructions", "skills", "agents", "antigravity", "gemini", "claude", "cursor", "codex", "opencode"],
-    }),
-    makeSettingsItem({
-      id: "computer-control",
-      section: "computer",
-      panel: "control",
-      labelKey: "globalSearch.settings.computerControl.label",
-      subtitleKey: "globalSearch.settings.computerControl.subtitle",
-      keywordsKey: "globalSearch.settings.computerControl.keywords",
-      keywords: ["computer use", "accessibility"],
-    }),
-    makeSettingsItem({
-      id: "computer-audit",
-      section: "computer",
-      panel: "audit",
-      labelKey: "globalSearch.settings.computerAudit.label",
-      subtitleKey: "globalSearch.settings.computerAudit.subtitle",
-      keywordsKey: "globalSearch.settings.computerAudit.keywords",
-      keywords: ["computer use", "computer audit"],
     }),
   ]),
   makeSettingsGroup("globalSearch.settingsGroup.tools", [
@@ -394,16 +358,13 @@ export const WORKSPACE_SIDEBAR_GROUPS: Array<{ groupKey: MessageKey; readonly gr
 export function resolveActiveSettingsItemId(section: string, panel?: string): string {
   if (section === "connection") {
     if (panel === "health" || !panel || panel === "gateway") return "gateway";
-    if (["upstream-mcp", "gemini", "auth", "lan", "lan-peers", "keys", "frp"].includes(panel)) return panel;
+    if (["upstream-mcp", "gemini", "auth", "keys", "frp"].includes(panel)) return panel;
     if (panel === "auth-scope") return "auth";
     if (panel === "gemini-connector") return "gemini";
     return "gateway";
   }
   if (section === "execution") {
     return panel === "context" ? "context" : "permissions";
-  }
-  if (section === "computer") {
-    return panel === "audit" ? "computer-audit" : "computer-control";
   }
   if (section === "tools") {
     return panel === "software" ? "software" : "proxy";
@@ -589,12 +550,10 @@ export function buildGlobalSearchEntries(
 const DEFAULT_FEATURED_SETTINGS_IDS = new Set([
   "settings-gateway",
   "settings-gemini",
-  "settings-lan",
-  "settings-lan-peers",
   "settings-general",
 ]);
 
-const BASIC_SETTINGS_IDS = new Set(["gateway", "gemini", "lan", "lan-peers", "general", "about"]);
+const BASIC_SETTINGS_IDS = new Set(["gateway", "gemini", "general", "about"]);
 
 export function settingsNavigationGroups(showAdvanced: boolean, activeId: string, rawQuery = ""): SettingsNavGroup[] {
   const query = rawQuery.trim().toLowerCase();

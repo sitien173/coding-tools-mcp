@@ -606,7 +606,7 @@ async fn recover_session_inner(
     }
 
     // Re-establish only a previously confirmed workspace, never guess a
-    // default or transfer a Computer Use capability to the new session.
+    // default for the new session.
     if let Some(mut selection) = recovery.workspace_selection.clone() {
         selection["id"] = json!(format!("bridge-workspace-{}", uuid::Uuid::new_v4()));
         let selected = handshake_post(state, &selection, &new_session).await?;

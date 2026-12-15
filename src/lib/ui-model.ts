@@ -114,13 +114,12 @@ export const SETTINGS_NAV = [
   { value: "general", get label() { return t("uiModel.settingsNav.general"); } },
   { value: "connection", get label() { return t("uiModel.settingsNav.connection"); } },
   { value: "execution", get label() { return t("uiModel.settingsNav.execution"); } },
-  { value: "computer", get label() { return t("uiModel.settingsNav.computer"); } },
   { value: "tools", get label() { return t("uiModel.settingsNav.tools"); } },
   { value: "about", get label() { return t("uiModel.settingsNav.about"); } },
 ] as const;
 
 export function legacySettingsSection(section: string) {
-  if (["gateway", "keys", "frp", "lan"].includes(section)) {
+  if (["gateway", "keys", "frp"].includes(section)) {
     return { section: "connection", panel: section };
   }
   if (section === "software") {

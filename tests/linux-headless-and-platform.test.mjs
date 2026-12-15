@@ -38,21 +38,19 @@ test("Linux platform primitives cover tcp6, WebKitGTK RSS sampling, and 0600 Uni
   assert.match(singleInstance, /acquire_unix_desktop_instance_at/);
 });
 
-test("Headless CLI exposes daemon serve, workspace auto-roots, LAN PIN pairing, and systemd user service", async () => {
+test("Headless CLI exposes daemon serve, workspace auto-roots, and systemd user service", async () => {
   const cli = await source("src-tauri/src/cli.rs");
   const daemon = await source("src-tauri/src/cli/daemon.rs");
   const wsCmd = await source("src-tauri/src/cli/workspace_cmd.rs");
-  const lanCmd = await source("src-tauri/src/cli/lan_config_cmd.rs");
   const systemdCmd = await source("src-tauri/src/cli/systemd_cmd.rs");
   const autoDiscover = await source("src-tauri/src/workspace/auto_discover.rs");
 
   assert.match(cli, /"serve"/);
   assert.match(cli, /"workspace"/);
-  assert.match(cli, /"lan"/);
+  assert.doesNotMatch(cli, /"lan"/);
   assert.match(cli, /"service"/);
-  assert.match(daemon, /--pair-pin/);
+  assert.match(daemon, /"--lan" \| "--pair-pin"/);
   assert.match(wsCmd, /auto-root/);
-  assert.match(lanCmd, /LocalDaemonRequest::GeneratePin/);
   assert.match(systemdCmd, /coding-tools-mcp\.service/);
   assert.match(autoDiscover, /discover_unregistered_git_workspaces/);
 });
@@ -60,15 +58,11 @@ test("Headless CLI exposes daemon serve, workspace auto-roots, LAN PIN pairing, 
 test("CI and Release workflows validate and package both Linux Headless and Linux Desktop targets", async () => {
   const ci = await source(".github/workflows/ci.yml");
   const release = await source(".github/workflows/release.yml");
-  const discoveryCard = await source("src/components/settings/LanPeersDiscoveryCard.vue");
-  const localCard = await source("src/components/settings/LanLocalDeviceCard.vue");
 
   assert.match(ci, /--no-default-features --lib --bin coding-tools-mcp/);
   assert.match(release, /build-linux-headless:/);
   assert.match(release, /build-linux-desktop:/);
   assert.match(release, /aarch64-unknown-linux-gnu/);
-  assert.match(discoveryCard, /macOS \/ Windows \/ Linux/);
-  assert.match(localCard, /macOS \/ Windows \/ Linux/);
 });
 
 test("Linux one-click installer script passes syntax checks and matches release asset naming", async () => {
@@ -97,7 +91,7 @@ test("Linux one-click installer script passes syntax checks and matches release 
       stdio: "pipe",
     });
     assert.match(helpOutput, /--service/);
-    assert.match(helpOutput, /--pair-pin/);
+    assert.doesNotMatch(helpOutput, /--pair-pin/);
   }
 });
 
@@ -160,9 +154,7 @@ printf '%s\\n' "$*" >> "${logFile}"
     assert.equal(installedStat.isFile(), true);
     const invocations = (await readFile(logFile, "utf8")).trim().split("\n");
     assert.deepEqual(invocations, [
-      "config set device-name lab-linux",
       "config set port 28766",
-      "lan enable",
       "workspace auto-root add /srv/code",
     ]);
 

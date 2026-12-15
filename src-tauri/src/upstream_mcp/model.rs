@@ -13,6 +13,13 @@ pub const UPSTREAM_HEADER_SECRETS_SCOPE: &str = "upstream_mcp_headers";
 pub const UPSTREAM_BEARER_SECRETS_SCOPE: &str = "upstream_mcp_bearer";
 pub const UPSTREAM_ORIGIN_HEADER: &str = "x-coding-tools-origin";
 
+/// Random id for this process, sent in `UPSTREAM_ORIGIN_HEADER` so the
+/// listener can reject an upstream call that loops back to the same process.
+pub fn instance_id() -> &'static str {
+    static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ID.get_or_init(|| uuid::Uuid::new_v4().simple().to_string())
+}
+
 pub const DEFAULT_CALL_TIMEOUT_SECS: u64 = 60;
 pub const MIN_CALL_TIMEOUT_SECS: u64 = 5;
 pub const MAX_CALL_TIMEOUT_SECS: u64 = 600;

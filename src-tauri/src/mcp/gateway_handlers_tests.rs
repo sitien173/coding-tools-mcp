@@ -55,50 +55,6 @@ fn structured(response: &Value) -> &Value {
 }
 
 #[test]
-fn computer_tools_have_no_workspace_fallback_and_deny_unapproved_capture() {
-    let (_first, _second, state) = gateway_fixture();
-    let listing = handle_gateway_request(
-        &state,
-        None,
-        &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }),
-    )
-    .body;
-    let tools = listing["result"]["tools"].as_array().expect("tools");
-    assert!(tools.iter().any(|tool| tool["name"] == "computer_session"));
-    assert!(tools.iter().any(|tool| tool["name"] == "computer_observe"));
-
-    let rejected = rpc_tool(
-        &state,
-        "computer-test-unapproved",
-        "computer_observe",
-        json!({ "action": "screenshot" }),
-    );
-    assert_eq!(rejected["result"]["isError"], true);
-    assert!(rejected["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("COMPUTER_NOT_APPROVED"));
-    assert!(rejected["result"]["structuredContent"]
-        .get("base64")
-        .is_none());
-}
-
-#[test]
-fn client_provided_metadata_session_cannot_authorize_computer() {
-    let (_first, _second, state) = gateway_fixture();
-    state.sessions.ensure_host_session("client-chosen-session");
-    let response = handle_gateway_request(
-        &state,
-        Some("client-chosen-session"),
-        &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-            "params": { "name": "computer_session", "arguments": { "action": "request" } } }),
-    )
-    .body;
-    assert_eq!(response["result"]["isError"], true);
-    assert_eq!(structured(&response)["error"], "COMPUTER_SESSION_REQUIRED");
-}
-
-#[test]
 fn session_scopes_do_not_cross_talk() {
     let sessions = GatewaySessionStore::default();
     sessions.register_for_test("chat-a");
@@ -599,6 +555,27 @@ fn bootstrap_unknown_workspace_returns_workspace_not_found() {
 }
 
 #[test]
+fn composite_and_prefixed_workspace_ids_are_not_found() {
+    let (_a, _b, state) = gateway_fixture();
+    for id in [
+        "local:workspace-a",
+        "self:workspace-a",
+        "device-1:workspace-a",
+    ] {
+        let response = rpc_tool(
+            &state,
+            "chat-a",
+            BOOTSTRAP_TOOL,
+            json!({ "workspace_id": id }),
+        );
+        assert_eq!(
+            response["error"]["data"]["reason"], "WORKSPACE_NOT_FOUND",
+            "{id} must not resolve"
+        );
+    }
+}
+
+#[test]
 fn bootstrap_with_explicit_workspace_id_keeps_session_selection() {
     let (_a, _b, state) = gateway_fixture();
     rpc_tool(
@@ -801,33 +778,4 @@ fn bootstrap_local_skills_are_capped_at_fifty() {
             .collect::<Vec<_>>();
         assert_eq!(keys.len(), 3, "{keys:?}");
     }
-}
-
-#[test]
-fn bootstrap_unpaired_remote_workspace_returns_peer_unavailable_and_keeps_selection() {
-    let (_a, _b, state) = gateway_fixture();
-    rpc_tool(
-        &state,
-        "chat-a",
-        "workspace_select",
-        json!({ "workspace_id": "workspace-a" }),
-    );
-    let response = rpc_tool(
-        &state,
-        "chat-a",
-        BOOTSTRAP_TOOL,
-        json!({ "workspace_id": "dev_unpaired:remote-ws" }),
-    );
-    assert_eq!(
-        response["error"]["data"]["reason"], "PEER_UNAVAILABLE",
-        "{response}"
-    );
-    assert_eq!(
-        state
-            .sessions
-            .current("chat-a")
-            .active_workspace_id
-            .as_deref(),
-        Some("workspace-a")
-    );
 }

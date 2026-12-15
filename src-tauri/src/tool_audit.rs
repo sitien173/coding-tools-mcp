@@ -197,11 +197,6 @@ impl ToolAuditCall {
             .is_some_and(crate::tools::policy::is_high_risk_command)
         {
             Some("high_risk_command".into())
-        } else if tool_name.starts_with("computer_") {
-            body.pointer("/params/arguments/action")
-                .and_then(Value::as_str)
-                .filter(|name| is_auditable_computer_action(name))
-                .map(str::to_string)
         } else if crate::upstream_mcp::is_proxy_facade_tool_name(tool_name) {
             body.pointer("/params/arguments/action")
                 .and_then(Value::as_str)
@@ -290,29 +285,6 @@ impl ToolAuditCall {
             source_peer: self.source_peer,
         }
     }
-}
-
-fn is_auditable_computer_action(name: &str) -> bool {
-    matches!(
-        name,
-        "request"
-            | "status"
-            | "stop"
-            | "screenshot"
-            | "windows"
-            | "ui_tree"
-            | "click"
-            | "double_click"
-            | "right_click"
-            | "move"
-            | "drag"
-            | "scroll"
-            | "type"
-            | "key"
-            | "press_element"
-            | "focus_app"
-            | "open_url"
-    )
 }
 
 enum AuditCommand {

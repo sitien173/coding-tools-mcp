@@ -5,7 +5,7 @@
 <h1 align="center">Coding Tools MCP</h1>
 
 <p align="center">
-  One MCP gateway for your AI clients, devices, projects and development tools.
+  One MCP gateway for your AI clients, projects and development tools.
 </p>
 
 <p align="center">
@@ -20,22 +20,22 @@
   <a href="README.md">中文</a> · <a href="README.en.md">English</a> · <a href="https://github.com/lengsukq/coding-tools-mcp/releases/latest">Download latest</a>
 </p>
 
-Coding Tools MCP is a **cross-device AI development workbench and unified MCP gateway** for developers.
+Coding Tools MCP is a **multi-workspace AI development workbench and unified MCP gateway** for developers.
 
-Keep the AI clients you already use. Instead of configuring a coding assistant on every machine, connect compatible clients such as ChatGPT, Codex, Claude Code, Cursor or Gemini to one gateway. They can read authorized projects, edit code, run tests, inspect Git changes and resume previous development work across your computers and servers.
+Keep the AI clients you already use. Instead of configuring a coding assistant on every machine, connect compatible clients such as ChatGPT, Codex, Claude Code, Cursor or Gemini to one gateway. They can read authorized projects, edit code, run tests, inspect Git changes and resume previous development work.
 
-**Use the AI you prefer. Develop on every device you own.**
+**Use the AI you prefer. Develop all of your projects.**
 
 This community-maintained downstream originates from [Coding Tools MCP by xyTom](https://github.com/xyTom/coding-tools-mcp) and builds on [mybolide's Rust/Tauri desktop version](https://github.com/mybolide/coding-tools-mcp). It is not an official distribution. Thanks to both upstream authors and all contributors; see [upstream documentation](https://coding-tools-mcp.github.io/docs/), [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-[Quick start](#get-started-in-five-minutes) · [Multi-device development](#connect-once-develop-across-your-devices) · [MCP aggregation](#aggregate-all-external-mcps-behind-one-endpoint) · [Compare versions](#which-version-should-you-choose) · [Linux headless](docs/linux-headless.md) · [Client setup](docs/harness-connectors.md)
+[Quick start](#get-started-in-five-minutes) · [Multi-workspace development](#connect-once-develop-all-your-projects) · [MCP aggregation](#aggregate-all-external-mcps-behind-one-endpoint) · [Compare versions](#which-version-should-you-choose) · [Linux headless](docs/linux-headless.md) · [Client setup](docs/harness-connectors.md)
 
 ## Why use it
 
 | The problem | How Coding Tools MCP helps |
 | --- | --- |
 | Your web or mobile AI can discuss code but cannot access your local repository or run tests | Compatible remote MCP clients can call real file, command, Git and test tools instead of relying on copied code and logs. |
-| Projects are scattered across Mac, Windows and Linux machines | One MCP connection reaches authorized workspaces on paired devices; operations run on the target device. |
+| Projects are scattered across many directories, each needing its own AI setup | One MCP connection reaches multiple authorized workspaces on this machine. |
 | Each AI client needs another copy of your GitHub, database or other MCP configuration | Configure external MCP servers centrally and reuse the same gateway across compatible clients. |
 | Too many MCP tools make discovery and context management difficult | Expose frequent tools directly and discover the rest on demand, with hybrid direct and lazy proxy modes. |
 | Long chats or model switches lose decisions and progress | Store checkpoints and evidence in the project, with searchable, on-demand context recovery. |
@@ -63,28 +63,11 @@ Coding Tools MCP does not ship a model, require moving your project into another
 
 Compatible clients connect using the native Rust stdio bridge or Streamable HTTP; remote web clients can use HTTPS MCP where supported. Tool availability, usage limits and subscription quotas depend on the client. This project does not increase or bypass platform quotas.
 
-## Connect once. Develop across your devices.
+## Connect once. Develop all your projects.
 
-<p align="center">
-  <img src="docs/images/mcp-federation.svg" alt="Multiple AI clients reach local, peer and Linux workspaces through one gateway" width="920">
-</p>
-
-A key distinction from a single-workspace MCP runtime: **one Global MCP endpoint routes to projects across different devices, without a separate MCP service per project.**
-
-Imagine using Codex on your MacBook with a Mac mini at home, a Windows test machine and a Linux server:
-
-| Device | What AI can do through one gateway |
-| --- | --- |
-| MacBook | Develop everyday projects and inspect changes |
-| Mac mini | Edit authorized projects and build macOS / iOS apps |
-| Windows | Run Windows builds and platform-specific tests |
-| Linux | Work on authorized backend projects, run tests and inspect workspace logs |
-
-In one conversation, ask the AI to update a project on the Mac mini, run Windows tests, and inspect the backend project on Linux. Requests can explicitly identify the workspace and device; actual file and command operations happen on the target machine. No repository copy or duplicate AI harness installation is necessary on each execution device.
+A key distinction from a single-workspace MCP runtime: **one Global MCP endpoint routes to multiple projects, without a separate MCP service per project.** Each request can explicitly identify the workspace.
 
 Linux supports standalone x64 / ARM64 headless binaries, repository discovery, systemd and one-line installation, without a desktop environment. [Linux deployment guide](docs/linux-headless.md)
-
-> Cross-device access requires online, paired devices and authorized workspaces, connected via LAN or a trusted overlay network. Only MCP tool calls are routed remotely; built-in client shells and editors are not automatically redirected.
 
 ## Aggregate all external MCPs behind one endpoint
 
@@ -114,14 +97,13 @@ Ordinary one-click connection only adds Coding Tools MCP. To consolidate existin
 
 - **Match the workflow to the task:** Direct, Plan and Goal modes let small changes stay simple while larger work can use structured plans and acceptance criteria.
 - **Verify delivery:** Inspect actual file changes, Git diffs, Quality Gate evidence and human acceptance instead of trusting a completion claim.
-- **Interact with the real device:** On macOS, separately authorized native Computer Use enables screen observation and guarded mouse/keyboard input for GUI verification, with audits and emergency pause.
 - **Keep progress with the project:** Project-local History stores checkpoints, decisions and next steps for recovery in a new chat or model. History requires actual AI tool calls; it does not record chats in the background.
 
 ## From code to a shareable preview
 
 When AI starts a local development server, it can use `port_tunnel` to create a temporary HTTPS preview without another tunnel process or manually entering individual ports. After explicit approval, AI chooses development ports, closes old mappings and creates fresh ones.
 
-Each gateway allows **five active mappings**, **ten minutes by default**, with an owner-configured maximum of 24 hours and automatic expiry. Paired devices require independent approval; common sensitive-port restrictions and capability links remain in place. Anyone holding a link can access its service, so use trusted development environments only. See the [port preview guide](docs/port-tunnel.md) for SPA/HMR limitations.
+Each gateway allows **five active mappings**, **ten minutes by default**, with an owner-configured maximum of 24 hours and automatic expiry. Common sensitive-port restrictions and capability links remain in place. Anyone holding a link can access its service, so use trusted development environments only. See the [port preview guide](docs/port-tunnel.md) for SPA/HMR limitations.
 
 ## Which version should you choose?
 
@@ -131,7 +113,7 @@ The three projects share an open-source lineage but focus on different problems,
 | --- | --- | --- | --- |
 | [xyTom original](https://github.com/xyTom/coding-tools-mcp/tree/9f37c8313344d7a3e4486dacbd36bb0c3a59b48d) | Single repositories, CLI, containers and embedding | Python MCP core, single-workspace boundary, safe mode by default, public compliance and workload evaluations, Docker/cloud sandbox options | Focuses on execution infrastructure rather than cross-device desktop management. |
 | [mybolide desktop](https://github.com/mybolide/coding-tools-mcp/tree/a90e49ab27a9778773a5f4fa386035507c910548) | Graphical project management, remote access and project history | Rust/Tauri desktop, multi-workspace management, project history, FRP/Cloudflare, ChatGPT MCP and GPT Actions | Public documentation centers connections and public addresses on individual workspaces. |
-| **[lengsukq downstream](https://github.com/lengsukq/coding-tools-mcp)** | Daily development across computers, projects and AI clients | Unified workspace routing, device federation, Linux Headless, MCP aggregation and migration, dynamic previews, progressive onboarding | Broader feature set entails greater cross-platform and permission-management complexity; no GPT Actions gateway or host-wide AI terminal grant today. |
+| **[lengsukq downstream](https://github.com/lengsukq/coding-tools-mcp)** | Daily development across computers, projects and AI clients | Unified workspace routing, Linux Headless, MCP aggregation and migration, dynamic previews, progressive onboarding | Broader feature set entails greater cross-platform and permission-management complexity; no GPT Actions gateway or host-wide AI terminal grant today. |
 
 Comparison based on upstream README files and source trees inspected on December 9, 2026 (links pin the reviewed commits), plus the current downstream source. No shared performance, resource-use or security benchmark has been run; this is not a claim that any branch is universally better. The original project's execution-boundary and evaluation work and mybolide's desktop and history foundations remain valuable contributions.
 
@@ -156,9 +138,9 @@ The macOS build is currently unsigned. If macOS blocks the first launch, allow i
 # Install the headless binary (auto-detects x86_64 / aarch64)
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
 
-# Install + enable systemd daemon + LAN federation + auto-discover ~/code repos + print 6-digit PIN
+# Install + enable systemd daemon + auto-discover ~/code repos
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
-  bash -s -- --service --lan --auto-root ~/code --pair-pin
+  bash -s -- --service --auto-root ~/code
 ```
 
 Run with `sudo bash -s -- --service ...` for a system-level `systemd` unit (`/etc/systemd/system/coding-tools-mcp.service`), pass `--from-source` to build the zero-GTK binary from `main`, or pass `--mirror <URL>` to use a GitHub download mirror. See [docs/linux-headless.md](docs/linux-headless.md) for the complete CLI and deployment reference.
@@ -169,10 +151,9 @@ Run with `sudo bash -s -- --service ...` for a system-level `systemd` unit (`/et
 2. Select the project root directory; the app creates the workspace automatically.
 3. The project remains available in the sidebar. Rename it in project settings. You can skip setup and resume it later from the Dashboard.
 
-### 3. Configure local bridge, LAN pairing, or public tunnel
+### 3. Configure local bridge or public tunnel
 
 - **Local desktop clients (recommended)**: Open **Connect AI Clients** and choose the local connection mode. Use loopback HTTP or the built-in native `mcp-stdio` bridge; no public tunnel is required.
-- **Cross-device LAN collaboration**: Discover and pair peers in **Device Management** using a six-digit PIN. Access authorized projects on the target device via `{device_id}:{workspace_id}`.
 - **Public remote access (ChatGPT / Gemini web / claude.ai / Grok)**: Choose the web/remote connection mode and expand advanced connection settings:
   - **Zero-setup default: Cloudflare Quick Tunnel.** Select Cloudflare Quick Tunnel to generate a `https://<random>.trycloudflare.com` public URL without an account (supports one-click forced restart in the UI). For long-term use, prefer FRP with a fixed subdomain or an external reverse proxy.
   - Install or detect `frpc` / `cloudflared` from **Settings → Network & Tools**.
@@ -341,7 +322,7 @@ The project uses a Workspace-first permission model:
 
 ## AI-managed temporary port previews
 
-In **Settings → Advanced Settings → Permissions and Command Allowlist → Temporary Port Preview**, select the target device and maximum lease duration, then approve dynamic port selection without entering individual ports. AI manages links using `port_tunnel` with `create/list/status/close/capabilities`. Each gateway supports at most five active mappings, ten minutes by default (bounded by the configured maximum), up to 24 hours. Closing or expiring a mapping frees a slot; new mappings get fresh links and duplicate creation does not renew an existing lease. Remote devices require separate owner approval. Authentication, common sensitive-port restrictions, auditing and revocation remain in place. Anyone holding a preview link can access its service; use only trusted development environments. Address changes, gateway shutdown and restarts invalidate existing mappings. See the [port preview guide](docs/port-tunnel.md).
+In **Settings → Advanced Settings → Permissions and Command Allowlist → Temporary Port Preview**, select the maximum lease duration, then approve dynamic port selection without entering individual ports. AI manages links using `port_tunnel` with `create/list/status/close/capabilities`. Each gateway supports at most five active mappings, ten minutes by default (bounded by the configured maximum), up to 24 hours. Closing or expiring a mapping frees a slot; new mappings get fresh links and duplicate creation does not renew an existing lease. Authentication, common sensitive-port restrictions, auditing and revocation remain in place. Anyone holding a preview link can access its service; use only trusted development environments. Address changes, gateway shutdown and restarts invalidate existing mappings. See the [port preview guide](docs/port-tunnel.md).
 
 ## Local development
 
@@ -371,15 +352,13 @@ On Windows, you can also run `dev-desktop.cmd`. Do not use `npm run dev` alone t
 
 | Path | Purpose |
 | --- | --- |
-| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | Zero-GTK headless daemon (`serve`), terminal LAN pairing, `.git` auto-discovery, and `systemd` CLI |
+| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | Zero-GTK headless daemon (`serve`), `.git` auto-discovery, and `systemd` CLI |
 | `scripts/install-linux.sh` | One-line Linux headless installer, in-place upgrader, systemd integration, and uninstaller |
 | `src-tauri/src/tools/` | Shared file, Patch, Exec, Git, Planning, History, and Skill tool kernel |
 | `src-tauri/src/mcp/` | Global MCP Streamable HTTP server, OAuth/Review routes, and `mcp-stdio` bridge |
 | `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | Global MCP aggregation hub (Stdio / Streamable HTTP / Legacy SSE clients, Direct/Proxy hybrid gateway, 7-client scanner & Aggregate & Replace takeover/backup/restore) |
-| `src-tauri/src/lan_peer/` & `lan_peer.rs` | Cross-platform LAN discovery, 6-digit PIN pairing, HMAC peer RPC, and tunnel isolation |
-| `src-tauri/src/computer/` & `computer.rs` | Native macOS Computer Use (`ScreenCaptureKit` capture, guarded input, and policy gates) |
 | `src-tauri/src/tool_audit/` & `tool_audit.rs` | Privacy-safe tool-call auditing, daily JSONL storage, and retention rotation |
-| `src-tauri/src/review/` & `review.rs` | Workspace/session/peer change snapshots and Unified/Split Diff service |
+| `src-tauri/src/review/` & `review.rs` | Workspace/session change snapshots and Unified/Split Diff service |
 | `src-tauri/src/tunnel/` | FRP / Cloudflare tunnel download, config, and process supervision |
 | `src-tauri/tests/fixtures/` | Isolated fixtures used by current Rust integration tests |
 | `src/` | Vue 3 + Vue Router + Tailwind CSS 4 desktop UI and multi-theme design system |

@@ -1,7 +1,7 @@
 //! Local `0700`/`0600` Unix Domain Socket IPC for:
 //! 1. Linux desktop single-instance coordination & window wakeup (`desktop.sock`).
 //! 2. Headless `coding-tools-mcp serve` live control (`daemon.sock`: status,
-//!    in-memory 6-digit LAN pairing PIN generation, live policy reload, stop).
+//!    live policy reload, stop).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
 use crate::app_state::AppState;
-use crate::lan_peer::PairingPinDto;
 use crate::runtime::service::GlobalMcpOverviewDto;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,8 +18,6 @@ use crate::runtime::service::GlobalMcpOverviewDto;
 pub enum LocalDaemonRequest {
     Ping,
     Status,
-    GeneratePin,
-    CancelPin,
     Reload {
         #[serde(default)]
         tunnel_changed: bool,
@@ -35,25 +32,10 @@ pub struct DaemonStatusPayload {
     pub pid: u32,
     pub version: String,
     pub overview: GlobalMcpOverviewDto,
-    pub lan_enabled: bool,
-    pub device_id: String,
-    pub device_name: String,
-    pub addresses: Vec<String>,
-    pub paired_peers_count: usize,
     #[serde(default)]
     pub upstream_enabled_count: usize,
     #[serde(default)]
     pub upstream_direct_tools_count: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DaemonPinPayload {
-    pub pin: PairingPinDto,
-    pub mcp_port: u16,
-    pub device_id: String,
-    pub device_name: String,
-    pub addresses: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,9 +48,6 @@ pub enum LocalDaemonResponse {
     },
     Status {
         status: Box<DaemonStatusPayload>,
-    },
-    PinIssued {
-        payload: DaemonPinPayload,
     },
     Ack {
         message: String,
@@ -431,16 +410,6 @@ async fn handle_daemon_request(
                     }
                 }
             };
-            let settings = state
-                .with_settings(|store| Ok(store.settings()))
-                .unwrap_or_default();
-            let (lan_cfg, _) = crate::lan_peer::ensure_local_identity().unwrap_or_default();
-            let addresses = crate::local_network::local_lan_ipv4_addrs_with_subnets(
-                &settings.lan_federation.extra_subnets,
-            )
-            .into_iter()
-            .map(|ip| ip.to_string())
-            .collect();
             let upstream_overview = state.gateway.upstream.overview(None);
             let upstream_enabled_count = if upstream_overview.enabled {
                 upstream_overview
@@ -456,70 +425,12 @@ async fn handle_daemon_request(
                     pid: std::process::id(),
                     version: env!("CARGO_PKG_VERSION").to_string(),
                     overview,
-                    lan_enabled: settings.lan_federation.enabled,
-                    device_id: lan_cfg.device_id,
-                    device_name: lan_cfg.device_name,
-                    addresses,
-                    paired_peers_count: settings.lan_federation.paired_peers.len(),
                     upstream_enabled_count,
                     upstream_direct_tools_count: upstream_overview.direct_exposed_tool_count,
                 }),
             }
         }
-        LocalDaemonRequest::GeneratePin => {
-            let mut enabled_changed = false;
-            if let Err(err) = state.with_settings(|store| {
-                let mut settings = store.settings();
-                if !settings.lan_federation.enabled {
-                    settings.lan_federation.enabled = true;
-                    enabled_changed = true;
-                    store.update_settings(settings)?;
-                }
-                Ok(())
-            }) {
-                return LocalDaemonResponse::Error {
-                    message: format!("启用局域网联邦失败: {err}"),
-                };
-            }
-            crate::lan_peer::sync_discovery_daemon();
-            if enabled_changed {
-                if let Err(err) =
-                    crate::runtime::service::apply_live_runtime_changes(state, false).await
-                {
-                    return LocalDaemonResponse::Error {
-                        message: format!("已开启局域网联邦，但重载监听地址失败: {err}"),
-                    };
-                }
-            }
-            let settings = state
-                .with_settings(|store| Ok(store.settings()))
-                .unwrap_or_default();
-            let (lan_cfg, _) = crate::lan_peer::ensure_local_identity().unwrap_or_default();
-            let addresses = crate::local_network::local_lan_ipv4_addrs_with_subnets(
-                &settings.lan_federation.extra_subnets,
-            )
-            .into_iter()
-            .map(|ip| ip.to_string())
-            .collect();
-            let pin = crate::lan_peer::generate_pairing_pin();
-            LocalDaemonResponse::PinIssued {
-                payload: DaemonPinPayload {
-                    pin,
-                    mcp_port: settings.global_gateway.local_port,
-                    device_id: lan_cfg.device_id,
-                    device_name: lan_cfg.device_name,
-                    addresses,
-                },
-            }
-        }
-        LocalDaemonRequest::CancelPin => {
-            crate::lan_peer::cancel_pairing_pin();
-            LocalDaemonResponse::Ack {
-                message: "已取消当前配对码".into(),
-            }
-        }
         LocalDaemonRequest::Reload { tunnel_changed } => {
-            crate::lan_peer::sync_discovery_daemon();
             state.gateway.upstream.reload_config(None).await;
             match crate::runtime::service::apply_live_runtime_changes(state, tunnel_changed).await {
                 Ok(rebound) => LocalDaemonResponse::Ack {

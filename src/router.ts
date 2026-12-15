@@ -15,7 +15,7 @@ const router = createRouter({
     { path: "/workspace/:id/:tab(overview|planning|changes|history|diagnostics|settings)?", name: "workspace", component: WorkspaceView },
     { path: "/audit", name: "tool-audit", component: ToolAuditView },
     { path: "/settings", redirect: "/settings/general" },
-    ...["keys", "gateway", "frp", "lan"].map((panel) => ({
+    ...["keys", "gateway", "frp"].map((panel) => ({
       path: `/settings/${panel}`,
       redirect: { path: `/settings/${legacySettingsSection(panel)!.section}`, query: { panel } },
     })),
@@ -23,7 +23,7 @@ const router = createRouter({
       path: "/settings/software",
       redirect: { path: `/settings/${legacySettingsSection("software")!.section}`, query: { panel: "software" } },
     },
-    { path: "/settings/:section(general|connection|execution|computer|tools|about)", name: "settings", component: SettingsView },
+    { path: "/settings/:section(general|connection|execution|tools|about)", name: "settings", component: SettingsView },
     ...(import.meta.env.DEV ? [{ path: "/dev/ui", component: () => import("./views/ComponentGalleryView.vue") }] : []),
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],

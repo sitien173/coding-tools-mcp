@@ -290,7 +290,6 @@ async fn streamable_http_direct_and_session_recovery_end_to_end() {
     let (url, server_handle) = spawn_mock_http_server(true, true).await;
 
     let mut settings = AppSettings::default();
-    settings.lan_federation.device_id = "dev-test-local".into();
     settings.global_gateway.local_port = 28765;
     settings.upstream_mcp.enabled = true;
     settings.upstream_mcp.servers.push(UpstreamServerConfig {
@@ -383,7 +382,6 @@ async fn legacy_sse_proxy_mode_and_audit_unwrapping_end_to_end() {
     let (sse_url, server_handle) = spawn_mock_legacy_sse_server().await;
 
     let mut settings = AppSettings::default();
-    settings.lan_federation.device_id = "dev-test-sse".into();
     settings.global_gateway.local_port = 28765;
     settings.upstream_mcp.enabled = true;
     settings.upstream_mcp.servers.push(UpstreamServerConfig {

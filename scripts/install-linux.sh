@@ -2,7 +2,7 @@
 # Coding Tools MCP — Linux Headless One-Click Installer / Upgrader / Uninstaller
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash -s -- --service --lan --auto-root ~/code
+#   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash -s -- --service --auto-root ~/code
 
 set -euo pipefail
 
@@ -13,8 +13,6 @@ HTTP_RETRY_COUNT=3
 HTTP_RETRY_DELAY_SECS=1
 HTTP_CONNECT_TIMEOUT_SECS=15
 HTTP_MAX_TIME_SECS=120
-PIN_POLL_MAX_ATTEMPTS=12
-PIN_POLL_INTERVAL_SECS=0.5
 
 VERSION="${CODING_TOOLS_MCP_VERSION:-latest}"
 INSTALL_DIR="${CODING_TOOLS_MCP_INSTALL_DIR:-}"
@@ -24,11 +22,8 @@ SOURCE_REF=""
 FROM_SOURCE="0"
 ENABLE_SERVICE="0"
 NO_RESTART="0"
-ENABLE_LAN="0"
-ISSUE_PIN="0"
 UNINSTALL="0"
 PORT=""
-DEVICE_NAME=""
 AUTO_ROOTS=()
 
 TMP_DIR=""
@@ -68,11 +63,8 @@ Coding Tools MCP — Linux 无头版一键安装脚本
   --install-dir <DIR>    指定安装目录（root 默认 /usr/local/bin，普通用户默认 ~/.local/bin）
   --mirror <URL>         指定 GitHub 下载镜像前缀（如 https://gh-proxy.com/）
   --service              安装后自动注册并启动 systemd 常驻服务（root 为系统级，普通用户为 --user）
-  --lan                  安装后启用局域网 / EasyTier / Tailscale 跨设备联邦
-  --device-name <NAME>   设置本机在联邦网络中显示的设备名称
   --port <PORT>          设置本地 Global MCP 监听端口（默认 28765）
   --auto-root <DIR>      注册父目录自动发现（自动纳管其下一级 .git 仓库，可重复传入）
-  --pair-pin             配合 --service 使用，服务就绪后立即生成并打印 6 位配对码
   --from-source          从 GitHub 源码编译零 GTK 无头二进制（需要 git 与 Rust cargo）
   --ref <BRANCH|TAG>     配合 --from-source 指定拉取的分支或标签（默认 main）
   --archive <FILE>       从本地离线 tar.gz 压缩包或裸二进制安装
@@ -91,13 +83,13 @@ Coding Tools MCP — Linux 无头版一键安装脚本
   # 普通用户安装二进制
   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
 
-  # root 系统级常驻 + 开启联邦 + 自动发现 /srv/code 下全部 Git 仓库 + 打印配对码
+  # root 系统级常驻 + 自动发现 /srv/code 下全部 Git 仓库
   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
-    sudo bash -s -- --service --lan --device-name home-linux --auto-root /srv/code --pair-pin
+    sudo bash -s -- --service --auto-root /srv/code
 
   # 国内网络使用镜像加速
   curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
-    bash -s -- --mirror https://gh-proxy.com/ --service --lan
+    bash -s -- --mirror https://gh-proxy.com/ --service
 EOF
 }
 
@@ -141,14 +133,14 @@ parse_args() {
         NO_RESTART="1"
         shift
         ;;
-      --lan)
-        ENABLE_LAN="1"
+      --lan|--pair-pin)
+        warn "参数 $1 已移除，忽略该参数。"
         shift
         ;;
       --device-name)
-        [[ $# -ge 2 ]] || die "--device-name 需要提供设备名称"
-        DEVICE_NAME="$2"
-        shift 2
+        warn "参数 --device-name 已移除，忽略该参数。"
+        shift
+        [[ $# -gt 0 ]] && shift
         ;;
       --port|-p)
         [[ $# -ge 2 ]] || die "--port 需要提供端口号"
@@ -159,11 +151,6 @@ parse_args() {
         [[ $# -ge 2 ]] || die "--auto-root 需要提供父目录路径"
         AUTO_ROOTS+=("$2")
         shift 2
-        ;;
-      --pair-pin)
-        ENABLE_LAN="1"
-        ISSUE_PIN="1"
-        shift
         ;;
       --uninstall)
         UNINSTALL="1"
@@ -490,25 +477,15 @@ do_uninstall() {
   fi
 
   local cfg_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/coding-tools-mcp"
-  info "卸载完成（配置与配对数据默认保留在 ${cfg_dir}，如需彻底清空可手动删除）。"
+  info "卸载完成（配置数据默认保留在 ${cfg_dir}，如需彻底清空可手动删除）。"
 }
 
 apply_post_install_config() {
   local target="$1"
 
-  if [[ -n "${DEVICE_NAME}" ]]; then
-    info "设置本机设备名称: ${DEVICE_NAME}"
-    "${target}" config set device-name "${DEVICE_NAME}"
-  fi
-
   if [[ -n "${PORT}" ]]; then
     info "设置监听端口: ${PORT}"
     "${target}" config set port "${PORT}"
-  fi
-
-  if [[ "${ENABLE_LAN}" == "1" ]]; then
-    info "开启局域网 / 组网联邦能力…"
-    "${target}" lan enable
   fi
 
   if [[ ${#AUTO_ROOTS[@]} -gt 0 ]]; then
@@ -518,19 +495,6 @@ apply_post_install_config() {
       "${target}" workspace auto-root add "${root_dir}"
     done
   fi
-}
-
-wait_for_daemon_and_issue_pin() {
-  local target="$1"
-  local attempt=0
-  while [[ ${attempt} -lt ${PIN_POLL_MAX_ATTEMPTS} ]]; do
-    if "${target}" lan pin 2>/dev/null; then
-      return 0
-    fi
-    attempt=$((attempt + 1))
-    sleep "${PIN_POLL_INTERVAL_SECS}"
-  done
-  warn "守护进程尚未完全就绪，可稍后手动执行: ${BIN_NAME} lan pin"
 }
 
 print_next_steps() {
@@ -556,7 +520,6 @@ print_next_steps() {
 
 常用运维命令:
   ${cmd} status                              # 查看运行状态与监听地址
-  ${cmd} lan pin                             # 生成 6 位一次性跨设备配对码
   ${cmd} workspace auto-root add ~/code      # 自动纳管父目录下一级 .git 仓库
   ${cmd} workspace list                      # 查看已纳管工作区
 EOF
@@ -569,8 +532,8 @@ EOF
      # 或自动纳管某父目录下全部 Git 仓库:
      ${cmd} workspace auto-root add ~/code
 
-  2. 前台启动并立即生成 6 位配对码（与 Mac / Windows 桌面端配对）:
-     ${cmd} serve --lan --pair-pin
+  2. 前台启动守护进程:
+     ${cmd} serve
 
   3. 安装为 systemd 开机常驻后台服务（推荐）:
      ${cmd} service install
@@ -609,17 +572,9 @@ main() {
   if [[ "${ENABLE_SERVICE}" == "1" ]]; then
     info "正在安装并启动 systemd 常驻服务…"
     "${target}" service install
-    if [[ "${ISSUE_PIN}" == "1" ]]; then
-      wait_for_daemon_and_issue_pin "${target}"
-    fi
   elif [[ "${was_active}" == "1" && "${NO_RESTART}" == "0" ]]; then
     info "检测到 ${SERVICE_NAME} 正在运行，正在平滑重启以加载新版本…"
     systemd_restart
-    if [[ "${ISSUE_PIN}" == "1" ]]; then
-      wait_for_daemon_and_issue_pin "${target}"
-    fi
-  elif [[ "${ISSUE_PIN}" == "1" ]]; then
-    warn "指定了 --pair-pin 但未启用 --service，请先运行 \`${BIN_NAME} serve --lan --pair-pin\`。"
   fi
 
   print_next_steps "${target}"

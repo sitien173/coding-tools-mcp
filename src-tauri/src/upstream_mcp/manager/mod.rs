@@ -294,8 +294,7 @@ impl UpstreamHub {
         let catalogs = self.catalogs.read().unwrap_or_else(|e| e.into_inner());
 
         let builtin_tool_count = crate::tools::list_tools_for_profile("compact").len()
-            + crate::mcp::gateway::gateway_tool_definitions().len()
-            + crate::computer::tool_definitions().len();
+            + crate::mcp::gateway::gateway_tool_definitions().len();
 
         let (direct_exposed_tool_count, proxy_facade_tool_count, has_proxy, facade_by_server) =
             if cfg.enabled {

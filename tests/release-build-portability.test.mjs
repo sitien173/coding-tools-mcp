@@ -12,12 +12,6 @@ const repoRoot = fileURLToPath(new URL("../", import.meta.url));
 const source = (path) => readFile(join(repoRoot, path), "utf8");
 
 test("Windows CRLF checkout does not break source-extraction tests or version checks", async () => {
-  const lanComposableCrlf = (await source("src/lib/lan/use-lan-peers.ts")).replace(/\r?\n/g, "\r\n");
-  const lanMatch = lanComposableCrlf.match(
-    /export function parseExtraSubnetsText[\s\S]*?return out;\r?\n\}/,
-  );
-  assert.ok(lanMatch, "parseExtraSubnetsText regex must match CRLF sources");
-
   const draftCrlf = (await source("src/lib/upstream-mcp/upstream-draft.ts")).replace(
     /\r?\n/g,
     "\r\n",

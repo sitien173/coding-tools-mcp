@@ -1,7 +1,5 @@
 //! Reverse proxy for approved loopback HTTP ports. Never routes to arbitrary hosts.
 mod manager;
-pub(crate) mod remote;
-mod secure_stream;
 use axum::{
     body::{Body, Bytes},
     extract::Request,
@@ -21,41 +19,9 @@ use tokio::{
     sync::{mpsc, watch},
 };
 
-pub(crate) use manager::{close_all, definition, observe_base};
+pub(crate) use manager::{call, close_all, definition, observe_base};
 #[cfg(feature = "desktop-ui")]
 pub(crate) use manager::{local_close, local_config, local_status};
-#[cfg(feature = "desktop-ui")]
-pub(crate) use remote::configure_incoming;
-
-struct PendingRemote<'a> {
-    id: &'a str,
-    owner: &'a str,
-}
-impl Drop for PendingRemote<'_> {
-    fn drop(&mut self) {
-        let _ = manager::finish_remote(self.id, self.owner, false);
-    }
-}
-
-pub(crate) async fn call(
-    owner: &str,
-    gateway: u16,
-    args: &serde_json::Value,
-) -> Result<serde_json::Value, String> {
-    let result = manager::call(owner, gateway, args)?;
-    if result["status"] != "connecting" || args["action"] != "create" {
-        return Ok(result);
-    }
-    let id = result["tunnel_id"].as_str().ok_or("INVALID_TUNNEL_ID")?;
-    let entry = manager::pending(id, owner).ok_or("PORT_TUNNEL_REVOKED")?;
-    let _pending = PendingRemote { id, owner };
-    let mut cancel = entry.cancel.clone();
-    let success = tokio::select! {biased;
-        _=cancel.changed()=>false,
-        r=tokio::time::timeout(Duration::from_secs(12),remote::prepare(&entry))=>r.is_ok_and(|r|r.is_ok())
-    };
-    manager::finish_remote(id, owner, success)
-}
 
 fn error(status: StatusCode) -> Response {
     (
@@ -322,17 +288,9 @@ async fn proxy_entry(
     let target = format!("127.0.0.1:{port}");
     let mut end_entry = entry.clone();
     let mut end_shutdown = shutdown.clone();
-    trait PreviewIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
-    impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> PreviewIo for T {}
     let connection = tokio::select! {
         _=ended(&mut end_entry,&mut end_shutdown)=>return error(StatusCode::GONE),
-        r=tokio::time::timeout(Duration::from_secs(12),async {
-            if entry.device_id.is_some(){
-                remote::connect(&entry).await.map(|s|Box::new(s) as Box<dyn PreviewIo>)
-            }else{
-                TcpStream::connect((std::net::Ipv4Addr::LOCALHOST,port)).await.map(|s|Box::new(s) as Box<dyn PreviewIo>).map_err(|_|"LOCAL_PORT_UNREACHABLE".into())
-            }
-        })=>r,
+        r=tokio::time::timeout(Duration::from_secs(12),TcpStream::connect((std::net::Ipv4Addr::LOCALHOST,port)))=>r,
     };
     let Ok(Ok(stream)) = connection else {
         return error(StatusCode::BAD_GATEWAY);

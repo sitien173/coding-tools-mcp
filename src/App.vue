@@ -88,8 +88,7 @@ const filteredSearchEntries = computed(() =>
 );
 
 const connectionActive = computed(() => route.path === "/settings/connection" && (!route.query.panel || ["gateway", "gemini", "health"].includes(String(route.query.panel))));
-const devicesActive = computed(() => route.path === "/settings/connection" && ["lan", "lan-peers"].includes(String(route.query.panel)));
-const settingsActive = computed(() => route.path.startsWith("/settings") && !connectionActive.value && !devicesActive.value);
+const settingsActive = computed(() => route.path.startsWith("/settings") && !connectionActive.value);
 const dashboardActive = computed(() => route.path === "/");
 const auditActive = computed(() => route.path === "/audit");
 
@@ -244,7 +243,6 @@ onUnmounted(() => {
       :dashboard-active="dashboardActive"
       :settings-active="settingsActive"
       :connection-active="connectionActive"
-      :devices-active="devicesActive"
       :audit-active="auditActive"
       @open-dashboard="router.push('/')"
       @open-audit="router.push('/audit')"
@@ -252,7 +250,6 @@ onUnmounted(() => {
       @add-workspace="addWorkspace()"
       @open-settings="router.push('/settings/general')"
       @open-connection="router.push('/settings/connection')"
-      @open-devices="router.push('/settings/connection?panel=lan-peers')"
       @open-health="router.push({ path: '/settings/connection', query: { panel: 'health' } })"
       @compact-ui="compactUi"
     >

@@ -28,9 +28,6 @@ desktop-ui = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-build"]
 [build-dependencies]
 tauri-build = { version = "2", features = [], optional = true }
 
-[target.'cfg(target_os = "macos")'.build-dependencies]
-cc = "1"
-
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"], optional = true }
 tauri-plugin-dialog = { version = "2", optional = true }
@@ -48,7 +45,6 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
-ring = "0.17"
 walkdir = "2"
 ignore = "0.4"
 regex = "1"

@@ -22,7 +22,7 @@ pub use manager::{
 };
 pub use model::{
     clamp_direct_tools_warning_threshold, detect_self_loop, env_secret_item_id,
-    header_secret_item_id, is_sensitive_key, validate_http_url, CachedUpstreamCatalog,
+    header_secret_item_id, instance_id, is_sensitive_key, validate_http_url, CachedUpstreamCatalog,
     CachedUpstreamTool, SelfLoopContext, UpstreamExposeMode, UpstreamMcpConfig,
     UpstreamMcpOverviewDto, UpstreamSecretPatch, UpstreamServerConfig, UpstreamServerOverviewDto,
     UpstreamServerRuntimeDto, UpstreamTestSyncResultDto, UpstreamToolItemDto,

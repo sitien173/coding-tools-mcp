@@ -204,12 +204,6 @@ struct AuthenticatedRequest {
     method: &'static str,
     client_id: Option<String>,
     computer_principal: Option<String>,
-    local_agent_trusted: bool,
-}
-
-struct ComputerSessionResolution {
-    session_id: Option<String>,
-    newly_issued_capability: Option<(String, String)>,
 }
 
 pub fn build_live_policy(
@@ -267,7 +261,7 @@ pub fn spawn_gateway_listener(
 ) -> Result<SpawnedGatewayListener, String> {
     let port = config.port;
     let settings = AppSettings::load_or_default();
-    let allow_lan_access = settings.allow_lan_access || settings.lan_federation.enabled;
+    let allow_lan_access = settings.allow_lan_access;
     let live_policy = build_live_policy(
         config,
         secrets,
@@ -329,7 +323,7 @@ async fn serve(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let profile_id = state.scope_id.clone();
     // CORS is intentionally applied only to the MCP/OAuth protocol router.
-    // Review links and LAN peer endpoints must not inherit permissive CORS.
+    // Review links must not inherit permissive CORS.
     let app = build_router(state).into_make_service_with_connect_info::<SocketAddr>();
 
     append_profile_log(
@@ -351,7 +345,6 @@ async fn serve(
 }
 
 fn build_router(state: ListenerState) -> Router {
-    let lan_gateway = state.gateway.clone();
     let protocol = Router::new()
         .route("/mcp", get(mcp_get).post(mcp_post))
         .route(
@@ -376,27 +369,11 @@ fn build_router(state: ListenerState) -> Router {
     let review = Router::new()
         .route("/review/{id}", get(review_http::review_page))
         .route("/api/reviews/{id}", get(review_http::review_api))
-        .route("/api/reviews/{id}/diff", get(review_http::review_api))
-        .route(
-            "/review/peer/{device_id}/{id}",
-            get(review_http::peer_review_page),
-        )
-        .route(
-            "/api/reviews/peer/{device_id}/{id}",
-            get(review_http::peer_review_api),
-        )
-        .route(
-            "/api/reviews/peer/{device_id}/{id}/diff",
-            get(review_http::peer_review_api),
-        );
+        .route("/api/reviews/{id}/diff", get(review_http::review_api));
     let previews = Router::new()
         .route("/p/{token}/", any(port_preview))
         .route("/p/{token}/{*rest}", any(port_preview));
-    protocol
-        .merge(review)
-        .merge(previews)
-        .with_state(state)
-        .merge(crate::lan_peer::lan_router(lan_gateway))
+    protocol.merge(review).merge(previews).with_state(state)
 }
 
 async fn port_preview(State(state): State<ListenerState>, request: Request) -> Response {
@@ -550,18 +527,13 @@ fn mcp_discovery_payload() -> Value {
     mcp_discovery_payload_for("")
 }
 
-fn reject_upstream_self_loop(
-    state: &ListenerState,
-    headers: &HeaderMap,
-    body: &Value,
-) -> Option<Response> {
+fn reject_upstream_self_loop(headers: &HeaderMap, body: &Value) -> Option<Response> {
     let origin = headers
         .get(crate::upstream_mcp::UPSTREAM_ORIGIN_HEADER)
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|v| !v.is_empty())?;
-    let own_device_id = &state.gateway.effective_settings().lan_federation.device_id;
-    if own_device_id.is_empty() || origin != own_device_id {
+    if origin != crate::upstream_mcp::instance_id() {
         return None;
     }
     Some(
@@ -644,12 +616,12 @@ async fn mcp_post(
     };
 
     // Anti-self-loop guard: reject upstream requests originating from this exact instance.
-    if let Some(rejected) = reject_upstream_self_loop(&state, &headers, &body) {
+    if let Some(rejected) = reject_upstream_self_loop(&headers, &body) {
         return rejected;
     }
 
     // Validate and pin the explicit transport session before any tool-specific
-    // dispatch (including port previews and Computer Use). An expired session
+    // dispatch (including port previews). An expired session
     // must never reach a side effect or be silently replaced by a new session.
     let _transport_lease = if let Some(header) = headers.get(MCP_SESSION_HEADER) {
         let lease = header
@@ -694,7 +666,7 @@ async fn mcp_post(
         {
             Err("PORT_TUNNEL_AUTH_REQUIRED".to_string())
         } else if let Some(owner) = auth.computer_principal.as_deref() {
-            crate::port_tunnel::call(owner, state.bind_port, &args).await
+            crate::port_tunnel::call(owner, state.bind_port, &args)
         } else {
             Err("PORT_TUNNEL_AUTH_REQUIRED".to_string())
         };
@@ -718,43 +690,13 @@ async fn mcp_post(
         record_tool_call(audit, None, &response);
         return build_json_bytes_response(Bytes::from(response.to_string()), None);
     }
-    let computer_tool = meta.is_tool_call()
-        && matches!(
-            meta.tool_name.as_str(),
-            "computer_session" | "computer_observe" | "computer_action"
-        );
-    let computer_resolution = if computer_tool {
-        resolve_computer_session(&state, &policy, &auth, &headers, &meta, &body)
-    } else {
-        ComputerSessionResolution {
-            session_id: None,
-            newly_issued_capability: None,
-        }
-    };
-    if computer_tool && computer_resolution.session_id.is_none() {
-        return reject_missing_computer_session(&meta, &auth, body).await;
-    }
-
-    let (effective_session_id, response_session_id) = resolve_effective_session(
-        &state,
-        &auth,
-        &headers,
-        &meta,
-        &body,
-        computer_tool,
-        computer_resolution.session_id,
-    );
+    let (effective_session_id, response_session_id) =
+        resolve_effective_session(&state, &headers, &meta, &body);
     // The session must survive the entire tool request, not merely the
     // initial touch. This guard releases after the worker returns.
     let _active_session = effective_session_id
         .as_deref()
         .and_then(|id| state.gateway.sessions.begin_request(id));
-
-    let is_computer_stop = meta.tool_name == "computer_session"
-        && body
-            .pointer("/params/arguments/action")
-            .and_then(Value::as_str)
-            == Some("stop");
 
     // Warm any unsynced direct-mode upstream servers concurrently (bounded 4s) before `tools/list`.
     if meta.method == "tools/list" {
@@ -799,8 +741,6 @@ async fn mcp_post(
             meta: &meta,
             auth: &auth,
             body: &body,
-            newly_issued_capability: computer_resolution.newly_issued_capability,
-            is_computer_stop,
         })
     })
     .await;
@@ -833,7 +773,6 @@ fn authenticate_mcp_request(
             method: "local_loopback",
             client_id: Some("loopback".into()),
             computer_principal: Some("local_loopback".into()),
-            local_agent_trusted: true,
         });
     }
     authenticate_with_policy(policy, bind_port, headers)
@@ -866,7 +805,6 @@ fn authenticate_with_policy(
             method: "shared_bearer",
             client_id: None,
             computer_principal: Some("shared_bearer".into()),
-            local_agent_trusted: false,
         });
     }
     if policy.auth.oauth_enabled() {
@@ -877,7 +815,6 @@ fn authenticate_with_policy(
                     method: "oauth",
                     computer_principal: Some(format!("oauth:{client_id}")),
                     client_id: Some(client_id),
-                    local_agent_trusted: false,
                 }),
                 Err(mut response) => {
                     if response.status() == StatusCode::UNAUTHORIZED {
@@ -910,128 +847,14 @@ fn authenticate_with_policy(
         method: "none",
         client_id: None,
         computer_principal: Some("local_unauthenticated".into()),
-        local_agent_trusted: false,
     })
-}
-
-fn resolve_computer_session(
-    state: &ListenerState,
-    policy: &LiveListenerPolicy,
-    auth: &AuthenticatedRequest,
-    headers: &HeaderMap,
-    meta: &RpcRequestMeta,
-    body: &Value,
-) -> ComputerSessionResolution {
-    let capability_arg = body
-        .pointer("/params/arguments/session_token")
-        .and_then(Value::as_str);
-    let remote_computer_target = body
-        .pointer("/params/arguments/device_id")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .is_some_and(|dev| !dev.is_empty() && dev != "local" && dev != "self");
-    // A capability is an explicit, short-lived bearer secret for MCP clients
-    // that do not retain the transport header. Neither workspace_id nor _meta
-    // can become a Computer Use identity.
-    let mut newly_issued_capability: Option<(String, String)> = None;
-    let can_use_local_auto = auth.method != "none" && policy.auth.auth_enabled();
-    let can_use_remote_auto = auth.local_agent_trusted || auth.method != "none";
-
-    let session_id = match (auth.computer_principal.as_deref(), capability_arg) {
-        (Some(owner), Some(token)) => state
-            .gateway
-            .sessions
-            .resolve_computer_capability(token, owner),
-        (Some(owner), None) if can_use_local_auto && crate::computer::local_policy_present() => {
-            Some(state.gateway.sessions.computer_auto_session(owner))
-        }
-        (Some(owner), None) if can_use_remote_auto && remote_computer_target => {
-            Some(state.gateway.sessions.computer_auto_session(owner))
-        }
-        (Some(owner), None) => {
-            let header_session = headers
-                .get(MCP_SESSION_HEADER)
-                .and_then(|value| value.to_str().ok());
-            if let Some(header_session) = header_session.filter(|session| {
-                state
-                    .gateway
-                    .sessions
-                    .computer_owner_matches(session, owner)
-            }) {
-                Some(header_session.to_string())
-            } else if meta.tool_name == "computer_session"
-                && body
-                    .pointer("/params/arguments/action")
-                    .and_then(Value::as_str)
-                    == Some("request")
-            {
-                let session = state
-                    .gateway
-                    .sessions
-                    .issue_with_owner(Some(owner.to_string()));
-                match state
-                    .gateway
-                    .sessions
-                    .issue_computer_capability(&session, owner)
-                {
-                    Some(token) => {
-                        newly_issued_capability = Some((session.clone(), token));
-                        Some(session)
-                    }
-                    None => None,
-                }
-            } else {
-                None
-            }
-        }
-        _ => None,
-    };
-
-    ComputerSessionResolution {
-        session_id,
-        newly_issued_capability,
-    }
-}
-
-async fn reject_missing_computer_session(
-    meta: &RpcRequestMeta,
-    auth: &AuthenticatedRequest,
-    body: Value,
-) -> Response {
-    let denied = json!({
-        "jsonrpc": "2.0",
-        "id": meta.request_id,
-        "result": {
-            "isError": true,
-            "content": [{ "type": "text", "text": "COMPUTER_SESSION_REQUIRED: 请先通过 computer_session(request) 获取短期 session_token 并在后续调用中传入，或保留服务端 MCP Session Header；_meta 不能用作电脑操作身份" }],
-            "structuredContent": { "ok": false, "error": "COMPUTER_SESSION_REQUIRED" }
-        }
-    });
-    let audit_call = ToolAuditCall::new(ToolAuditInput {
-        request_id: &meta.request_id,
-        tool_name: &meta.tool_name,
-        session_id: None,
-        auth_method: auth.method,
-        client_id: auth.client_id.as_deref(),
-        request_bytes: meta.request_bytes,
-        body: &body,
-    });
-    let denied_for_audit = denied.clone();
-    let _ = tokio::task::spawn_blocking(move || {
-        record_tool_call(audit_call, None, &denied_for_audit);
-    })
-    .await;
-    Json(denied).into_response()
 }
 
 fn resolve_effective_session(
     state: &ListenerState,
-    auth: &AuthenticatedRequest,
     headers: &HeaderMap,
     meta: &RpcRequestMeta,
     body: &Value,
-    computer_tool: bool,
-    computer_session: Option<String>,
 ) -> (Option<String>, Option<String>) {
     let requested_session_id = session_id_from_request(headers, body);
     let host_session_id = if headers.get(MCP_SESSION_HEADER).is_none() {
@@ -1039,32 +862,13 @@ fn resolve_effective_session(
     } else {
         None
     };
-    if meta.method != "initialize" && !computer_tool {
+    if meta.method != "initialize" {
         if let Some(session_id) = host_session_id.as_deref() {
             state.gateway.sessions.ensure_host_session(session_id);
         }
     }
-    let effective_session_id = if computer_tool {
-        computer_session
-    } else if meta.method == "initialize" {
-        match requested_session_id.as_deref() {
-            Some(session_id)
-                if auth.computer_principal.as_deref().is_some_and(|owner| {
-                    state
-                        .gateway
-                        .sessions
-                        .computer_owner_matches(session_id, owner)
-                }) =>
-            {
-                Some(session_id.to_string())
-            }
-            _ => Some(
-                state
-                    .gateway
-                    .sessions
-                    .issue_with_owner(auth.computer_principal.clone()),
-            ),
-        }
+    let effective_session_id = if meta.method == "initialize" {
+        Some(state.gateway.sessions.issue())
     } else {
         requested_session_id
     };
@@ -1083,7 +887,6 @@ fn resolve_effective_session(
 
     (effective_session_id, response_session_id)
 }
-
 struct RpcExecutionInput<'a> {
     gateway: &'a GatewayState,
     scope_id: &'a str,
@@ -1091,8 +894,6 @@ struct RpcExecutionInput<'a> {
     meta: &'a RpcRequestMeta,
     auth: &'a AuthenticatedRequest,
     body: &'a Value,
-    newly_issued_capability: Option<(String, String)>,
-    is_computer_stop: bool,
 }
 
 fn execute_and_finalize_rpc(input: RpcExecutionInput<'_>) -> Bytes {
@@ -1103,8 +904,6 @@ fn execute_and_finalize_rpc(input: RpcExecutionInput<'_>) -> Bytes {
         meta,
         auth,
         body,
-        newly_issued_capability,
-        is_computer_stop,
     } = input;
     log_request(scope_id, session_id, meta);
 
@@ -1121,23 +920,7 @@ fn execute_and_finalize_rpc(input: RpcExecutionInput<'_>) -> Bytes {
     });
 
     let gateway_response = handle_gateway_request(gateway, session_id, body);
-    let mut response = gateway_response.body;
-    let tool_succeeded = response["result"]["isError"] == false;
-
-    if let Some((session, token)) = newly_issued_capability {
-        if tool_succeeded {
-            response["result"]["structuredContent"]["session_token"] = json!(token);
-            let payload = response["result"]["structuredContent"].to_string();
-            response["result"]["content"][0]["text"] = json!(payload);
-        } else {
-            gateway.sessions.revoke_computer_capabilities(&session);
-        }
-    }
-    if tool_succeeded && is_computer_stop {
-        if let Some(session) = session_id {
-            gateway.sessions.revoke_computer_capabilities(session);
-        }
-    }
+    let response = gateway_response.body;
 
     // Serialize once into `Bytes`: used both to measure exact response size
     // and as the direct HTTP body without a second JSON serialization pass.
@@ -1161,7 +944,6 @@ fn execute_and_finalize_rpc(input: RpcExecutionInput<'_>) -> Bytes {
             .workspace
             .as_ref()
             .map(|workspace| workspace.workspace_id.clone())
-            .or(gateway_response.federated_workspace_id)
             .or_else(|| audit_workspace_hint(gateway, session_id, body));
         record_tool_call(call, workspace_id, &response);
     }

@@ -1,8 +1,7 @@
 #[test]
-fn bundled_macos_info_plist_declares_screen_and_folder_usage_descriptions() {
+fn bundled_macos_info_plist_declares_folder_usage_descriptions() {
     let plist = include_str!("../Info.plist");
     for key in [
-        "NSScreenCaptureUsageDescription",
         "NSDocumentsFolderUsageDescription",
         "NSDesktopFolderUsageDescription",
         "NSDownloadsFolderUsageDescription",

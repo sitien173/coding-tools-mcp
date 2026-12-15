@@ -1,10 +1,8 @@
 mod agent_context;
 mod app_info;
-mod computer;
 mod frp_profiles;
 mod global_gateway;
 mod history;
-mod lan_peers;
 mod logs;
 mod planning;
 pub(crate) mod runtime;
@@ -20,12 +18,6 @@ mod workspace;
 
 pub use agent_context::{scan_agent_context, scan_global_agent_context};
 pub use app_info::{check_app_update, open_url};
-pub use computer::{
-    approve_computer_screen_request, decide_computer_sensitive_action, enable_computer_access,
-    get_computer_screen_status, list_computer_available_apps, pause_computer_access,
-    request_computer_accessibility_permission, request_computer_screen_permission,
-    resume_computer_access, revoke_computer_screen_access,
-};
 pub use frp_profiles::{
     delete_frp_profile, get_last_workspace_id, get_proxy, list_frp_profiles, save_frp_profile,
     set_last_workspace, set_proxy,
@@ -36,11 +28,6 @@ pub use global_gateway::{
     set_global_gateway_config,
 };
 pub use history::list_history_sessions;
-pub use lan_peers::{
-    cancel_lan_pairing_pin, create_lan_pairing_pin, get_lan_peers_overview, pair_lan_peer,
-    probe_lan_peer_address, remove_lan_paired_peer, rename_lan_paired_peer,
-    save_lan_federation_settings, scan_lan_peers, set_lan_paired_peer_enabled,
-};
 pub use logs::read_workspace_logs;
 pub use planning::{
     accept_goal_review, accept_plan_review, delete_plan, get_planning_state, reject_goal_review,
@@ -49,10 +36,7 @@ pub use planning::{
 pub use runtime::{
     get_global_mcp_overview, get_runtime_status, restore_runtime_state, start_runtime, stop_runtime,
 };
-pub use runtime_settings::{
-    close_port_tunnel, get_port_tunnel_status, set_port_tunnel_incoming_policy,
-    set_port_tunnel_policy,
-};
+pub use runtime_settings::{close_port_tunnel, get_port_tunnel_status, set_port_tunnel_policy};
 pub use runtime_settings::{
     enable_high_risk_grant, get_global_runtime_settings, get_high_risk_grant,
     revoke_high_risk_grant, set_global_runtime_settings,

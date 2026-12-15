@@ -4,7 +4,6 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::data::DataStore;
-use crate::lan_peer::PeerDeviceMetaDto;
 use crate::workspace::WorkspaceProfile;
 
 use super::GatewayError;
@@ -15,10 +14,6 @@ pub struct WorkspaceDescriptor {
     pub id: String,
     pub name: String,
     pub path: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub qualified_name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device: Option<PeerDeviceMetaDto>,
 }
 
 impl From<&WorkspaceProfile> for WorkspaceDescriptor {
@@ -27,8 +22,6 @@ impl From<&WorkspaceProfile> for WorkspaceDescriptor {
             id: profile.id.clone(),
             name: profile.name.clone(),
             path: profile.path.clone(),
-            qualified_name: None,
-            device: None,
         }
     }
 }

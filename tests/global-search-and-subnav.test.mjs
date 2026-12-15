@@ -69,7 +69,7 @@ test("beginner settings hide advanced configuration but keep all routes and sear
     for (const activeLocale of ["en", "zh-CN"]) {
       setLocale(activeLocale);
       const basic = ids(settingsNavigationGroups(false, "gateway"));
-      assert.deepEqual(basic, ["gateway", "gemini", "lan", "lan-peers", "general", "about"]);
+      assert.deepEqual(basic, ["gateway", "gemini", "general", "about"]);
       assert.equal(ids(settingsNavigationGroups(true, "gateway")).length, ids(SETTINGS_SIDEBAR_GROUPS).length);
       assert.ok(ids(settingsNavigationGroups(false, "permissions")).includes("permissions"));
       assert.ok(ids(settingsNavigationGroups(false, "gateway", "frp")).includes("frp"));
@@ -92,17 +92,15 @@ test("global search indexes all split settings subpages, workspaces, workspace t
   } = await loadTs("src/lib/global-search.ts");
 
   const allSettingsItems = SETTINGS_SIDEBAR_GROUPS.flatMap((g) => g.items);
-  assert.equal(allSettingsItems.length, 16);
-  assert.equal(new Set(allSettingsItems.map((i) => i.id)).size, 16);
+  assert.equal(allSettingsItems.length, 12);
+  assert.equal(new Set(allSettingsItems.map((i) => i.id)).size, 12);
   assert.equal(WORKSPACE_SIDEBAR_GROUPS.flatMap((g) => g.items).length, 8);
 
   assert.equal(resolveActiveSettingsItemId("connection", "health"), "gateway");
   assert.equal(resolveActiveSettingsItemId("connection", "upstream-mcp"), "upstream-mcp");
   assert.equal(resolveActiveSettingsItemId("connection", "gemini-connector"), "gemini");
   assert.equal(resolveActiveSettingsItemId("connection", "auth-scope"), "auth");
-  assert.equal(resolveActiveSettingsItemId("connection", "lan-peers"), "lan-peers");
   assert.equal(resolveActiveSettingsItemId("execution", "context"), "context");
-  assert.equal(resolveActiveSettingsItemId("computer", "audit"), "computer-audit");
   assert.equal(resolveActiveSettingsItemId("tools", "software"), "software");
 
   const prevLocale = locale.value;
@@ -123,12 +121,6 @@ test("global search indexes all split settings subpages, workspaces, workspace t
 
       const geminiHits = filterGlobalSearchEntries(entries, "gemini stdio");
       assert.equal(geminiHits[0]?.id, "settings-gemini");
-
-      const lanHitsZh = filterGlobalSearchEntries(entries, "easytier 配对码");
-      const lanHitsEn = filterGlobalSearchEntries(entries, "easytier pairing pin");
-      assert.equal(lanHitsZh[0]?.id, "settings-lan");
-      assert.equal(lanHitsEn[0]?.id, "settings-lan");
-      assert.deepEqual(lanHitsEn.map((e) => e.id), lanHitsZh.map((e) => e.id));
 
       const nameHitsZh = filterGlobalSearchEntries(entries, "允许局域网访问");
       const nameHitsEn = filterGlobalSearchEntries(entries, "allow lan access");
