@@ -62,7 +62,7 @@ impl WorkspaceRegistry {
                 .ok_or_else(|| {
                     GatewayError::not_found(
                         "WORKSPACE_NOT_FOUND",
-                        format!("Workspace 不存在或已被删除: {workspace_id}"),
+                        format!("Workspace does not exist or was deleted: {workspace_id}"),
                     )
                 });
         }
@@ -88,7 +88,7 @@ impl WorkspaceRegistry {
             .ok_or_else(|| {
                 GatewayError::not_found(
                     "WORKSPACE_NOT_FOUND",
-                    format!("Workspace 不存在或已被删除: {workspace_id}"),
+                    format!("Workspace does not exist or was deleted: {workspace_id}"),
                 )
             })
     }

@@ -46,7 +46,7 @@ pub fn handle_gateway_request(
                     "id": body.get("id").cloned().unwrap_or(Value::Null),
                     "error": GatewayError::invalid(
                         "MCP_SESSION_INVALID",
-                        "MCP session 不存在或已过期。请重新建立 MCP 连接并使用服务端返回的 session 标识。",
+                        "MCP session does not exist or has expired. Reconnect MCP and use the session ID returned by the server.",
                     )
                     .to_rpc_error()
                 }),
@@ -338,7 +338,7 @@ fn handle_workspace_select(
         "history_recording": request.tools.history_recording,
         "agent_instructions": instructions,
         "skills": skills,
-        "message": "Workspace 已绑定到当前 MCP session；后续普通工具调用将使用该 Workspace。"
+        "message": "Workspace is now bound to the current MCP session; subsequent normal tool calls will use this workspace."
     }));
     Ok(DispatchOutcome {
         result: wrap_mcp_tool_result(name, args, structured),
@@ -642,7 +642,7 @@ fn handle_workspace_invoke(
     if is_gateway_tool(nested_name) {
         return Err(GatewayError::invalid(
             "NESTED_GATEWAY_TOOL_NOT_ALLOWED",
-            "workspace_invoke 只能调用普通 Workspace 工具，不能递归调用 workspace_* 工具。",
+            "workspace_invoke can only call normal workspace tools, not workspace_* tools recursively.",
         )
         .to_rpc_error());
     }
@@ -693,7 +693,7 @@ pub async fn handle_gateway_upstream_tool_call_async(
                     "id": body.get("id").cloned().unwrap_or(Value::Null),
                     "error": GatewayError::invalid(
                         "MCP_SESSION_INVALID",
-                        "MCP session 不存在或已过期。请重新建立 MCP 连接并使用服务端返回的 session 标识。",
+                        "MCP session does not exist or has expired. Reconnect MCP and use the session ID returned by the server.",
                     )
                     .to_rpc_error()
                 }),
@@ -748,7 +748,7 @@ fn ensure_gateway_tool_allowed(request: &WorkspaceRequestContext, name: &str) ->
     Err(GatewayError::invalid(
         "TOOL_NOT_AVAILABLE_IN_WORKSPACE",
         format!(
-            "工具 {name} 不在当前 Workspace 的可用工具档位 {} 中。",
+            "Tool {name} is not available in the current workspace tool profile {}.",
             request.tools.tool_profile.as_str()
         ),
     )
@@ -762,7 +762,7 @@ fn require_gateway_session(session_id: Option<&str>) -> Result<&str, Value> {
         .ok_or_else(|| {
             GatewayError::invalid(
                 "MCP_SESSION_REQUIRED",
-                "当前请求缺少 MCP session 标识，无法安全维护 Workspace 选择。请刷新 MCP 连接后重试。",
+                "Request is missing an MCP session ID and cannot safely maintain workspace selection. Refresh the MCP connection and retry.",
             )
             .to_rpc_error()
         })

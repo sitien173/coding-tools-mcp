@@ -50,7 +50,12 @@ impl Harness {
     pub fn default_root() -> HarnessResult<PathBuf> {
         let root = dirs::data_local_dir()
             .or_else(dirs::data_dir)
-            .ok_or_else(|| HarnessError::new("STORE_UNAVAILABLE", "无法确定应用数据目录"))?;
+            .ok_or_else(|| {
+                HarnessError::new(
+                    "STORE_UNAVAILABLE",
+                    "Unable to determine application data directory",
+                )
+            })?;
         Ok(root.join("coding-tools-mcp").join("harness"))
     }
 
@@ -103,7 +108,7 @@ impl Harness {
             "read".into(),
             CapabilityStatus {
                 status: "available".into(),
-                reason: "工作区读取可用".into(),
+                reason: "Workspace read access is available".into(),
                 recoverable: true,
             },
         );
@@ -111,7 +116,7 @@ impl Harness {
             "write".into(),
             CapabilityStatus {
                 status: "available".into(),
-                reason: "允许直接修改工作区".into(),
+                reason: "Direct workspace modification is allowed".into(),
                 recoverable: true,
             },
         );
@@ -119,7 +124,7 @@ impl Harness {
             "exec".into(),
             CapabilityStatus {
                 status: "available".into(),
-                reason: "允许直接执行命令".into(),
+                reason: "Direct command execution is allowed".into(),
                 recoverable: true,
             },
         );
@@ -133,9 +138,9 @@ impl Harness {
                 }
                 .into(),
                 reason: if branch.is_some() && head.is_some() {
-                    "已读取当前分支和 HEAD"
+                    "Current branch and HEAD read"
                 } else {
-                    "当前工作区不是可读取 Git 状态的仓库"
+                    "Current workspace is not a readable Git repository"
                 }
                 .into(),
                 recoverable: true,
@@ -145,7 +150,7 @@ impl Harness {
             "network".into(),
             CapabilityStatus {
                 status: "managed_by_policy".into(),
-                reason: "网络权限由工具策略控制".into(),
+                reason: "Network access is controlled by tool policy".into(),
                 recoverable: true,
             },
         );
@@ -154,7 +159,7 @@ impl Harness {
             schema_version: SCHEMA_VERSION,
             workspace_id: self.workspace_id.clone(),
             writable: true,
-            reason: "工作区可直接读写和执行".into(),
+            reason: "Workspace allows direct read, write, and execution".into(),
             recoverable: true,
             branch,
             head,

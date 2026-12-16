@@ -23,17 +23,19 @@ pub async fn cmd_config(args: &[String]) -> Result<(), String> {
         }
         "set" => {
             let (Some(key), Some(val)) = (args.get(1), args.get(2)) else {
-                return Err("用法: coding-tools-mcp config set <KEY> <VALUE>".into());
+                return Err("Usage: coding-tools-mcp config set <KEY> <VALUE>".into());
             };
             apply_config_kv(key, val)?;
             let _ = try_send_daemon(&LocalDaemonRequest::Reload {
                 tunnel_changed: false,
             })
             .await;
-            println!("已更新配置 `{key}` = `{val}`");
+            println!("Updated config `{key}` = `{val}`");
             Ok(())
         }
-        other => Err(format!("未知 `config` 子命令 `{other}`（支持: show, set）")),
+        other => Err(format!(
+            "Unknown `config` subcommand `{other}` (supported: show, set)"
+        )),
     }
 }
 
@@ -41,16 +43,20 @@ fn parse_bool_flag(raw: &str) -> Result<bool, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "true" | "1" | "on" | "yes" => Ok(true),
         "false" | "0" | "off" | "no" => Ok(false),
-        _ => Err(format!("布尔参数 `{raw}` 无效，请使用 true 或 false")),
+        _ => Err(format!(
+            "Invalid boolean value `{raw}`; expected true or false"
+        )),
     }
 }
 
 fn apply_config_kv(key: &str, val: &str) -> Result<(), String> {
     match key {
         "port" => {
-            let port: u16 = val.parse().map_err(|_| format!("无效端口号: {val}"))?;
+            let port: u16 = val
+                .parse()
+                .map_err(|_| format!("Invalid port number: {val}"))?;
             if port == 0 {
-                return Err("端口号不能为 0".into());
+                return Err("Port number cannot be 0".into());
             }
             DataStore::update_file(|d| {
                 d.global_gateway.local_port = port;
@@ -60,7 +66,7 @@ fn apply_config_kv(key: &str, val: &str) -> Result<(), String> {
         }
         "auth" => {
             if !matches!(val, "oauth" | "bearer" | "noauth") {
-                return Err("`auth` 仅支持 oauth、bearer 或 noauth".into());
+                return Err("`auth` only supports oauth, bearer, or noauth".into());
             }
             DataStore::update_file(|d| {
                 d.global_mcp_auth_type = val.to_string();
@@ -91,7 +97,7 @@ fn apply_config_kv(key: &str, val: &str) -> Result<(), String> {
         }
         "proxy-mode" => {
             if !matches!(val, "none" | "system" | "manual") {
-                return Err("`proxy-mode` 仅支持 none、system 或 manual".into());
+                return Err("`proxy-mode` only supports none, system, or manual".into());
             }
             DataStore::update_file(|d| {
                 d.proxy.mode = val.to_string();
@@ -104,6 +110,6 @@ fn apply_config_kv(key: &str, val: &str) -> Result<(), String> {
             Ok(())
         })
         .map_err(|e| e.to_string()),
-        _ => Err(format!("不支持的配置键 `{key}`")),
+        _ => Err(format!("Unsupported config key `{key}`")),
     }
 }

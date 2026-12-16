@@ -7,7 +7,6 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import PageHeader from "$src/components/ui/PageHeader.vue";
 import { useToolAudit } from "$lib/audit/use-tool-audit";
-import { t } from "$lib/i18n";
 
 const {
   workspaces,
@@ -80,14 +79,14 @@ const auditFormatters = {
   <section class="page-scroll min-h-0 flex-1">
     <div class="tool-audit-page ui-page">
       <PageHeader
-        :kicker="t('audit.header.kicker')"
-        :title="t('audit.header.title')"
-        :description="t('audit.header.description')"
+        kicker="Global Observability &amp; Security Audit"
+        title="Tool Call Audit"
+        description="Trace every tool call through the gateway, latency, and change impact; logs are persisted locally only."
       >
         <template #actions>
           <BaseButton variant="secondary" size="sm" :busy="loading" @click="loadAudit(0)">
             <RefreshCw v-if="!loading" :size="14" />
-            <span>{{ t("audit.header.refreshData") }}</span>
+            <span>Refresh</span>
           </BaseButton>
         </template>
       </PageHeader>
@@ -95,9 +94,9 @@ const auditFormatters = {
       <div v-if="healthMessage" class="ui-banner ui-banner--warning text-sm" role="status">
         <AlertTriangle :size="18" class="mt-0.5 shrink-0 text-[var(--ui-warning)]" />
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold text-[var(--ui-warning)]">{{ t("audit.health.title") }}</p>
+          <p class="text-xs font-semibold text-[var(--ui-warning)]">Audit Log Write Warning</p>
           <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">
-            {{ t("audit.health.messageSuffix", { message: healthMessage }) }}
+            {{ `${healthMessage} Note: tool calls continue executing normally; only writing some log entries to disk was deferred.` }}
           </p>
         </div>
       </div>
@@ -148,7 +147,7 @@ const auditFormatters = {
           <div class="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ui-surface-subtle)]">
             <RefreshCw :size="20" class="animate-spin text-[var(--ui-accent)]" />
           </div>
-          <p class="text-xs font-medium">{{ t("audit.list.loading") }}</p>
+          <p class="text-xs font-medium">Loading audit records…</p>
         </div>
 
         <div
@@ -160,17 +159,17 @@ const auditFormatters = {
             <ShieldCheck v-else :size="24" />
           </div>
           <p class="text-sm font-semibold text-[var(--ui-text)]">
-            {{ activeFilters.length > 0 ? t("audit.list.emptyFilteredTitle") : t("audit.list.emptyTitle") }}
+            {{ activeFilters.length > 0 ? 'No matching audit records' : 'No tool call audit records yet' }}
           </p>
           <p class="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--ui-text-muted)]">
             {{
               activeFilters.length > 0
-                ? t("audit.list.emptyFilteredDesc")
-                : t("audit.list.emptyDesc")
+                ? 'Try adjusting keywords, time range, or relaxing filters.'
+                : 'When MCP clients invoke tools, latency, auth method, and change summaries appear here automatically.'
             }}
           </p>
           <BaseButton v-if="activeFilters.length > 0" variant="secondary" size="sm" class="mt-4" @click="resetFilters">
-            <RotateCcw :size="13" /> {{ t("audit.list.resetFilters") }}
+            <RotateCcw :size="13" /> Reset Filters
           </BaseButton>
         </div>
 
@@ -181,7 +180,7 @@ const auditFormatters = {
             :record="record"
             :expanded="expandedKeys.has(getRecordKey(record))"
             :copied-key="expandedKeys.has(getRecordKey(record)) ? (copiedKey || null) : null"
-            :workspace-name="record.workspaceId ? workspaceNames.get(record.workspaceId) || record.workspaceId : t('audit.row.globalRoute')"
+            :workspace-name="record.workspaceId ? workspaceNames.get(record.workspaceId) || record.workspaceId : 'Global Route'"
             :formatters="auditFormatters"
             @toggle="toggleExpand(getRecordKey(record))"
             @filter-session="quickFilterBySession"
@@ -194,17 +193,17 @@ const auditFormatters = {
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-5 py-3.5">
           <div class="flex items-center gap-2 text-xs tabular-nums text-[var(--ui-text-muted)]">
             <span>
-              {{ t("audit.pagination.showingBefore") }}<strong class="font-medium text-[var(--ui-text)]">{{ rangeStart }}–{{ rangeEnd }}</strong>{{ t("audit.pagination.showingAfter") }}
+              {{ 'Showing ' }}<strong class="font-medium text-[var(--ui-text)]">{{ rangeStart }}–{{ rangeEnd }}</strong>{{ ' items' }}
             </span>
             <span>·</span>
             <span>
-              {{ t("audit.pagination.totalBefore") }}<strong class="font-medium text-[var(--ui-text)]">{{ total.toLocaleString() }}</strong>{{ t("audit.pagination.totalAfter") }}
+              {{ 'Total ' }}<strong class="font-medium text-[var(--ui-text)]">{{ total.toLocaleString() }}</strong>{{ ' records' }}
             </span>
           </div>
 
           <div class="flex items-center gap-2">
             <BaseButton variant="secondary" size="sm" :disabled="offset === 0 || loading" @click="loadAudit(Math.max(0, offset - PAGE_SIZE))">
-              <ChevronLeft :size="14" /> {{ t("audit.pagination.prev") }}
+              <ChevronLeft :size="14" /> Previous
             </BaseButton>
 
             <span class="min-w-16 text-center font-mono text-xs font-medium text-[var(--ui-text-secondary)]">
@@ -212,14 +211,14 @@ const auditFormatters = {
             </span>
 
             <BaseButton variant="secondary" size="sm" :disabled="offset + PAGE_SIZE >= total || loading" @click="loadAudit(offset + PAGE_SIZE)">
-              {{ t("audit.pagination.next") }} <ChevronRight :size="14" />
+              Next <ChevronRight :size="14" />
             </BaseButton>
           </div>
         </footer>
       </GlassCard>
 
       <footer class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--ui-text-muted)]">
-        <p>{{ t("audit.footer.privacyNote") }}</p>
+        <p>Privacy note: only tool name, latency, and file change counts are stored locally; raw prompts and full response payloads are not saved.</p>
         <span class="shrink-0 font-mono text-[11px]">MCP Audit v2.5</span>
       </footer>
     </div>

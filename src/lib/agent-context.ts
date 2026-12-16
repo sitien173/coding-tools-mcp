@@ -1,14 +1,13 @@
-import { t } from "./i18n";
 
 export const AGENT_SOURCE_OPTIONS = [
   {
     value: "auto",
-    get label() { return t("agentContext.sources.autoLabel"); },
-    get detail() { return t("agentContext.sources.autoDetail"); },
+    get label() { return "Auto-scan (Recommended)"; },
+    get detail() { return "Automatically detects standard local folders and Instructions / Skills inside Workspaces"; },
   },
   {
     value: "agents",
-    get label() { return t("agentContext.sources.agentsLabel"); },
+    get label() { return "Shared Skills / Agents"; },
     detail: "~/.agents/skills / AGENTS.md",
   },
   { value: "codex", label: "OpenAI Codex", detail: "AGENTS.md / .codex / .agents" },
@@ -22,7 +21,7 @@ export const AGENT_SOURCE_OPTIONS = [
   {
     value: "custom",
     label: "Custom",
-    get detail() { return t("agentContext.sources.customDetail"); },
+    get detail() { return "Custom files or Skills directories"; },
   },
 ] as const;
 

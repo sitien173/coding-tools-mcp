@@ -380,7 +380,7 @@ fn finish_counts_response_bytes_identically_to_compact_json_serialization() {
         "result": {
             "isError": false,
             "structuredContent": {
-                "message": "中文与ASCII混合",
+                "message": "mixed UTF-8 and ASCII text",
                 "items": [1, 2, 3, {"nested": true}]
             }
         }

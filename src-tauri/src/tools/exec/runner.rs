@@ -88,7 +88,7 @@ async fn spawn_session(
                 details: json!({
                     "termination_reason": "spawn_failed",
                     "recoverable": true,
-                    "suggestion": "检查命令路径、权限和运行时环境后重试"
+                    "suggestion": "Check command path, permissions, and runtime environment, then retry"
                 }),
             })
         },
@@ -229,7 +229,7 @@ async fn timeout_result(
         details: json!({
             "termination_reason": "timeout",
             "recoverable": true,
-            "suggestion": "读取 output_refs，调整 timeout_ms 后重试",
+            "suggestion": "Read output_refs, adjust timeout_ms, and retry",
             "session": snapshot
         }),
     })

@@ -10,7 +10,6 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import StatusPill from "$src/components/ui/StatusPill.vue";
 import { getGlobalRuntimeSettings } from "$lib/api/settings";
-import { t } from "$lib/i18n";
 import { useGatewaySettings } from "$lib/settings/use-gateway-settings";
 import { recordConnectionHealth } from "$lib/stores/health";
 
@@ -85,7 +84,7 @@ function runHealth() {
   <div id="settings-gateway" class="ui-stack">
     <div v-if="loadError" class="ui-banner ui-banner--warning" role="alert" aria-live="assertive">
       <span>{{ loadError }}</span>
-      <BaseButton variant="secondary" @click="refresh()">{{ t("common.retry") }}</BaseButton>
+      <BaseButton variant="secondary" @click="refresh()">Retry</BaseButton>
     </div>
 
     <template v-if="panel === 'gemini'">
@@ -109,18 +108,18 @@ function runHealth() {
               <Globe2 :size="20" />
             </div>
             <div class="min-w-0">
-              <h2 class="text-base font-semibold">{{ t("settings.gateway.step1Title") }}</h2>
-              <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.step1Desc") }}</p>
+              <h2 class="text-base font-semibold">Step 1 · Start MCP Service</h2>
+              <p class="mt-1 text-xs text-[var(--ui-text-muted)]">Let AI access your authorized projects. Local connection is recommended by default—no public tunnel required.</p>
             </div>
           </div>
-          <div class="status-summary-grid" :aria-label="t('settings.gateway.statusAria')">
+          <div class="status-summary-grid" aria-label="Connection status">
             <div class="status-summary">
-              <span class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.localMcp") }}</span>
+              <span class="text-xs text-[var(--ui-text-muted)]">Local MCP</span>
               <StatusPill :status="mcpState" />
               <span class="text-xs text-[var(--ui-text-muted)]">{{ mcpDetail }}</span>
             </div>
             <div v-if="showPublic" class="status-summary">
-              <span class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.publicTunnel") }}</span>
+              <span class="text-xs text-[var(--ui-text-muted)]">Public Tunnel</span>
               <StatusPill :status="tunnelState" :label="tunnelLabel" />
               <span class="text-xs text-[var(--ui-text-muted)]">{{ tunnelDetail }}</span>
             </div>
@@ -129,13 +128,13 @@ function runHealth() {
 
         <div class="mt-4 flex flex-wrap gap-2">
           <BaseButton :busy="busy && !running" :disabled="running || loading" @click="start">
-            <Play v-if="!(busy && !running)" :size="13" />{{ running ? t("settings.gateway.mcpRunning") : t("settings.gateway.startMcp") }}
+            <Play v-if="!(busy && !running)" :size="13" />{{ running ? 'MCP Service Running' : 'Start MCP Service' }}
           </BaseButton>
           <BaseButton v-if="running" variant="secondary" :busy="busy" :disabled="busy" @click="stop">
-            <Square v-if="!busy" :size="12" />{{ t("settings.gateway.stopMcp") }}
+            <Square v-if="!busy" :size="12" />Stop Service
           </BaseButton>
           <BaseButton variant="ghost" :busy="loading" :disabled="busy" @click="refresh()">
-            <RefreshCw v-if="!loading" :size="13" />{{ t("settings.gateway.refreshStatus") }}
+            <RefreshCw v-if="!loading" :size="13" />Refresh Status
           </BaseButton>
         </div>
       </GlassCard>
@@ -143,42 +142,42 @@ function runHealth() {
 
       <GlassCard>
         <div class="ui-section-heading">
-          <div><h2>{{ t("settings.gateway.step2Title") }}</h2><p>{{ t("settings.gateway.step2Desc") }}</p></div>
+          <div><h2>Step 2 · Choose AI Client Connection</h2><p>Prefer local connection on the same computer; choose public connection for web or remote clients.</p></div>
         </div>
-        <div class="mt-3 grid gap-2 sm:grid-cols-2" role="group" :aria-label="t('settings.gateway.connectionModeAria')">
+        <div class="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="Connection mode">
           <button type="button" class="ui-inset p-3 text-left" :class="connectionMode === 'local' ? 'border-[var(--ui-accent)]' : ''" :aria-pressed="connectionMode === 'local'" @click="connectionMode = 'local'">
-            <strong class="text-sm">{{ t("settings.gateway.modeLocalTitle") }}</strong>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.modeLocalDesc") }}</p>
+            <strong class="text-sm">Local Connection (Recommended)</strong>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">Codex, Claude Code, Cursor, and other local clients</p>
           </button>
           <button type="button" class="ui-inset p-3 text-left" :class="connectionMode === 'remote' ? 'border-[var(--ui-accent)]' : ''" :aria-pressed="connectionMode === 'remote'" @click="connectionMode = 'remote'">
-            <strong class="text-sm">{{ t("settings.gateway.modeRemoteTitle") }}</strong>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.modeRemoteDesc") }}</p>
+            <strong class="text-sm">{{ 'Web & Remote Connection' }}</strong>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">ChatGPT, Gemini web, and other remote-MCP clients</p>
           </button>
         </div>
-        <div v-if="!running" class="mt-3 text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.startFirstHint") }}</div>
+        <div v-if="!running" class="mt-3 text-xs text-[var(--ui-text-muted)]">Start the MCP service first before configuring clients.</div>
         <div class="mt-3 grid gap-2">
           <div v-if="connectionMode === 'local'" class="endpoint-row ui-inset p-3">
             <div class="min-w-0 flex-1">
-              <span class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.localEndpoint") }}</span>
+              <span class="text-xs text-[var(--ui-text-muted)]">Local MCP Endpoint</span>
               <code class="mt-1 block break-all text-xs">{{ localEndpoint }}</code>
             </div>
             <BaseButton
               variant="ghost"
               size="sm"
               :disabled="!running || loading"
-              :aria-label="copiedEndpoint === 'local' ? t('settings.gateway.localEndpointCopied') : t('settings.gateway.copyLocalEndpoint')"
+              :aria-label="copiedEndpoint === 'local' ? 'Local endpoint copied' : 'Copy local endpoint'"
               @click="copyEndpoint('local')"
             >
               <Check v-if="copiedEndpoint === 'local'" :size="13" class="text-[var(--ui-success)]" />
               <Copy v-else :size="13" />
-              {{ copiedEndpoint === "local" ? t("common.copied") : t("common.copy") }}
+              {{ copiedEndpoint === "local" ? 'Copied' : 'Copy' }}
             </BaseButton>
           </div>
           <div v-else class="endpoint-row ui-inset p-3" :class="publicEndpointStale ? 'endpoint-row--stale' : undefined">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.publicEndpoint") }}</span>
-                <span v-if="publicEndpointStale" class="text-[11px] text-[var(--ui-warning)]">{{ t("settings.gateway.recentAddress") }}</span>
+                <span class="text-xs text-[var(--ui-text-muted)]">Public MCP Endpoint</span>
+                <span v-if="publicEndpointStale" class="text-[11px] text-[var(--ui-warning)]">Recent address</span>
               </div>
               <code class="mt-1 block break-all text-xs">{{ publicEndpoint }}</code>
             </div>
@@ -187,50 +186,50 @@ function runHealth() {
               :disabled="!running || publicEndpointStale || loading"
               variant="ghost"
               size="sm"
-              :aria-label="copiedEndpoint === 'public' ? t('settings.gateway.publicEndpointCopied') : t('settings.gateway.copyPublicEndpoint')"
+              :aria-label="copiedEndpoint === 'public' ? 'Public endpoint copied' : 'Copy public endpoint'"
               @click="copyEndpoint('public')"
             >
               <Check v-if="copiedEndpoint === 'public'" :size="13" class="text-[var(--ui-success)]" />
               <Copy v-else :size="13" />
-              {{ copiedEndpoint === "public" ? t("common.copied") : t("common.copy") }}
+              {{ copiedEndpoint === "public" ? 'Copied' : 'Copy' }}
             </BaseButton>
           </div>
         </div>
 
-        <p v-if="connectionMode === 'local'" class="mt-3 text-xs leading-6 text-[var(--ui-text-secondary)]">{{ t("settings.gateway.localHint") }}</p>
-        <p v-else class="mt-3 text-xs leading-6 text-[var(--ui-text-secondary)]">{{ t("settings.gateway.remoteHint") }}</p>
+        <p v-if="connectionMode === 'local'" class="mt-3 text-xs leading-6 text-[var(--ui-text-secondary)]">Add an MCP server in an AI client that supports Streamable HTTP using the address above, and authorize according to the current auth mode. Clients that only support stdio can use the native bridge; do not disable security settings for convenience.</p>
+        <p v-else class="mt-3 text-xs leading-6 text-[var(--ui-text-secondary)]">Configure a public HTTPS tunnel and access auth first, then add the MCP URL in your AI client and authorize. Do not append secrets to the URL.</p>
         <div class="mt-3 flex flex-wrap gap-2">
-          <BaseButton v-if="connectionMode === 'remote'" variant="secondary" size="sm" @click="advancedOpen = true">{{ t("settings.gateway.configurePublic") }}</BaseButton>
-          <BaseButton variant="secondary" size="sm" @click="router.push('/settings/connection?panel=gemini')">{{ t("settings.gateway.geminiGuide") }}</BaseButton>
-          <BaseButton variant="ghost" size="sm" @click="router.push('/settings/connection?panel=auth')">{{ t("settings.gateway.accessAuth") }}</BaseButton>
+          <BaseButton v-if="connectionMode === 'remote'" variant="secondary" size="sm" @click="advancedOpen = true">Configure Public Connection</BaseButton>
+          <BaseButton variant="secondary" size="sm" @click="router.push('/settings/connection?panel=gemini')">Gemini Setup Guide</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="router.push('/settings/connection?panel=auth')">Access Auth</BaseButton>
         </div>
       </GlassCard>
 
       <LocalClientSetup v-if="connectionMode === 'local'" :running="running" :endpoint="localEndpoint" @open-backups="router.push('/settings/connection?panel=upstream-mcp&backups=1')" />
       <GlassCard v-else>
-        <div class="ui-section-heading"><div><h2>{{ t("settings.gateway.chatgptTitle") }}</h2><p>{{ t("settings.gateway.chatgptDesc") }}</p></div></div>
+        <div class="ui-section-heading"><div><h2>ChatGPT Web Setup</h2><p>For accounts that support custom remote MCP apps.</p></div></div>
         <ol class="mt-2 list-decimal space-y-1 pl-5 text-xs leading-6 text-[var(--ui-text-secondary)]">
-          <li>{{ t("settings.gateway.chatgptStep1") }}</li>
-          <li>{{ t("settings.gateway.chatgptStep2") }}</li>
-          <li>{{ t("settings.gateway.chatgptStep3") }}</li>
+          <li>Enable public HTTPS connection and verify reachability.</li>
+          <li>Create a connection in ChatGPT's custom app or MCP settings and enter the public MCP URL.</li>
+          <li>Authorize using the current auth mode, enable the connection in a new chat, and verify workspace_list.</li>
         </ol>
-        <p class="mt-2 text-xs text-[var(--ui-text-muted)]">{{ t("settings.gateway.chatgptNote") }}</p>
+        <p class="mt-2 text-xs text-[var(--ui-text-muted)]">Entry points vary across accounts, versions, and clients; this page will not enable public access or disable auth for you.</p>
       </GlassCard>
 
       <GlassCard>
         <div class="ui-section-heading">
-          <div><h2>{{ t("settings.gateway.step3Title") }}</h2><p>{{ t("settings.gateway.step3Desc") }}</p></div>
+          <div><h2>Step 3 · Verify Connection</h2><p>Ask the AI to call workspace_list in chat. Seeing your projects confirms the client is connected.</p></div>
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
           <BaseButton variant="secondary" size="sm" :busy="checking" :disabled="busy" @click="runHealth">
-            <Activity v-if="!checking" :size="13" />{{ t("settings.gateway.checkHealth") }}
+            <Activity v-if="!checking" :size="13" />Check Service Status
           </BaseButton>
-          <BaseButton variant="ghost" size="sm" :aria-expanded="healthOpen" @click="healthOpen = !healthOpen">{{ healthOpen ? t("settings.gateway.hideDiagnostics") : t("settings.gateway.showDiagnostics") }}</BaseButton>
+          <BaseButton variant="ghost" size="sm" :aria-expanded="healthOpen" @click="healthOpen = !healthOpen">{{ healthOpen ? 'Hide Diagnostics' : 'View Diagnostics' }}</BaseButton>
         </div>
       </GlassCard>
 
       <div class="ui-stack">
-        <BaseButton variant="secondary" :aria-expanded="advancedOpen || dirty" :disabled="dirty" @click="advancedOpen = !advancedOpen">{{ advancedOpen || dirty ? t("settings.gateway.hideAdvanced") : t("settings.gateway.showAdvanced") }}</BaseButton>
+        <BaseButton variant="secondary" :aria-expanded="advancedOpen || dirty" :disabled="dirty" @click="advancedOpen = !advancedOpen">{{ advancedOpen || dirty ? 'Hide Advanced Connection Settings' : 'Show Advanced Connection Settings (Port, Cloudflare, FRP)' }}</BaseButton>
         <GatewayTunnelConfigCard
           v-if="advancedOpen || dirty"
           :config="config"

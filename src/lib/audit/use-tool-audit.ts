@@ -15,10 +15,8 @@ import {
   formatFullDateTime,
   formatRelativeTime,
 } from "$lib/formatters";
-import { t } from "$lib/i18n";
 import { workspaces } from "$lib/stores/app";
 import { showToast } from "$lib/stores/toast";
-import type { MessageKey } from "../../locales/en";
 
 const AUDIT_PAGE_SIZE = 50;
 const DEFAULT_RETENTION_DAYS = 30;
@@ -30,17 +28,17 @@ const ONE_DAY_MS = 86_400_000;
 
 const RETENTION_PRESETS = [7, 14, 30, 90, 180, 365] as const;
 
-const ERROR_CATEGORY_KEYS: Record<string, MessageKey> = {
-  policy: "audit.errorCategory.policy",
-  permission: "audit.errorCategory.permission",
-  validation: "audit.errorCategory.validation",
-  not_found: "audit.errorCategory.notFound",
-  runtime: "audit.errorCategory.runtime",
-  storage: "audit.errorCategory.storage",
-  filesystem: "audit.errorCategory.filesystem",
-  protocol: "audit.errorCategory.protocol",
-  internal: "audit.errorCategory.internal",
-  tool: "audit.errorCategory.tool",
+const ERROR_CATEGORY_LABELS: Record<string, string> = {
+  policy: "Blocked by Policy",
+  permission: "Permission Denied",
+  validation: "Validation Failed",
+  not_found: "Not Found",
+  runtime: "Runtime Error",
+  storage: "Storage Failed",
+  filesystem: "Filesystem Error",
+  protocol: "Protocol Error",
+  internal: "Internal Error",
+  tool: "Tool Returned Error",
 };
 
 function parseOptionalDate(value: string): number | undefined {
@@ -73,23 +71,22 @@ export function formatAuditBytes(bytes: number | null | undefined): string {
 export function formatAuditAuthLabel(record: ToolAuditRecord): { text: string; kind: "oauth" | "bearer" | "none" } {
   if (record.authMethod === "oauth") {
     return {
-      text: record.clientId ? `OAuth · ${record.clientId}` : t("audit.auth.oauthAnonymous"),
+      text: record.clientId ? `OAuth · ${record.clientId}` : "OAuth · Anonymous Client",
       kind: "oauth",
     };
   }
   if (record.authMethod === "local_loopback") {
-    return { text: t("audit.auth.localLoopback"), kind: "none" };
+    return { text: "Local Loopback (No Auth)", kind: "none" };
   }
   if (record.authMethod === "shared_bearer") {
-    return { text: t("audit.auth.sharedBearer"), kind: "bearer" };
+    return { text: "Shared Bearer", kind: "bearer" };
   }
-  return { text: t("audit.auth.none"), kind: "none" };
+  return { text: "No Auth", kind: "none" };
 }
 
 export function formatAuditErrorLabel(category: string | null): string {
-  if (!category) return t("audit.errorCategory.fallback");
-  const key = ERROR_CATEGORY_KEYS[category];
-  return key ? t(key) : category;
+  if (!category) return "Tool Execution Error";
+  return ERROR_CATEGORY_LABELS[category] ?? category;
 }
 
 /** All filter, pagination and mutation state lives outside the visual console.
@@ -126,23 +123,23 @@ export function useToolAudit() {
   let loadSequence = 0;
 
   const outcomeSegments = computed(() => [
-    { value: "", label: t("audit.outcome.all") },
-    { value: "success", label: t("audit.outcome.success") },
-    { value: "error", label: t("audit.outcome.error") },
+    { value: "", label: "All Outcomes" },
+    { value: "success", label: "Success Only" },
+    { value: "error", label: "Failed Only" },
   ]);
 
   const timePresets = computed(() => [
-    { value: "all", label: t("audit.time.all") },
-    { value: "1h", label: t("audit.time.1h") },
-    { value: "today", label: t("audit.time.today") },
-    { value: "7d", label: t("audit.time.7d") },
-    { value: "30d", label: t("audit.time.30d") },
-    { value: "custom", label: t("audit.time.custom") },
+    { value: "all", label: "All Time" },
+    { value: "1h", label: "Last 1 Hour" },
+    { value: "today", label: "Today" },
+    { value: "7d", label: "Last 7 Days" },
+    { value: "30d", label: "Last 30 Days" },
+    { value: "custom", label: "Custom" },
   ]);
 
   const workspaceNames = computed(() => new Map(workspaces.value.map((w) => [w.id, w.name])));
   const selectedWorkspaceName = computed(() => {
-    if (!workspaceId.value) return t("audit.filter.allWorkspaces");
+    if (!workspaceId.value) return "All Workspaces";
     return workspaceNames.value.get(workspaceId.value) || workspaceId.value;
   });
 
@@ -162,7 +159,7 @@ export function useToolAudit() {
     if (query.value.trim()) {
       list.push({
         id: "query",
-        label: t("audit.activeFilter.query", { q: query.value.trim() }),
+        label: `Query: ${query.value.trim()}`,
         clear: () => {
           query.value = "";
           applyFilters();
@@ -172,7 +169,7 @@ export function useToolAudit() {
     if (workspaceId.value) {
       list.push({
         id: "workspace",
-        label: t("audit.activeFilter.workspace", { name: selectedWorkspaceName.value }),
+        label: `Workspace: ${selectedWorkspaceName.value}`,
         clear: () => {
           workspaceId.value = "";
           applyFilters();
@@ -182,7 +179,7 @@ export function useToolAudit() {
     if (outcome.value) {
       list.push({
         id: "outcome",
-        label: outcome.value === "success" ? t("audit.activeFilter.outcomeSuccess") : t("audit.activeFilter.outcomeError"),
+        label: outcome.value === "success" ? "Outcome: Success Only" : "Outcome: Failed Only",
         clear: () => {
           outcome.value = "";
           applyFilters();
@@ -192,7 +189,7 @@ export function useToolAudit() {
     if (toolName.value.trim()) {
       list.push({
         id: "toolName",
-        label: t("audit.activeFilter.tool", { name: toolName.value.trim() }),
+        label: `Tool: ${toolName.value.trim()}`,
         clear: () => {
           toolName.value = "";
           applyFilters();
@@ -202,7 +199,7 @@ export function useToolAudit() {
     if (sessionId.value.trim()) {
       list.push({
         id: "sessionId",
-        label: t("audit.activeFilter.session", { id: sessionId.value.trim().slice(0, 12) }),
+        label: `Session: ${sessionId.value.trim().slice(0, 12)}…`,
         clear: () => {
           sessionId.value = "";
           applyFilters();
@@ -213,7 +210,7 @@ export function useToolAudit() {
       const match = timePresets.value.find((p) => p.value === timePreset.value);
       list.push({
         id: "timePreset",
-        label: t("audit.activeFilter.time", { label: match?.label || timePreset.value }),
+        label: `Time: ${match?.label || timePreset.value}`,
         clear: () => {
           timePreset.value = "all";
           fromDate.value = "";
@@ -289,7 +286,7 @@ export function useToolAudit() {
       healthMessage.value = page.healthMessage;
     } catch (error) {
       if (sequence === loadSequence) {
-        showToast(String(error), { title: t("audit.toast.loadFailed"), kind: "error" });
+        showToast(String(error), { title: "Failed to load audit records", kind: "error" });
       }
     } finally {
       if (sequence === loadSequence) loading.value = false;
@@ -343,20 +340,20 @@ export function useToolAudit() {
     sessionId.value = id;
     showAdvancedFilters.value = true;
     applyFilters();
-    showToast(t("audit.toast.sessionFilterSet"), { kind: "info", duration: 1600 });
+    showToast("Session filter applied", { kind: "info", duration: 1600 });
   }
 
   function quickFilterByTool(name: string) {
     toolName.value = name;
     showAdvancedFilters.value = true;
     applyFilters();
-    showToast(t("audit.toast.toolFilterSet", { name }), { kind: "info", duration: 1600 });
+    showToast(`Filtered by tool: ${name}`, { kind: "info", duration: 1600 });
   }
 
   function quickFilterByWorkspace(id: string) {
     workspaceId.value = id;
     applyFilters();
-    showToast(t("audit.toast.workspaceFilterSet", { name: workspaceNames.value.get(id) || id }), { kind: "info", duration: 1600 });
+    showToast(`Filtered by workspace: ${workspaceNames.value.get(id) || id}`, { kind: "info", duration: 1600 });
   }
 
   function openRetentionModal() {
@@ -367,8 +364,8 @@ export function useToolAudit() {
   async function saveRetention() {
     const days = Number(retentionInput.value);
     if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {
-      showToast(t("audit.toast.retentionInvalidBody", { min: MIN_RETENTION_DAYS, max: MAX_RETENTION_DAYS }), {
-        title: t("audit.toast.retentionInvalidTitle"),
+      showToast(`Retention period must be between ${MIN_RETENTION_DAYS} and ${MAX_RETENTION_DAYS} days.`, {
+        title: "Invalid Retention Period",
         kind: "warning",
       });
       return;
@@ -378,10 +375,10 @@ export function useToolAudit() {
       retentionDays.value = await setToolAuditRetentionDays(days);
       retentionInput.value = retentionDays.value;
       retentionModalOpen.value = false;
-      showToast(t("audit.toast.retentionSaved", { days: retentionDays.value }), { kind: "success" });
+      showToast(`Audit records will be retained for ${retentionDays.value} days.`, { kind: "success" });
       await loadAudit(0);
     } catch (error) {
-      showToast(String(error), { title: t("audit.toast.retentionSaveFailed"), kind: "error" });
+      showToast(String(error), { title: "Failed to save retention policy", kind: "error" });
     } finally {
       savingRetention.value = false;
     }
@@ -389,21 +386,21 @@ export function useToolAudit() {
 
   async function clearRecords(scope: "workspace" | "all") {
     const scopedWorkspaceId = scope === "workspace" ? workspaceId.value : "";
-    const scopeLabel = scope === "workspace" ? selectedWorkspaceName.value : t("audit.clearDialog.allWorkspacesLabel");
-    const confirmed = await ask(t("audit.clearDialog.message", { scope: scopeLabel }), {
-      title: t("audit.clearDialog.title"),
+    const scopeLabel = scope === "workspace" ? selectedWorkspaceName.value : "All workspaces and global calls";
+    const confirmed = await ask(`Permanently deletes local audit records for [${scopeLabel}]. This cannot be undone.`, {
+      title: "Clear Local Audit Records",
       kind: "warning",
-      okLabel: t("audit.clearDialog.confirm"),
-      cancelLabel: t("common.cancel"),
+      okLabel: "Delete Now",
+      cancelLabel: "Cancel",
     });
     if (!confirmed) return;
     try {
       await clearToolAuditRecords(scopedWorkspaceId || undefined);
       expandedKeys.value = new Set();
-      showToast(t("audit.toast.cleared"), { kind: "success" });
+      showToast("Audit records cleared.", { kind: "success" });
       await loadAudit(0);
     } catch (error) {
-      showToast(String(error), { title: t("audit.toast.clearFailed"), kind: "error" });
+      showToast(String(error), { title: "Failed to clear audit records", kind: "error" });
     }
   }
 

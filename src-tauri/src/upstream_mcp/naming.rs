@@ -29,7 +29,7 @@ pub fn is_reserved_alias(alias: &str) -> bool {
 pub fn normalize_alias(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim().to_ascii_lowercase();
     if trimmed.is_empty() {
-        return Err("上游 MCP 别名（alias）不能为空".into());
+        return Err("Upstream MCP alias cannot be empty".into());
     }
     let normalized: String = trimmed
         .chars()
@@ -43,11 +43,11 @@ pub fn normalize_alias(raw: &str) -> Result<String, String> {
         .collect();
     let normalized = normalized.trim_matches(['_', '-']).to_string();
     if normalized.is_empty() {
-        return Err(format!("别名 `{raw}` 不包含有效的字母或数字"));
+        return Err(format!("Alias `{raw}` contains no valid letters or digits"));
     }
     if normalized.len() > MAX_ALIAS_LEN {
         return Err(format!(
-            "别名 `{normalized}` 超过最大长度 {MAX_ALIAS_LEN} 字符"
+            "Alias `{normalized}` exceeds maximum length of {MAX_ALIAS_LEN} characters"
         ));
     }
     if !normalized
@@ -55,14 +55,18 @@ pub fn normalize_alias(raw: &str) -> Result<String, String> {
         .next()
         .is_some_and(|ch| ch.is_ascii_alphanumeric())
     {
-        return Err(format!("别名 `{normalized}` 必须以字母或数字开头"));
+        return Err(format!(
+            "Alias `{normalized}` must start with a letter or digit"
+        ));
     }
     if normalized.contains("__") {
-        return Err(format!("别名 `{normalized}` 不能包含连续双下划线 `__`"));
+        return Err(format!(
+            "Alias `{normalized}` cannot contain consecutive double underscores `__`"
+        ));
     }
     if is_reserved_alias(&normalized) {
         return Err(format!(
-            "别名 `{normalized}` 为系统保留前缀，请换用其他名称"
+            "Alias `{normalized}` is a reserved system prefix; choose another name"
         ));
     }
     Ok(normalized)

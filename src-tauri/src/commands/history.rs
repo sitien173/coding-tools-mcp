@@ -14,5 +14,5 @@ pub async fn list_history_sessions(state: State<'_, AppState>, id: String) -> Ap
             .map_err(|error| AppError::Message(error.message()))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取历史会话任务失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to read history sessions: {err}")))?
 }

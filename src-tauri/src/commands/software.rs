@@ -13,7 +13,7 @@ use crate::tunnel::{
 pub async fn list_software() -> AppResult<Vec<SoftwareStatus>> {
     tauri::async_runtime::spawn_blocking(list_binaries)
         .await
-        .map_err(|err| AppError::Message(format!("检测软件状态失败: {err}")))
+        .map_err(|err| AppError::Message(format!("Failed to check software status: {err}")))
 }
 
 /// Download-install the requested binary ("frpc" | "cloudflared").
@@ -27,7 +27,7 @@ pub async fn install_software(kind: String) -> AppResult<SoftwareStatus> {
 pub async fn uninstall_software(kind: String) -> AppResult<SoftwareStatus> {
     tauri::async_runtime::spawn_blocking(move || uninstall_binary(&kind))
         .await
-        .map_err(|err| AppError::Message(format!("卸载软件任务失败: {err}")))?
+        .map_err(|err| AppError::Message(format!("Failed to uninstall software: {err}")))?
 }
 
 /// Read the download config (mirror + proxy).
@@ -38,7 +38,7 @@ pub async fn get_download_config(app: AppHandle) -> AppResult<DownloadConfig> {
             .with_settings(|store| Ok(store.data().download.clone()))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取下载配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load download config: {err}")))?
 }
 
 /// Persist the download config (mirror + proxy).
@@ -52,5 +52,5 @@ pub async fn set_download_config(app: AppHandle, config: DownloadConfig) -> AppR
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存下载配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to save download config: {err}")))?
 }

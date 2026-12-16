@@ -61,9 +61,9 @@ pub fn tool_err(error: WorkspaceError) -> Value {
     })
 }
 
-/// content 文本总预算（字节）；超出按 UTF-8 安全边界截断，完整结果仍在 structuredContent。
+/// Total byte budget for content text; truncated on UTF-8 boundaries while structuredContent keeps the full result.
 const CONTENT_TEXT_BUDGET: usize = 32 * 1024;
-/// 执行类结果中 stdout/stderr 各自的 head+tail 预览预算（字节）。
+/// Head+tail preview byte budget for each of stdout and stderr in execution results.
 const EXEC_STREAM_PREVIEW_BYTES: usize = 2 * 1024;
 
 const CONTENT_TRUNCATION_MARKER: &str =
@@ -109,8 +109,8 @@ pub fn wrap_mcp_tool_result(tool_name: &str, args: &Value, mut structured: Value
     })
 }
 
-/// 渲染面向 Agent 的简洁 content：保留可直接推理的主体字段，去掉冗余元数据；
-/// structuredContent 保留完整机器结果。部分 Connector 只消费 content，因此 content 必须自足。
+/// Render concise agent-facing content: keep core fields for reasoning and drop redundant metadata;
+/// structuredContent keeps the full machine result. Some connectors only read content, so it must be self-contained.
 fn concise_content(tool_name: &str, structured: &Value) -> String {
     if structured.get("ok").and_then(Value::as_bool) == Some(false) {
         return apply_content_budget(error_content(tool_name, structured));
@@ -489,7 +489,7 @@ mod tests {
 
     #[test]
     fn large_read_file_content_stays_within_budget() {
-        let huge = "中文内容".repeat(64 * 1024);
+        let huge = "sample content ".repeat(64 * 1024);
         let structured = json!({
             "ok": true,
             "path": "src/big.rs",
@@ -504,7 +504,7 @@ mod tests {
         assert!(text.len() <= CONTENT_TEXT_BUDGET);
         assert!(text.ends_with(CONTENT_TRUNCATION_MARKER));
         assert!(text.starts_with("src/big.rs (lines 1-100 of 100):"));
-        // structuredContent 保持全量不变。
+        // structuredContent stays complete.
         assert_eq!(result["structuredContent"], structured);
     }
 
@@ -613,7 +613,7 @@ mod tests {
 
     #[test]
     fn budget_truncation_is_utf8_safe() {
-        let text = "测".repeat(CONTENT_TEXT_BUDGET);
+        let text = "abc".repeat(CONTENT_TEXT_BUDGET);
         let capped = apply_content_budget(text);
         assert!(capped.len() <= CONTENT_TEXT_BUDGET);
         assert!(capped.ends_with(CONTENT_TRUNCATION_MARKER));

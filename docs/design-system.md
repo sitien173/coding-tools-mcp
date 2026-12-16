@@ -1,38 +1,38 @@
-# 全应用设计规范（Design System 2.0）
+# Application Design Specification (Design System 2.0)
 
-本规范定义 Coding Tools MCP 的 **左侧悬浮毛玻璃岛 + 左侧二级分类导航 + 单屏专注拆页 + 全站全局搜索** 体系，核心服务于查看 AI 工作与追溯代码变更。
+This specification defines Coding Tools MCP's **floating frosted-glass left sidebar + secondary category subnav + single-screen focused pages + global search** architecture, built for reviewing AI work and tracing code changes.
 
-## 唯一视觉来源
+## Single Visual Source of Truth
 
-`src/styles/design-system.css` 统一定义语义令牌、三层光学层次、左侧二级导航轨（`.ui-subnav-layout` / `.ui-subnav-rail`）、Bento 网格与交互状态；`src/app.css` 负责全局字体与数字等宽排版（`tabular-nums`），`src/palette.css` 仅定义六套品牌强调色锚点。页面 `scoped` 样式仅负责局部网格约束。
+`src/styles/design-system.css` defines semantic tokens, the three-tier optical hierarchy, the left secondary navigation rail (`.ui-subnav-layout` / `.ui-subnav-rail`), Bento grids, and interactive states; `src/app.css` handles global typography and tabular figures (`tabular-nums`); `src/palette.css` defines only the six brand accent color anchors. Page `scoped` styles handle local grid constraints only.
 
-## 信息架构：单屏拆页、侧边导航与全局搜索
+## Information Architecture: Focused Pages, Subnav, and Global Search
 
-- **严禁超长纵向堆叠**：每个页面只承载一个聚焦主题，严禁将网关、密钥、代理或权限等多个独立领域纵向拼接成超长滚动页。
-  - **应用设置**拆分为 4 大分组共 **11 个独立单屏子页**（网关与公网隧道、Gemini 客户端接入、服务名称与访问控制、共享认证密钥、FRP 服务器档案、默认权限与命令白名单、AI 指令与技能来源、网络代理、内置隧道组件、外观与启动、关于与系统维护）。
-  - **工作区详情**拆分为 2 大分组共 **7 个独立子页**（概览、代码变更审阅、历史会话上下文、运行诊断日志 + 原“设置”拆出的项目信息与保护、执行权限与命令、AI 指令与历史记录）。
-  - **工作台首页**按左侧分区切换为 **3 个专注单屏视图**（全部工作区矩阵、最近开发会话、传输用量分析）。
-- **左侧二级分类导航轨（`.ui-subnav-rail`）**：主页面内部的多视图切换统一置于左侧 `224px` 吸顶雾面毛玻璃导航栏，不在内容顶部堆叠横向页签条或顶部锚点速跳条。
-- **全站全局搜索（`⌘K / Ctrl+K`）**：`src/lib/global-search.ts` 与 `GlobalSearchDialog.vue` 提供跨任意页面的统一搜索入口（同步常驻于主侧边栏顶部），支持按中英文关键词直接跳转到任意设置子页、工作区及工作区具体子视图。
+- **No long vertical stacks**: each page focuses on a single topic instead of stacking unrelated areas (gateway, keys, proxy, permissions) into one tall scrollable view.
+  - **App Settings** splits into 4 groups and **11 focused single-screen subpages** (Gateway & Public Tunnel, Gemini Client Setup, Service Name & Access Control, Shared Auth Secrets, FRP Server Profiles, Default Permissions & Command Allowlist, AI Instructions & Skill Sources, Network Proxy, Built-in Tunnel Components, Appearance & Startup, About & System Maintenance).
+  - **Workspace Details** splits into 2 groups and **7 focused subpages** (Overview, Code Change Review, Session History Context, Runtime Diagnostic Logs + Project Info & Protection, Execution Permissions & Commands, AI Instructions & History).
+  - **Dashboard Home** switches via the left sidebar across **3 focused single-screen views** (All Workspaces Matrix, Recent Dev Sessions, Transfer Usage Analytics).
+- **Left Secondary Navigation Rail (`.ui-subnav-rail`)**: multi-view switching inside a primary page lives in a sticky `224px` frosted-glass left rail rather than horizontal top tabs or jump bars.
+- **Global Search (`Cmd+K / Ctrl+K`)**: `src/lib/global-search.ts` and `GlobalSearchDialog.vue` provide a unified cross-page search launcher (also pinned at the top of the primary sidebar) to jump directly to any settings subpage, workspace, or workspace subview by keyword.
 
-## 三层光学预算（3-Tier Matte Glass）与同心大圆角
+## 3-Tier Matte Glass Optical Budget & Concentric Corners
 
-为兼顾高对比度阅读质感与 macOS WebView 内存/滚动帧率，严格执行三层光学预算：
+To balance high-contrast readability with macOS WebView memory and scroll frame rates, strictly enforce the three-tier optical budget:
 
-- **L0 环境光画布**：素净中性底色（浅色 `#edf1f6` / 深色 `#101620`）叠加低饱和度品牌色双光斑，长时间盯屏无视觉疲劳。
-- **L1 悬浮玻璃岛与浮层**（`AppShell` 侧边栏、`GlobalSearchDialog`、`ModalDialog`、`ToastHost`）：四边留白 `12px`，圆角 `28px ~ 32px`，采用 `backdrop-filter: blur(26~30px) saturate(145~150%)` 与顶部 `1px` 镜面内高光。
-- **L2 Bento 雾面主卡与二级导航轨**（`GlassCard`、`.ui-subnav-rail`）：圆角 `28px`，采用克制雾面半透明填充与 `blur(20px)`，支持 `default`、`focal`（焦点微渐变）、`subtle` 三档变体。
-- **L3 零模糊高光内嵌层**（`.ui-inset`、`.ui-disclosure`、列表行、代码块）：圆角 `18px`（控件与行 `14px`），**禁止嵌套 `backdrop-filter`**，保证长列表 120fps 流畅滚动并控制显存占用。
-- **L4 全胶囊交互控件**（`SegmentedControl`、`BaseButton`、`StatusPill`）：圆角 `999px`，具备按压微缩放与平滑高光选中态。
+- **L0 Ambient Canvas**: clean neutral base (light `#edf1f6` / dark `#101620`) layered with subtle dual brand-tinted ambient glows for comfortable long-session viewing.
+- **L1 Floating Glass Island & Overlays** (`AppShell` sidebar, `GlobalSearchDialog`, `ModalDialog`, `ToastHost`): `12px` outer margin, `28px ~ 32px` radius, `backdrop-filter: blur(26~30px) saturate(145~150%)`, and a `1px` top specular highlight.
+- **L2 Bento Matte Cards & Subnav Rail** (`GlassCard`, `.ui-subnav-rail`): `28px` radius, restrained translucent matte fill with `blur(20px)`, supporting `default`, `focal` (subtle focal gradient), and `subtle` variants.
+- **L3 Zero-Blur Specular Insets** (`.ui-inset`, `.ui-disclosure`, list rows, code blocks): `18px` radius (`14px` for controls and rows), **no nested `backdrop-filter`**, ensuring smooth 120fps scrolling on long lists and lower GPU memory usage.
+- **L4 Pill Controls** (`SegmentedControl`, `BaseButton`, `StatusPill`): `999px` radius with subtle press scaling and crisp active highlights.
 
-## 排版与响应式 Bento 网格
+## Typography & Responsive Bento Grid
 
-- 页面标题 `24~28px / -0.03em`，Bento 区块标题 `16.5px`，正文与标准控件 `14px`，辅助说明 `12~12.5px`；端口、耗时、计数与版本号统一启用 `tabular-nums`。
-- 内容区 `≥1000px` 采用左侧二级导航轨 + 右侧专注内容台（`.ui-subnav-layout`）及非对称 Bento 双栏（`.ui-bento-grid`）；`<1000px` 通过容器查询（`@container`）平滑收拢为流式单列。
+- Page title `24~28px / -0.03em`, Bento section title `16.5px`, body & standard controls `14px`, helper text `12~12.5px`; ports, durations, counts, and version numbers use `tabular-nums`.
+- At `>=1000px` content width, use the left subnav rail + focused content pane (`.ui-subnav-layout`) and asymmetric two-column Bento grid (`.ui-bento-grid`); below `1000px`, collapse smoothly to a single column via container queries (`@container`).
 
-## 状态口径与热更新体验
+## Status Terminology & Hot Reload UX
 
-- 同一份 `ui-model` 定义中文状态。
-- 全局连接、认证模式、MCP 服务名称与共享密钥保存后优先通过内存策略热更新或按需平滑重载生效，前端明确反馈实时应用状态。
+- A single `ui-model` module defines consistent English status labels.
+- Saving global connection, auth mode, MCP service name, or shared secrets prefers in-memory hot reload or smooth on-demand reload, with clear live status feedback in the UI.
 
-开发环境 `/dev/ui` 提供组件画廊基准页；生产环境不注册该地址。
+In development, `/dev/ui` serves the component gallery reference page; it is not registered in production.

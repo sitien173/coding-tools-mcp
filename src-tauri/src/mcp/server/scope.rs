@@ -129,7 +129,7 @@ pub(super) fn resolve_tool_workspace(
 
     Err(GatewayError::invalid(
         "WORKSPACE_NOT_SELECTED",
-        "当前请求没有明确 Workspace。请先调用 workspace_list，并在普通工具调用中传 workspace_id；支持持久 MCP session 的客户端也可先调用 workspace_select。",
+        "No workspace specified for this request. Call workspace_list first and pass workspace_id on normal tool calls; clients with persistent MCP sessions can also call workspace_select.",
     )
     .to_rpc_error())
 }
@@ -143,16 +143,17 @@ pub(super) fn remove_workspace_scope(args: &mut Value) -> Result<Option<String>,
     let Value::String(value) = value else {
         return Err(GatewayError::invalid(
             "INVALID_WORKSPACE_SCOPE",
-            "workspace_id 必须是 workspace_list 返回的字符串 id。",
+            "workspace_id must be a string ID returned by workspace_list.",
         )
         .to_rpc_error());
     };
     let value = value.trim();
     if value.is_empty() {
-        return Err(
-            GatewayError::invalid("INVALID_WORKSPACE_SCOPE", "workspace_id 不能为空。")
-                .to_rpc_error(),
-        );
+        return Err(GatewayError::invalid(
+            "INVALID_WORKSPACE_SCOPE",
+            "workspace_id cannot be empty.",
+        )
+        .to_rpc_error());
     }
     Ok(Some(value.to_string()))
 }

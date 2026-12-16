@@ -93,11 +93,11 @@ mod desktop_shell {
             Ok(runtime.status().state)
         });
         let status = match runtime.as_deref() {
-            Ok("running") => "运行中",
-            Ok("starting") => "启动中",
-            Ok("stopped") => "已停止",
-            Ok("error") => "异常",
-            _ => "未知",
+            Ok("running") => "Running",
+            Ok("starting") => "Starting",
+            Ok("stopped") => "Stopped",
+            Ok("error") => "Error",
+            _ => "Unknown",
         };
         let workspaces = app
             .state::<AppState>()
@@ -124,9 +124,9 @@ mod desktop_shell {
 
         TraySnapshot {
             compact,
-            status_text: format!("MCP 服务：{status}"),
+            status_text: format!("MCP Service: {status}"),
             sessions_text: format!(
-                "工作区：{workspaces} · 会话：{active_connections} · 定时回收：{}",
+                "Workspaces: {workspaces} · Sessions: {active_connections} · Scheduled cleanup: {}",
                 reclaimed.reclaimed_sessions
             ),
             memory_sample,
@@ -139,13 +139,13 @@ mod desktop_shell {
         };
         let main_webview_exists = app.get_webview_window("main").is_some();
         let ui_status = if snapshot.compact && !main_webview_exists {
-            "主界面：已卸载（无活动主 WebView）"
+            "Main UI: Unloaded (no active main WebView)"
         } else if snapshot.compact {
-            "主界面：正在卸载…"
+            "Main UI: Unloading..."
         } else if main_webview_exists {
-            "主界面：已加载"
+            "Main UI: Loaded"
         } else {
-            "主界面：未找到窗口"
+            "Main UI: Window not found"
         };
         let _ = menu.ui_status.set_text(ui_status);
         let _ = menu.status.set_text(&snapshot.status_text);
@@ -155,32 +155,36 @@ mod desktop_shell {
             Ok(sample) if sample.supported => {
                 let total = sample.main_mb + sample.webview_mb;
                 let _ = menu.memory.set_text(format!(
-                    "内存估算：{total:.0} MB（主进程 {:.0} MB）",
+                    "Estimated Memory: {total:.0} MB (Main process {:.0} MB)",
                     sample.main_mb
                 ));
                 let label = if snapshot.compact && !main_webview_exists {
-                    "WebKit 辅助进程（可能滞留）"
+                    "WebKit helper processes (may linger)"
                 } else {
-                    "WebKit 辅助进程"
+                    "WebKit helper processes"
                 };
                 let _ = menu.processes.set_text(format!(
-                    "{label}：{} 个 / {:.0} MB",
+                    "{label}: {} / {:.0} MB",
                     sample.webview_process_count, sample.webview_mb
                 ));
             }
             Ok(_) => {
-                let _ = menu.memory.set_text("当前平台暂不支持内存采样");
+                let _ = menu
+                    .memory
+                    .set_text("Memory sampling is not supported on this platform");
             }
             Err(()) => {
-                let _ = menu.memory.set_text("内存采样暂不可用，可点击刷新重试");
+                let _ = menu
+                    .memory
+                    .set_text("Memory sampling unavailable; click refresh to retry");
             }
         }
         let _ = menu.compact_action.set_text(if snapshot.compact {
-            "已启用轻量驻留"
+            "Compact Mode Enabled"
         } else if cfg!(target_os = "macos") {
-            "轻量驻留（释放界面内存）"
+            "Compact Mode (Free UI Memory)"
         } else {
-            "轻量驻留（仅 macOS）"
+            "Compact Mode (macOS only)"
         });
         let _ = menu
             .compact_action
@@ -206,12 +210,14 @@ mod desktop_shell {
     }
 
     fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-        let status_i = MenuItem::with_id(app, "status", "MCP 服务：检查中", false, None::<&str>)?;
+        let status_i =
+            MenuItem::with_id(app, "status", "MCP Service: Checking", false, None::<&str>)?;
         let ui_status_i =
-            MenuItem::with_id(app, "ui-status", "主界面：检查中", false, None::<&str>)?;
-        let memory_i = MenuItem::with_id(app, "memory", "当前内存：采样中", false, None::<&str>)?;
-        let processes_i = MenuItem::with_id(app, "processes", "界面：采样中", false, None::<&str>)?;
-        let sessions_i = MenuItem::with_id(app, "sessions", "工作区：检查中", false, None::<&str>)?;
+            MenuItem::with_id(app, "ui-status", "Main UI: Checking", false, None::<&str>)?;
+        let memory_i = MenuItem::with_id(app, "memory", "Memory: Sampling", false, None::<&str>)?;
+        let processes_i = MenuItem::with_id(app, "processes", "UI: Sampling", false, None::<&str>)?;
+        let sessions_i =
+            MenuItem::with_id(app, "sessions", "Workspaces: Checking", false, None::<&str>)?;
         let version_i = MenuItem::with_id(
             app,
             "version",
@@ -221,17 +227,22 @@ mod desktop_shell {
         )?;
         let sep1 = PredefinedMenuItem::separator(app)?;
         let sep2 = PredefinedMenuItem::separator(app)?;
-        let show_i = MenuItem::with_id(app, "show", "恢复主窗口", true, None::<&str>)?;
+        let show_i = MenuItem::with_id(app, "show", "Restore Main Window", true, None::<&str>)?;
         let compact_i = MenuItem::with_id(
             app,
             "compact",
-            "轻量驻留（释放界面内存）",
+            "Compact Mode (Free UI Memory)",
             true,
             None::<&str>,
         )?;
-        let refresh_i =
-            MenuItem::with_id(app, "refresh", "刷新内存与服务状态", true, None::<&str>)?;
-        let quit_i = MenuItem::with_id(app, "quit", "完全退出", true, None::<&str>)?;
+        let refresh_i = MenuItem::with_id(
+            app,
+            "refresh",
+            "Refresh Memory & Service Status",
+            true,
+            None::<&str>,
+        )?;
+        let quit_i = MenuItem::with_id(app, "quit", "Quit Completely", true, None::<&str>)?;
         let menu = Menu::with_items(
             app,
             &[

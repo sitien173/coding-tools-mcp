@@ -9,7 +9,6 @@ import TextField from "../ui/TextField.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import ChatGptSessionPrompt from "./ChatGptSessionPrompt.vue";
 import SaveBar from "../ui/SaveBar.vue";
-import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { showToast } from "$lib/stores/toast";
 import type { WorkspaceProfile } from "$lib/types";
@@ -49,7 +48,7 @@ async function choosePath() {
     const result = await open({ directory: true, multiple: false, defaultPath: draft.path });
     if (result && !Array.isArray(result)) draft.path = result;
   } catch (error) {
-    showToast(String(error), { title: t("workspace.settings.chooseDirFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to select directory", kind: "error" });
   }
 }
 
@@ -57,11 +56,11 @@ async function save() {
   if (saving.value || !dirty.value) return false;
   const name = draft.name.trim();
   if (!name) {
-    saveError.value = t("workspace.settings.nameRequired");
+    saveError.value = "Workspace name cannot be empty";
     return false;
   }
   if (!draft.path.trim()) {
-    saveError.value = t("workspace.settings.pathRequired");
+    saveError.value = "Please select a project directory";
     return false;
   }
   saveError.value = "";
@@ -70,7 +69,7 @@ async function save() {
     await props.onSave({ name, path: draft.path, allowHighRiskWrites: draft.allowHighRiskWrites });
     draft.name = name;
     highRiskConfirmOpen.value = false;
-    showToast(t("workspace.settings.savedToast"), { kind: "success" });
+    showToast("Workspace settings saved", { kind: "success" });
     return true;
   } catch (error) {
     saveError.value = String(error);
@@ -90,9 +89,9 @@ function requestSave() {
   void save();
 }
 
-useUnsavedChanges(() => t("workspace.settings.unsavedLabel"), dirty, async () => {
+useUnsavedChanges(() => "Workspace Info & Repository Protection", dirty, async () => {
   if (enablingHighRiskWrites.value) {
-    throw new Error(t("workspace.settings.highRiskSaveBlocked"));
+    throw new Error("Cancel leaving and confirm enabling high-risk file writes in Workspace Settings before saving.");
   }
   return save();
 });
@@ -107,8 +106,8 @@ useUnsavedChanges(() => t("workspace.settings.unsavedLabel"), dirty, async () =>
     <GlassCard>
       <div class="ui-section-heading">
         <div>
-          <h2>{{ t("workspace.settings.basicTitle") }}</h2>
-          <p>{{ t("workspace.settings.basicDesc") }}</p>
+          <h2>{{ 'Basic Info & Repository Protection' }}</h2>
+          <p>Workspace display name, local path, and write gates for protected configuration files.</p>
         </div>
       </div>
 
@@ -116,29 +115,29 @@ useUnsavedChanges(() => t("workspace.settings.unsavedLabel"), dirty, async () =>
         <div class="ui-two-col items-end">
           <TextField
             v-model="draft.name"
-            :label="t('workspace.settings.nameLabel')"
+            label="Workspace Display Name"
             :disabled="saving"
             :error="saveError && !draft.name.trim() ? saveError : undefined"
           />
           <div class="flex items-end gap-2">
             <div class="min-w-0 flex-1">
-              <TextField v-model="draft.path" :label="t('workspace.settings.pathLabel')" :disabled="saving" />
+              <TextField v-model="draft.path" label="Local Project Root Directory" :disabled="saving" />
             </div>
             <BaseButton class="mb-0.5" :disabled="saving" variant="secondary" @click="choosePath">
-              <FolderInput :size="14" /> {{ t("workspace.settings.chooseDir") }}
+              <FolderInput :size="14" /> Browse…
             </BaseButton>
           </div>
         </div>
 
         <div class="ui-inset p-4">
           <div class="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-warning)]">
-            <ShieldAlert :size="14" /> {{ t("workspace.settings.protectionTitle") }}
+            <ShieldAlert :size="14" /> Critical Config File Protection Policy
           </div>
           <ToggleSwitch
             v-model="draft.allowHighRiskWrites"
             :disabled="saving"
-            :label="t('workspace.settings.allowHighRiskLabel')"
-            :description="t('workspace.settings.allowHighRiskDesc')"
+            label="Allow AI to Modify High-Risk Repository Files"
+            description="Allows patches to modify protected files such as .github/**, dependency manifests/lockfiles, build configs, and README/LICENSE; deleting high-risk files still requires confirmation, and .git/** is never writable."
           />
         </div>
 
@@ -153,22 +152,22 @@ useUnsavedChanges(() => t("workspace.settings.unsavedLabel"), dirty, async () =>
             <Trash2 :size="17" />
           </div>
           <div class="min-w-0">
-            <h2 class="text-base font-semibold">{{ t("workspace.settings.removeTitle") }}</h2>
-            <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">{{ t("workspace.settings.removeDesc") }}</p>
+            <h2 class="text-base font-semibold">Remove Workspace</h2>
+            <p class="mt-0.5 text-xs leading-5 text-[var(--ui-text-secondary)]">Removes this workspace only from the Coding Tools MCP registry; source code and Git history on disk stay untouched.</p>
           </div>
         </div>
         <BaseButton variant="danger" size="sm" @click="$emit('delete')">
-          <Trash2 :size="14" /> {{ t("workspace.settings.removeTitle") }}
+          <Trash2 :size="14" /> Remove Workspace
         </BaseButton>
       </div>
     </GlassCard>
 
     <ConfirmDialog
       :open="highRiskConfirmOpen"
-      :title="t('workspace.settings.highRiskConfirmTitle')"
-      :message="t('workspace.settings.highRiskConfirmMessage')"
-      :detail="t('workspace.settings.highRiskConfirmDetail')"
-      :confirm-text="t('workspace.settings.highRiskConfirmBtn')"
+      title="Enable High-Risk File Writes"
+      message="Allow AI to modify high-risk repository files in this workspace?"
+      detail="When enabled, patches can modify protected files such as .github/**, dependency manifests/lockfiles, build configs, and README/LICENSE; deleting high-risk files still requires explicit confirmation, and .git/** remains non-writable."
+      confirm-text="Confirm Enable"
       severity="danger"
       :busy="saving"
       @confirm="save"

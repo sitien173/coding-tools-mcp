@@ -32,7 +32,7 @@ pub async fn set_shared_secrets(app: AppHandle, updates: Vec<SharedSecretUpdate>
             return Err(AppError::Message(format!("invalid shared key: {key}")));
         }
         if update.value.is_empty() {
-            return Err(AppError::Message(format!("密钥 {key} 不能为空。")));
+            return Err(AppError::Message(format!("Secret {key} cannot be empty.")));
         }
         normalized.push((key, update.value));
     }
@@ -54,7 +54,7 @@ pub async fn set_shared_secrets(app: AppHandle, updates: Vec<SharedSecretUpdate>
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("批量保存共享密钥任务失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save shared secrets: {err}")))??;
 
     if let Some(key) = first_changed_key {
         schedule_global_runtime_restart(app, key);
@@ -79,10 +79,10 @@ fn schedule_global_runtime_restart(app: AppHandle, key: String) {
     });
 }
 
-/// 仅重启当前确实在运行、且使用了这组密钥的服务。
+/// Restart only services that are currently running and use these secrets.
 ///
-/// 密钥命令是桌面端和设置页共用的入口，因此重启必须放在后端统一处理。
-/// 前端不再额外调用 restart_*，避免同一次密钥变更触发两次停止/启动竞态。
+/// Secret commands are shared across desktop and settings views, so restarts are handled centrally in the backend.
+/// The frontend no longer calls restart_* separately, avoiding duplicate stop/start races on a single secret change.
 async fn restart_global_runtime_async(state: &AppState, key: &str) {
     let should_reload_mcp = SHARED_KEYS.contains(&key)
         && state

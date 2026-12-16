@@ -32,8 +32,8 @@ pub async fn detect_local_harnesses(
 ) -> AppResult<Vec<crate::upstream_mcp::takeover::LocalHarnessPlan>> {
     let settings = state.with_settings(|store| Ok(store.settings()))?;
     tauri::async_runtime::spawn_blocking(move || {
-        let home =
-            dirs::home_dir().ok_or_else(|| AppError::Message("无法定位用户主目录".into()))?;
+        let home = dirs::home_dir()
+            .ok_or_else(|| AppError::Message("Failed to locate user home directory".into()))?;
         let bin = gemini_stdio_bin_path().map_err(AppError::Message)?;
         Ok(crate::upstream_mcp::takeover::detect_local_harnesses(
             &home, &settings, &bin,
@@ -51,8 +51,8 @@ pub async fn configure_local_harness(
 ) -> AppResult<HarnessTakeoverAppliedDto> {
     let settings = state.with_settings(|store| Ok(store.settings()))?;
     tauri::async_runtime::spawn_blocking(move || {
-        let home =
-            dirs::home_dir().ok_or_else(|| AppError::Message("无法定位用户主目录".into()))?;
+        let home = dirs::home_dir()
+            .ok_or_else(|| AppError::Message("Failed to locate user home directory".into()))?;
         let bin = gemini_stdio_bin_path().map_err(AppError::Message)?;
         crate::upstream_mcp::takeover::configure_local_harness(
             &home,
@@ -75,7 +75,7 @@ async fn load_overview_blocking(app: &AppHandle) -> AppResult<UpstreamMcpOvervie
         Ok(state.gateway.upstream.overview(None))
     })
     .await
-    .map_err(|err| AppError::Message(format!("加载 MCP 聚合概览失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load MCP aggregation overview: {err}")))?
 }
 
 #[tauri::command]
@@ -104,7 +104,7 @@ pub async fn set_upstream_mcp_global_settings(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存 MCP 聚合开关失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save MCP aggregation toggle: {err}")))??;
 
     state.gateway.upstream.reload_config(None).await;
     load_overview_blocking(&app).await
@@ -134,7 +134,7 @@ pub async fn save_upstream_mcp_server(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存上游 MCP 配置失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save upstream MCP config: {err}")))??;
 
     state.gateway.upstream.reload_config(None).await;
     load_overview_blocking(&app).await
@@ -154,7 +154,7 @@ pub async fn delete_upstream_mcp_server(
             .with_settings(|store| store.delete_upstream_server(&id_for_save))
     })
     .await
-    .map_err(|err| AppError::Message(format!("删除上游 MCP 配置失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to delete upstream MCP config: {err}")))??;
 
     state
         .gateway
@@ -181,14 +181,16 @@ pub async fn set_upstream_mcp_server_enabled(
                 .servers
                 .into_iter()
                 .find(|s| s.id == server_id)
-                .ok_or_else(|| AppError::Message(format!("未找到上游 MCP 服务 `{server_id}`")))?;
+                .ok_or_else(|| {
+                    AppError::Message(format!("Upstream MCP server not found: `{server_id}`"))
+                })?;
             target.enabled = enabled;
             store.save_upstream_server(target, UpstreamSecretPatch::default())?;
             Ok(())
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("切换上游 MCP 状态失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to toggle upstream MCP state: {err}")))??;
 
     state.gateway.upstream.reload_config(None).await;
     load_overview_blocking(&app).await
@@ -210,14 +212,16 @@ pub async fn set_upstream_mcp_server_mode(
                 .servers
                 .into_iter()
                 .find(|s| s.id == server_id)
-                .ok_or_else(|| AppError::Message(format!("未找到上游 MCP 服务 `{server_id}`")))?;
+                .ok_or_else(|| {
+                    AppError::Message(format!("Upstream MCP server not found: `{server_id}`"))
+                })?;
             target.expose_mode = expose_mode;
             store.save_upstream_server(target, UpstreamSecretPatch::default())?;
             Ok(())
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("切换暴露模式失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to switch exposure mode: {err}")))??;
 
     state.gateway.upstream.notify_tools_changed();
     load_overview_blocking(&app).await
@@ -240,7 +244,9 @@ pub async fn update_upstream_mcp_disabled_tools(
                 .servers
                 .into_iter()
                 .find(|s| s.id == server_id)
-                .ok_or_else(|| AppError::Message(format!("未找到上游 MCP 服务 `{server_id}`")))?;
+                .ok_or_else(|| {
+                    AppError::Message(format!("Upstream MCP server not found: `{server_id}`"))
+                })?;
             let mut deduped = Vec::new();
             for tool in disabled_tools {
                 let clean = tool.trim().to_string();
@@ -271,7 +277,7 @@ pub async fn update_upstream_mcp_disabled_tools(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存工具过滤设置失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save tool filter settings: {err}")))??;
 
     state.gateway.upstream.notify_tools_changed();
     load_overview_blocking(&app).await
@@ -308,7 +314,7 @@ pub async fn sync_all_upstream_mcp_servers(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取上游 MCP 列表失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to list upstream MCP servers: {err}")))??;
     let mut join_set = tokio::task::JoinSet::new();
     for id in ids {
         let hub = std::sync::Arc::clone(&state.gateway.upstream);
@@ -343,7 +349,7 @@ pub async fn scan_local_upstream_mcp_clients(
         Ok(scan_local_mcp_clients(&existing_aliases, &loop_ctx))
     })
     .await
-    .map_err(|err| AppError::Message(format!("扫描本机 MCP 配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to scan local MCP configs: {err}")))?
 }
 
 #[tauri::command]
@@ -366,7 +372,7 @@ pub async fn parse_upstream_mcp_json(
         parse_mcp_servers_json(
             &raw_json,
             "json",
-            "粘贴 JSON",
+            "Pasted JSON",
             "",
             &existing_aliases,
             &loop_ctx,
@@ -374,7 +380,7 @@ pub async fn parse_upstream_mcp_json(
         .map_err(AppError::Message)
     })
     .await
-    .map_err(|err| AppError::Message(format!("解析 JSON 配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to parse JSON config: {err}")))?
 }
 
 #[tauri::command]
@@ -413,15 +419,18 @@ pub async fn preview_upstream_mcp_takeover(
                 }
             }
         }
-        let home = dirs::home_dir()
-            .ok_or_else(|| AppError::Message("无法定位用户主目录以预览配置文件替换".into()))?;
+        let home = dirs::home_dir().ok_or_else(|| {
+            AppError::Message(
+                "Failed to locate user home directory to preview config replacement".into(),
+            )
+        })?;
         let stdio_bin = gemini_stdio_bin_path().map_err(AppError::Message)?;
         Ok(preview_harness_takeover(
             &home, &grouped, mode, &settings, &stdio_bin,
         ))
     })
     .await
-    .map_err(|err| AppError::Message(format!("生成接管预览失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to build takeover preview: {err}")))?
 }
 
 #[tauri::command]
@@ -431,7 +440,7 @@ pub async fn list_upstream_mcp_takeover_backups() -> AppResult<Vec<HarnessTakeov
         Ok(list_takeover_backups_at(&dir))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取接管备份记录失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to read takeover backup records: {err}")))?
 }
 
 #[tauri::command]
@@ -439,13 +448,14 @@ pub async fn restore_upstream_mcp_takeover_backup(
     backup_id: String,
 ) -> AppResult<HarnessTakeoverBackupRecord> {
     tauri::async_runtime::spawn_blocking(move || {
-        let home = dirs::home_dir()
-            .ok_or_else(|| AppError::Message("无法定位用户主目录以执行还原".into()))?;
+        let home = dirs::home_dir().ok_or_else(|| {
+            AppError::Message("Failed to locate user home directory to restore backup".into())
+        })?;
         let dir = default_backup_dir()?;
         restore_takeover_backup_at(&home, &dir, &backup_id).map_err(AppError::Message)
     })
     .await
-    .map_err(|err| AppError::Message(format!("还原备份失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to restore backup: {err}")))?
 }
 
 /// Confirm and persist selected candidates from either a local client scan (`raw_json == None`)
@@ -463,7 +473,7 @@ pub async fn import_upstream_mcp_candidates(
 ) -> AppResult<UpstreamImportResultDto> {
     if selections.is_empty() {
         return Err(AppError::Message(
-            "请至少勾选一个要导入的上游 MCP 服务".into(),
+            "Select at least one upstream MCP server to import".into(),
         ));
     }
     let do_replace = replace_source_configs.unwrap_or(false)
@@ -491,7 +501,7 @@ pub async fn import_upstream_mcp_candidates(
                             Some(raw) => parse_mcp_servers_json(
                                 raw,
                                 "json",
-                                "粘贴 JSON",
+                                "Pasted JSON",
                                 "",
                                 &existing_aliases,
                                 &loop_ctx,
@@ -511,7 +521,7 @@ pub async fn import_upstream_mcp_candidates(
 
                     for sel in selections {
                         let Some(mut cand) = by_id.remove(&sel.candidate_id) else {
-                            skipped.push(format!("{}: 候选条目已失效", sel.candidate_id));
+                            skipped.push(format!("{}: candidate entry is no longer valid", sel.candidate_id));
                             continue;
                         };
                         if let Some(reason) = cand.blocked_reason {
@@ -552,7 +562,7 @@ pub async fn import_upstream_mcp_candidates(
             let mut replace_errors = Vec::new();
             if do_replace && !imported_by_client.is_empty() {
                 let home = dirs::home_dir().ok_or_else(|| {
-                    AppError::Message("无法定位用户主目录，跳过替换源客户端配置".into())
+                    AppError::Message("Failed to locate user home directory; skipped replacing source client configs".into())
                 })?;
                 let backup_dir = default_backup_dir()?;
                 let needs_stdio = imported_by_client.keys().any(|client| {
@@ -567,7 +577,7 @@ pub async fn import_upstream_mcp_candidates(
                     match ensure_local_stdio_bridge_ready(&settings_after) {
                         Ok(bin) => bin,
                         Err(err) => {
-                            replace_errors.push(format!("准备 mcp-stdio 桥接入口失败: {err}"));
+                            replace_errors.push(format!("Failed to prepare mcp-stdio bridge wrapper: {err}"));
                             gemini_stdio_bin_path().map_err(AppError::Message)?
                         }
                     }
@@ -591,7 +601,7 @@ pub async fn import_upstream_mcp_candidates(
             Ok((imported, skipped, replaced_files, replace_errors))
         })
         .await
-        .map_err(|err| AppError::Message(format!("导入上游 MCP 失败: {err}")))??;
+        .map_err(|err| AppError::Message(format!("Failed to import upstream MCP servers: {err}")))??;
 
     state.gateway.upstream.reload_config(None).await;
     let overview = load_overview_blocking(&app).await?;

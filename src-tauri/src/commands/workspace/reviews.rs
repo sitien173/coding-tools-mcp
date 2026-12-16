@@ -14,7 +14,7 @@ fn configured_public_review_base() -> AppResult<String> {
         .to_string();
     if base.is_empty() {
         return Err(AppError::Message(
-            "请先配置 Global Gateway Public URL".into(),
+            "Configure Global Gateway Public URL first".into(),
         ));
     }
     Ok(base)
@@ -33,7 +33,7 @@ pub async fn issue_workspace_review_url(
         Ok(format!("{base}/review/{}?t={}", link.change_id, link.token))
     })
     .await
-    .map_err(|err| AppError::Message(format!("签发变更审查链接失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to issue change review link: {err}")))?
 }
 
 #[derive(serde::Serialize)]
@@ -80,7 +80,7 @@ pub async fn create_workspace_review_url(
         review_launch(&root, link, "workspace").map(Some)
     })
     .await
-    .map_err(|err| AppError::Message(format!("生成变更审查失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to create change review: {err}")))?
 }
 
 #[tauri::command]
@@ -100,7 +100,7 @@ pub async fn create_session_review_url(
         review_launch(&root, link, "session").map(Some)
     })
     .await
-    .map_err(|err| AppError::Message(format!("生成会话变更审查失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to create session change review: {err}")))?
 }
 
 #[derive(serde::Serialize)]
@@ -169,7 +169,7 @@ pub async fn get_workspace_activity_metrics(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取工作区活动指标失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load workspace activity metrics: {err}")))?
 }
 
 #[tauri::command]
@@ -200,7 +200,7 @@ pub async fn list_workspace_reviews(
             .collect())
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取变更审查列表失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to list change reviews: {err}")))?
 }
 
 #[tauri::command]
@@ -214,5 +214,5 @@ pub async fn delete_workspace_review(
         crate::review::delete_review(&root, &review_id).map_err(AppError::Message)
     })
     .await
-    .map_err(|err| AppError::Message(format!("删除变更审查失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to delete change review: {err}")))?
 }

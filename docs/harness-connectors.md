@@ -1,28 +1,28 @@
-# 通用 Agent Harness 与本地 MCP 接入指南
+# General Agent Harness & Local MCP Connection Guide
 
-Coding Tools MCP 将上层 AI 客户端与真实执行环境分离。一个兼容 MCP 的 Harness 可以通过单一入口访问本机的多个授权工作区，不需要为每个项目创建独立连接。
+Coding Tools MCP decouples upstream AI clients from the actual execution environment. Any MCP-compatible harness can access multiple authorized local workspaces through a single endpoint without creating a separate connection per project.
 
-## 1. 选择连接方式
+## 1. Choose a Connection Method
 
-| 使用场景 | 传输 | 配置 |
+| Use Case | Transport | Configuration |
 | --- | --- | --- |
-| 本机 CLI / 桌面 Harness | stdio | 启动原生 `coding-tools-mcp mcp-stdio` 桥接进程 |
-| 支持本地 HTTP 的 Harness | Streamable HTTP | `http://127.0.0.1:<port>/mcp` |
-| 远程或网页 AI | HTTPS / Streamable HTTP | Global MCP 公网地址，OAuth 或 Bearer |
+| Local CLI / desktop harness | stdio | Launch native `coding-tools-mcp mcp-stdio` bridge process |
+| Harness with local HTTP support | Streamable HTTP | `http://127.0.0.1:<port>/mcp` |
+| Remote or web AI | HTTPS / Streamable HTTP | Global MCP public URL with OAuth or Bearer |
 
-Codex、Claude Code、Gemini CLI、OpenCode 等属于可按其 MCP 能力接入的候选客户端；具体配置语法、认证支持和工具兼容性以各客户端版本为准，并不表示每个版本均已通过端到端测试。
+Codex, Claude Code, Gemini CLI, OpenCode, and similar tools can connect via their MCP capabilities; exact config syntax, auth support, and tool compatibility depend on each client version and are not guaranteed to be end-to-end tested on every release.
 
-## 2. 本机 stdio
+## 2. Local stdio
 
-桌面端初次使用推荐从「工作台 → 开始使用」进入「连接 AI 客户端」。启动 MCP 后，点击「检测本机客户端」：识别已有的 Codex、Claude Code、Claude Desktop、Cursor、Gemini CLI、Antigravity 和 OpenCode 配置文件，预览新增项并确认写入。此操作仅添加 Coding Tools MCP，不移除原有服务；已有配置、同名冲突、无法解析或预览后发生变化的文件不会被覆盖。原文件会备份，可在 MCP 聚合中心的「配置备份与还原」恢复。未发现配置文件时，使用手动接入生成对应客户端的配置片段。
+For first-time desktop setup, open **Dashboard -> Get Started -> Connect AI Clients**. After starting MCP, click **Detect Local Clients** to scan existing configs for Codex, Claude Code, Claude Desktop, Cursor, Gemini CLI, Antigravity, and OpenCode, preview the addition, and confirm. This additive flow only appends Coding Tools MCP and preserves existing servers; already-configured, conflicting, unparseable, or externally modified files are never overwritten. Original files are backed up and can be restored from **Config Backups & Restore** in the MCP Aggregation Hub. If no config file is detected, use manual setup to copy the client snippet.
 
-全局默认可信命令策略（trusted），新工作区默认继承全局策略，在目标设备原生进程中执行工作区内命令；这不授予工作区外的整机终端权限，也不取消高风险命令的本地临时授权。已有用户的自定义权限不会被重置。
+The global default command policy is `trusted`, and new workspaces inherit it to run workspace commands in native processes on the target device. This does not grant host-wide terminal access outside the workspace and does not bypass local temporary authorization for high-risk commands. Existing custom permissions are preserved.
 
-工作区标题栏的「打开本机终端」可由桌面用户直接在项目目录打开系统终端，macOS 使用 Terminal，Windows 优先 Windows Terminal，Linux 使用已安装的图形终端。该入口仅用于用户手动操作，并不是 MCP 的整机命令执行授权。首次启动时若尚无项目，会展示可跳过的引导；完成客户端接入后可在工作台自行确认验证结果。
+The **Open Local Terminal** button in the workspace header opens a system terminal in the project directory for manual use (Terminal on macOS, Windows Terminal preferred on Windows, or an installed graphical terminal on Linux). It is strictly for manual user operation and is not an MCP host-terminal grant. On first launch with no projects, a skippable onboarding guide is shown; after connecting a client, you can confirm verification in the dashboard.
 
-1. 启动 Coding Tools MCP 的 Global MCP 服务。
-2. 在桌面端「Gemini App · MCP 连接」的 Local MCP 面板生成凭据并复制命令（OAuth 推荐）。
-3. 在支持 stdio 的 Harness 中注册服务器进程。以下为通用配置结构示意，客户端实际字段可能不同：
+1. Start the Global MCP service in Coding Tools MCP.
+2. In the desktop app's **Gemini App - MCP Connection** Local MCP panel, generate credentials and copy the command (OAuth recommended).
+3. Register the server process in your stdio-capable harness. Generic example (actual fields vary by client):
 
 ```json
 {
@@ -35,52 +35,52 @@ Codex、Claude Code、Gemini CLI、OpenCode 等属于可按其 MCP 能力接入�
 }
 ```
 
-使用实际安装路径、端口和面板生成的凭据，不要将 Token 或 Secret 写进仓库。桥接进程仅接受带显式端口的回环 HTTP `/mcp` 地址，无需 Node.js 或公网隧道；Global MCP 服务必须保持运行。Bearer 模式仅在启用本机回环免授权时支持面板自动准备本地桥接；否则使用兼容的认证方式。
+Use your real binary path, port, and generated credentials, and never commit tokens or secrets to a repository. The bridge only accepts loopback HTTP `/mcp` URLs with an explicit port and needs no Node.js or public tunnel; the Global MCP service must remain running. In Bearer mode, automatic local bridge setup is only supported when local loopback unauthenticated access is enabled; otherwise use a compatible auth mode.
 
-## 3. 本机 HTTP 与公网 HTTPS
+## 3. Local HTTP & Public HTTPS
 
-支持 Streamable HTTP 的本地客户端可直接填入回环地址，按服务端认证策略配置凭据。运行在云端的 AI 无法访问用户电脑的 localhost；此时应使用 Global MCP 的公网 HTTPS 地址和适配的 OAuth / Bearer 认证。详情见 [网页客户端接入](./web-chat-connectors.md)。
+Local clients that support Streamable HTTP can point directly at the loopback URL and configure credentials according to server auth settings. Cloud-hosted AI cannot reach your machine's `localhost`; use the Global MCP public HTTPS URL with OAuth or Bearer auth instead. See [Web Chat Client Connector Matrix](./web-chat-connectors.md).
 
-## 4. 工作区选择
+## 4. Workspace Selection
 
-先在本机注册项目；服务器部署见 [Linux Headless 指南](./linux-headless.md)。
+Register projects locally first; for server deployments see [Linux Headless Guide](./linux-headless.md).
 
-建议接入后按以下顺序验证：
+Recommended verification sequence after connecting:
 
-1. `workspace_list`：发现本机的 Workspace。
-2. 复制目标工作区返回的 ID。
-3. 在 `server_info`、`git_status` 等项目工具调用中显式传入该 `workspace_id`，验证目标仓库。
-4. 支持持久 MCP Session 的客户端也可以先 `workspace_select`，再调用项目工具。
+1. `workspace_list`: discover registered workspaces.
+2. Copy the target workspace ID.
+3. Pass `workspace_id` explicitly to `server_info`, `git_status`, or other project tools to verify the target repository.
+4. Clients with persistent MCP sessions can alternatively call `workspace_select` first, then invoke project tools.
 
-如果目标不明确，应停止对应操作并检查工作区选择。
+If the target workspace is unclear, stop and verify workspace selection before proceeding.
 
-## 5. 给 Harness 的使用指引
+## 5. Harness Usage Prompt
 
 ```text
-使用 Coding Tools MCP 进行项目开发。
-先调用 workspace_list，确认目标设备与 Workspace。
-每次项目工具调用显式传入目标 workspace_id。
-远程文件、命令和 Git 操作使用 MCP 工具，不使用本机 Shell 代替。
-执行后运行 Quality Gate 并检查 Diff。
-在完成或交接时保存必要的 History。
+Use Coding Tools MCP for project development.
+Call workspace_list first to confirm the target device and workspace.
+Pass workspace_id explicitly on every project tool call.
+Use MCP tools for remote file, command, and Git operations instead of a local shell.
+Run Quality Gate and inspect the diff after changes.
+Save necessary History when finishing or handing off.
 ```
 
-![开发工作流](./images/mcp-workflow.svg)
+![Development workflow](./images/mcp-workflow.svg)
 
-## 6. 聚合外部 MCP（Upstream MCP Hub）
+## 6. Aggregating External MCP Servers (Upstream MCP Hub)
 
-无需在每个上层 AI 客户端中重复维护一套 `mcpServers`：在桌面端「应用设置 → 展开高级设置 → MCP 聚合中心」或 Linux CLI（`coding-tools-mcp upstream add / import / test`）挂载其他 Stdio / Streamable HTTP / Legacy SSE MCP 后，所有连入本入口的客户端均可统一使用。聚合中心默认展示常用操作，工具暴露模式与阈值等高级参数按需展开：
+Instead of duplicating `mcpServers` in every upstream AI client, mount external Stdio / Streamable HTTP / Legacy SSE MCP servers once in **Settings -> Expand Advanced Settings -> MCP Aggregation Hub** or via Linux CLI (`coding-tools-mcp upstream add / import / test`), and every connected client can share them. The hub shows common actions by default, with exposure mode and threshold settings expandable on demand:
 
-- **直出模式（`direct`）**：上游工具自动带 `{alias}__{tool}` 前缀（自动去重如 `lightisle_get_health → lightisle__get_health`）并归一化为跨模型兼容的 ≤64 字符名称直接进入 `tools/list`，适合少量高频工具；
-- **懒加载代理模式（`proxy`）与按工具置顶直出**：默认自动为每个代理上游生成 1 个轻量专属门面工具 `{alias}__mcp`（支持 `action: search | call`，让 Antigravity / Claude Code 等按工具名懒加载的宿主一眼发现服务并少一轮往返），同时保留 `mcp_upstream_list`、`mcp_upstream_tools`、`mcp_upstream_call` 跨服检索（描述与 `initialize.instructions` 动态列出已挂载上游）；并可在代理模式下把少量高频工具**置顶直出**（CLI：`coding-tools-mcp upstream tools <alias> --pin <tool>`），其余工具继续按需代理；
-- **实时变更推送与灵活阈值**：支持 Streamable HTTP `GET /mcp` SSE 及 `mcp-stdio` 桥接自动转发 `notifications/tools/list_changed`，配置切换、同步或置顶后客户端实时感知；直出告警阈值可按需调整或设为 `0` 关闭（CLI：`coding-tools-mcp upstream config --direct-threshold 0`）；
-- 两种模式均支持按单工具细粒度禁用，并统一记录到 Tool Audit（自动解包 `mcp_upstream_call` 与 `{alias}__mcp` 调用并标注 `upstream:<alias>`）与隔离存储敏感凭据；
-- **聚合并替换（一键接管）**：在扫描本机客户端（Claude Desktop / Claude Code / Cursor / Antigravity / Gemini CLI / Codex / OpenCode）导入时，可勾选「聚合并替换原客户端配置」（CLI：`coding-tools-mcp upstream import --scan --yes --replace`）。执行前自动保存原文件快照到 `data/harness-backups/`，仅移除本次接管的旧 MCP 并写入统一的 `coding-tools` 入口（按客户端自动选择本机 HTTP 或 `mcp-stdio` 桥接，也可手动切换），随时支持一键还原原配置（CLI：`coding-tools-mcp upstream backups` / `restore <BACKUP_ID>`）。
+- **Direct Mode (`direct`)**: upstream tools are prefixed as `{alias}__{tool}` (deduplicating overlaps such as `lightisle_get_health -> lightisle__get_health`) and normalized to cross-model-compatible <=64-character names in `tools/list`, ideal for small high-frequency toolsets.
+- **Lazy Proxy Mode (`proxy`) & Pinned Direct Tools**: automatically generates a lightweight facade tool `{alias}__mcp` per proxied upstream (`action: search | call`, so lazy-loading hosts like Antigravity and Claude Code discover services immediately with one fewer round trip), while keeping `mcp_upstream_list`, `mcp_upstream_tools`, and `mcp_upstream_call` for cross-server search (descriptions and `initialize.instructions` dynamically list mounted upstreams). You can also **pin** select high-frequency tools directly in proxy mode (CLI: `coding-tools-mcp upstream tools <alias> --pin <tool>`) while keeping the rest proxied.
+- **Live Change Notifications & Flexible Thresholds**: supports Streamable HTTP `GET /mcp` SSE and `mcp-stdio` forwarding of `notifications/tools/list_changed` so clients detect config changes, syncs, or pins in real time; the direct-tool warning threshold can be tuned or set to `0` to disable (CLI: `coding-tools-mcp upstream config --direct-threshold 0`).
+- Both modes support per-tool disabling, unified Tool Audit logging (unwrapping `mcp_upstream_call` and `{alias}__mcp` calls tagged as `upstream:<alias>`), and isolated secret storage.
+- **Aggregate & Replace (One-Click Takeover)**: when scanning local clients (Claude Desktop / Claude Code / Cursor / Antigravity / Gemini CLI / Codex / OpenCode), enable **Aggregate and replace original client config** (CLI: `coding-tools-mcp upstream import --scan --yes --replace`). Original files are backed up to `data/harness-backups/` before modification, replaced upstreams are removed, and a unified `coding-tools` entry is written (auto-selecting local HTTP or `mcp-stdio`, or selectable manually), with one-click restore anytime (CLI: `coding-tools-mcp upstream backups` / `restore <BACKUP_ID>`).
 
-## 7. 能力边界与安全
+## 7. Boundaries & Security
 
-- 本项目提供 MCP 执行基础设施，不替代上层 Harness 的模型推理或 Agent Loop，也不自动接管其内置编辑器与 Shell。
-- 请求级 Workspace 路由可避免会话切换串线，但不等同于多 Agent 并发写入隔离；同一仓库的并行修改仍需要协调。
-- 本地免认证仅适用于可信回环环境；公网入口应启用认证。优先使用最小权限账号及工作区策略。
+- This project provides MCP execution infrastructure; it does not replace an upstream harness's model inference or agent loop, nor does it automatically take over its built-in editor or shell.
+- Request-scoped workspace routing prevents session cross-talk, but is not concurrent-write locking for multiple agents; parallel edits to the same repository still require coordination.
+- Local unauthenticated mode is intended only for trusted loopback environments; always enable authentication on public endpoints and use least-privilege accounts and workspace policies.
 
-返回 [README](../README.md) · [架构设计](./project-context/architecture.md)
+Back to [README](../README.md) · [Architecture](./project-context/architecture.md)

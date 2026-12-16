@@ -18,18 +18,11 @@ test("global and workspace context UI hide harnesses by default and render check
   assert.match(workspacePanel, /v-if="showAdvancedSources"/);
   assert.match(workspacePanel, /onMounted\(/);
 
-  const enSource = await source("src/locales/en.ts");
-  const zhSource = await source("src/locales/zh-CN.ts");
-
   assert.match(picker, /type="checkbox"/);
   assert.match(picker, /update:disabledSkillIds/);
   assert.match(picker, /update:disabledInstructionIds/);
-  assert.match(picker, /t\(["']agentContext\.picker\.globallyDisabled["']\)/);
-  assert.match(picker, /t\(["']agentContext\.picker\.excluded["']\)/);
-  assert.match(enSource, /"agentContext\.picker\.globallyDisabled":\s*"Disabled globally"/);
-  assert.match(enSource, /"agentContext\.picker\.excluded":\s*"Excluded"/);
-  assert.match(zhSource, /"agentContext\.picker\.globallyDisabled":\s*"已在全局禁用"/);
-  assert.match(zhSource, /"agentContext\.picker\.excluded":\s*"不注入"/);
+  assert.match(picker, /Disabled globally/);
+  assert.match(picker, /Excluded/);
 });
 
 test("startup settings expose launch-at-login and lightweight autostart controls wired to native lifecycle", async () => {
@@ -39,17 +32,10 @@ test("startup settings expose launch-at-login and lightweight autostart controls
   const chromeRs = await source("src-tauri/src/commands/window_chrome.rs");
   const autostartRs = await source("src-tauri/src/platform/autostart.rs");
 
-  const enSource = await source("src/locales/en.ts");
-  const zhSource = await source("src/locales/zh-CN.ts");
-
   assert.match(settingsView, /runtime\.launchAtLogin/);
   assert.match(settingsView, /runtime\.launchInLightweightMode/);
-  assert.match(settingsView, /t\(["']settings\.general\.launchAtLogin["']\)/);
-  assert.match(settingsView, /t\(["']settings\.general\.launchLightweight["']\)/);
-  assert.match(enSource, /"settings\.general\.launchAtLogin":\s*"Launch at login"/);
-  assert.match(enSource, /"settings\.general\.launchLightweight":\s*"Start in lightweight mode at login"/);
-  assert.match(zhSource, /"settings\.general\.launchAtLogin":\s*"开机自动启动"/);
-  assert.match(zhSource, /"settings\.general\.launchLightweight":\s*"开机时轻量启动"/);
+  assert.match(settingsView, /Launch at login/);
+  assert.match(settingsView, /Start in lightweight mode at login/);
 
   assert.match(tauriConf, /"create":\s*false/);
   assert.match(libRs, /should_start_lightweight/);

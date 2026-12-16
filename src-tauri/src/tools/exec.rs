@@ -134,20 +134,22 @@ pub fn exec_health_check(ctx: &ToolContext) -> Result<Value, WorkspaceError> {
             response["stderr_capture"] = Value::Bool(stderr_capture);
             response["status"] = Value::String(if healthy { "success" } else { "error" }.into());
             response["summary"] = Value::String(if healthy {
-                "exec worker、session、命令执行和 stdout/stderr 捕获均正常".into()
+                "exec worker, session, command execution, and stdout/stderr capture are all healthy"
+                    .into()
             } else {
-                "exec health check 未通过，请查看 probe 结果".into()
+                "exec health check failed; check probe results".into()
             });
             response["probe"] = snapshot;
             if !healthy {
-                response["next_actions"] = json!(["检查 exec worker 日志", "重启运行时"]);
+                response["next_actions"] = json!(["Check exec worker logs", "Restart runtime"]);
             }
         }
         Err(error) => {
             response["status"] = Value::String("error".into());
-            response["summary"] = Value::String("exec session 创建或探针执行失败".into());
+            response["summary"] =
+                Value::String("Failed to create exec session or run probe".into());
             response["error"] = error.to_error_value();
-            response["next_actions"] = json!(["检查 exec worker 日志", "重启运行时"]);
+            response["next_actions"] = json!(["Check exec worker logs", "Restart runtime"]);
         }
     }
     response["duration_ms"] = json!(start.elapsed().as_millis());
@@ -216,7 +218,7 @@ mod tests {
 
     fn assert_failure_result(error: WorkspaceError, expected_code: &str) {
         let result = execution_failure_result(&error, "missing-command", Path::new("C:/workspace"))
-            .expect("应转换为统一执行结果");
+            .expect("should convert to unified execution result");
         assert_eq!(result["transport_ok"], true);
         assert_eq!(result["command_ok"], false);
         assert_eq!(result["status"], "spawn_failed");
@@ -251,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn 程序不存在时返回统一执行结果() {
+    fn missing_program_returns_unified_execution_result() {
         assert_failure_result(
             WorkspaceError::Tool {
                 code: "COMMAND_NOT_FOUND",
@@ -264,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn 启动失败时返回统一执行结果() {
+    fn spawn_failure_returns_unified_execution_result() {
         assert_failure_result(
             WorkspaceError::ToolDetails {
                 code: "COMMAND_SPAWN_FAILED",
@@ -370,7 +372,7 @@ mod tests {
             "any-name.ps1",
             "cmd /c echo tooling-cmd-ok",
             "powershell -NoProfile -Command \"Write-Output tooling-powershell-ok\"",
-            "python -c \"print('中文输出正常 ✅')\"",
+            "python -c \"print('output ok')\"",
         ] {
             let output = call_tool(
                 &ctx,
@@ -399,7 +401,7 @@ mod tests {
     #[test]
     fn windows_batch_scripts_preserve_space_paths_and_arguments() {
         let parent = tempdir().expect("workspace parent");
-        let workspace = parent.path().join("Life Brain 中文");
+        let workspace = parent.path().join("Life Brain Space");
         std::fs::create_dir_all(&workspace).expect("workspace");
         let harness = tempdir().expect("harness");
         let ctx = ToolContext::for_test(workspace.clone(), harness.path().to_path_buf())
@@ -434,7 +436,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let parent = tempdir().expect("workspace parent");
-        let workspace = parent.path().join("Life Brain 中文");
+        let workspace = parent.path().join("Life Brain Space");
         std::fs::create_dir_all(&workspace).expect("workspace");
         let harness = tempdir().expect("harness");
         let script_name = "run tooling";

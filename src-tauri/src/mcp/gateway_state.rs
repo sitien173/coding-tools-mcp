@@ -152,7 +152,7 @@ impl GatewayState {
         if !self.sessions.contains(session_id) {
             return Err(GatewayError::invalid(
                 "MCP_SESSION_INVALID",
-                "MCP session 不存在或已过期。请重新建立 MCP 连接并使用服务端返回的 session 标识。",
+                "MCP session does not exist or has expired. Reconnect MCP and use the session ID returned by the server.",
             ));
         }
         let profile = self.registry.resolve(workspace_id)?;
@@ -164,7 +164,7 @@ impl GatewayState {
         {
             return Err(GatewayError::invalid(
                 "MCP_SESSION_INVALID",
-                "MCP session 不存在或已过期。请重新建立 MCP 连接并使用服务端返回的 session 标识。",
+                "MCP session does not exist or has expired. Reconnect MCP and use the session ID returned by the server.",
             ));
         }
         Ok(context)
@@ -188,7 +188,7 @@ impl GatewayState {
         let workspace_id = scope.active_workspace_id.ok_or_else(|| {
             GatewayError::invalid(
                 "WORKSPACE_NOT_SELECTED",
-                "当前 MCP 会话尚未选择 Workspace。请先调用 workspace_list，再调用 workspace_select。",
+                "No workspace selected for the current MCP session. Call workspace_list first, then workspace_select.",
             )
         })?;
         match self.registry.resolve(&workspace_id) {

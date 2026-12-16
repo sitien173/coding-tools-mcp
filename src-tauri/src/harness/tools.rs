@@ -18,7 +18,7 @@ pub fn call(ctx: &ToolContext, name: &str, args: &Value) -> Result<Value, Worksp
         "operation_log" => operation_log(ctx, args),
         "project_state" => project_state(ctx, args),
         "change_summary" => change_summary(ctx, args),
-        _ => return Err(tool_error("INVALID_ARGUMENT", "未知 Harness 工具")),
+        _ => return Err(tool_error("INVALID_ARGUMENT", "Unknown harness tool")),
     }?;
     Ok(tool_ok(value))
 }
@@ -63,12 +63,17 @@ fn change_summary(ctx: &ToolContext, args: &Value) -> Result<Value, WorkspaceErr
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| tool_error("INVALID_ARGUMENT", "change_id 是必填项"))?;
+        .ok_or_else(|| tool_error("INVALID_ARGUMENT", "change_id is required"))?;
     if !is_valid_change_id(change_id) {
-        return Err(tool_error("INVALID_ARGUMENT", "change_id 格式无效"));
+        return Err(tool_error("INVALID_ARGUMENT", "Invalid change_id format"));
     }
-    let review = crate::review::review_summary(ctx.workspace.root(), change_id)
-        .ok_or_else(|| tool_error("CHANGE_NOT_FOUND", "找不到该 change_id 的变更评审"))?;
+    let review =
+        crate::review::review_summary(ctx.workspace.root(), change_id).ok_or_else(|| {
+            tool_error(
+                "CHANGE_NOT_FOUND",
+                "Change review not found for this change_id",
+            )
+        })?;
     Ok(json!({"change_id": change_id, "review": review}))
 }
 

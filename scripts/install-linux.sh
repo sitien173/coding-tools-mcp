@@ -42,52 +42,52 @@ info() {
 }
 
 warn() {
-  printf '[coding-tools-mcp] 警告: %s\n' "$*" >&2
+  printf '[coding-tools-mcp] Warning: %s\n' "$*" >&2
 }
 
 die() {
-  printf '[coding-tools-mcp] 错误: %s\n' "$*" >&2
+  printf '[coding-tools-mcp] Error: %s\n' "$*" >&2
   exit 1
 }
 
 print_help() {
   cat <<'EOF'
-Coding Tools MCP — Linux 无头版一键安装脚本
+Coding Tools MCP - Linux Headless One-Click Installer
 
-用法:
+Usage:
   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
-  curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash -s -- [选项]
+  curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash -s -- [options]
 
-常用选项:
-  --version <TAG>        指定安装版本（如 v0.3.9，默认 latest 自动匹配含 Linux 产物的最新 Release）
-  --install-dir <DIR>    指定安装目录（root 默认 /usr/local/bin，普通用户默认 ~/.local/bin）
-  --mirror <URL>         指定 GitHub 下载镜像前缀（如 https://gh-proxy.com/）
-  --service              安装后自动注册并启动 systemd 常驻服务（root 为系统级，普通用户为 --user）
-  --port <PORT>          设置本地 Global MCP 监听端口（默认 28765）
-  --auto-root <DIR>      注册父目录自动发现（自动纳管其下一级 .git 仓库，可重复传入）
-  --from-source          从 GitHub 源码编译零 GTK 无头二进制（需要 git 与 Rust cargo）
-  --ref <BRANCH|TAG>     配合 --from-source 指定拉取的分支或标签（默认 main）
-  --archive <FILE>       从本地离线 tar.gz 压缩包或裸二进制安装
-  --no-restart           覆盖升级时不自动重启已在运行的 systemd 服务
-  --uninstall            卸载 systemd 服务并删除已安装的二进制文件（保留用户配置）
-  -h, --help             显示本帮助信息
+Common options:
+  --version <TAG>        Install a specific version (e.g. v0.3.9; defaults to latest release with Linux assets)
+  --install-dir <DIR>    Target install directory (defaults to /usr/local/bin for root, ~/.local/bin otherwise)
+  --mirror <URL>         GitHub download mirror prefix (e.g. https://gh-proxy.com/)
+  --service              Register and start systemd service after install (system-level for root, --user otherwise)
+  --port <PORT>          Set local Global MCP listening port (default 28765)
+  --auto-root <DIR>      Register a parent directory for auto-discovery (manages child .git repos; repeatable)
+  --from-source          Build zero-GTK headless binary from GitHub source (requires git and Rust cargo)
+  --ref <BRANCH|TAG>     Branch or tag to clone with --from-source (default main)
+  --archive <FILE>       Install from a local offline tar.gz archive or raw binary
+  --no-restart           Do not automatically restart a running systemd service on upgrade
+  --uninstall            Uninstall systemd service and remove installed binary (keeps user config)
+  -h, --help             Show this help message
 
-环境变量:
-  CODING_TOOLS_MCP_REPO         覆盖 GitHub 仓库（默认 lengsukq/coding-tools-mcp）
-  CODING_TOOLS_MCP_VERSION      同 --version
-  CODING_TOOLS_MCP_INSTALL_DIR  同 --install-dir
-  GITHUB_MIRROR                 同 --mirror
-  GITHUB_TOKEN                  可选，访问 GitHub API 时避免匿名限流
+Environment variables:
+  CODING_TOOLS_MCP_REPO         Override GitHub repository (default lengsukq/coding-tools-mcp)
+  CODING_TOOLS_MCP_VERSION      Same as --version
+  CODING_TOOLS_MCP_INSTALL_DIR  Same as --install-dir
+  GITHUB_MIRROR                 Same as --mirror
+  GITHUB_TOKEN                  Optional, avoids anonymous GitHub API rate limits
 
-示例:
-  # 普通用户安装二进制
+Examples:
+  # Install binary for current user
   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
 
-  # root 系统级常驻 + 自动发现 /srv/code 下全部 Git 仓库
+  # System-wide systemd service as root + auto-discover all Git repos under /srv/code
   curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
     sudo bash -s -- --service --auto-root /srv/code
 
-  # 国内网络使用镜像加速
+  # Use a mirror prefix for faster downloads
   curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
     bash -s -- --mirror https://gh-proxy.com/ --service
 EOF
@@ -97,27 +97,27 @@ parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --version|-v)
-        [[ $# -ge 2 ]] || die "--version 需要提供版本号（例如 v0.3.9）"
+        [[ $# -ge 2 ]] || die "--version requires a version tag (e.g. v0.3.9)"
         VERSION="$2"
         shift 2
         ;;
       --install-dir|-d)
-        [[ $# -ge 2 ]] || die "--install-dir 需要提供目录路径"
+        [[ $# -ge 2 ]] || die "--install-dir requires a directory path"
         INSTALL_DIR="$2"
         shift 2
         ;;
       --mirror|-m)
-        [[ $# -ge 2 ]] || die "--mirror 需要提供镜像地址"
+        [[ $# -ge 2 ]] || die "--mirror requires a mirror URL"
         GITHUB_MIRROR="$2"
         shift 2
         ;;
       --archive|-a)
-        [[ $# -ge 2 ]] || die "--archive 需要提供本地文件路径"
+        [[ $# -ge 2 ]] || die "--archive requires a local file path"
         ARCHIVE_PATH="$2"
         shift 2
         ;;
       --ref)
-        [[ $# -ge 2 ]] || die "--ref 需要提供分支名或标签"
+        [[ $# -ge 2 ]] || die "--ref requires a branch name or tag"
         SOURCE_REF="$2"
         shift 2
         ;;
@@ -134,21 +134,21 @@ parse_args() {
         shift
         ;;
       --lan|--pair-pin)
-        warn "参数 $1 已移除，忽略该参数。"
+        warn "Option $1 was removed; ignoring."
         shift
         ;;
       --device-name)
-        warn "参数 --device-name 已移除，忽略该参数。"
+        warn "Option --device-name was removed; ignoring."
         shift
         [[ $# -gt 0 ]] && shift
         ;;
       --port|-p)
-        [[ $# -ge 2 ]] || die "--port 需要提供端口号"
+        [[ $# -ge 2 ]] || die "--port requires a port number"
         PORT="$2"
         shift 2
         ;;
       --auto-root)
-        [[ $# -ge 2 ]] || die "--auto-root 需要提供父目录路径"
+        [[ $# -ge 2 ]] || die "--auto-root requires a parent directory path"
         AUTO_ROOTS+=("$2")
         shift 2
         ;;
@@ -161,7 +161,7 @@ parse_args() {
         exit 0
         ;;
       *)
-        die "未知参数: $1（使用 --help 查看完整用法）"
+        die "Unknown option: $1 (use --help for usage)"
         ;;
     esac
   done
@@ -173,7 +173,7 @@ detect_platform() {
   arch_name="${CODING_TOOLS_MCP_ARCH:-$(uname -m)}"
 
   if [[ "${os_name}" != "Linux" ]]; then
-    die "本安装脚本仅支持 Linux（当前系统: ${os_name}）。macOS / Windows 请前往 GitHub Releases 下载桌面安装包。"
+    die "This installer only supports Linux (detected: ${os_name}). Download desktop installers from GitHub Releases for macOS/Windows."
   fi
 
   case "${arch_name}" in
@@ -184,7 +184,7 @@ detect_platform() {
       ARCH="aarch64"
       ;;
     *)
-      die "暂不支持当前 CPU 架构: ${arch_name}（预编译支持 x86_64 / aarch64，或尝试 --from-source）"
+      die "Unsupported CPU architecture: ${arch_name} (prebuilt supports x86_64 / aarch64, or try --from-source)"
       ;;
   esac
 }
@@ -236,7 +236,7 @@ http_get_text() {
         --header="Accept: application/vnd.github+json" "${url}"
     fi
   else
-    die "未找到 curl 或 wget，请先安装其中之一。"
+    die "Neither curl nor wget was found; please install one first."
   fi
 }
 
@@ -250,7 +250,7 @@ http_download_file() {
     wget --timeout="${HTTP_CONNECT_TIMEOUT_SECS}" --tries="${HTTP_RETRY_COUNT}" \
       --waitretry="${HTTP_RETRY_DELAY_SECS}" -O "${dest}" "${url}"
   else
-    die "未找到 curl 或 wget，请先安装其中之一。"
+    die "Neither curl nor wget was found; please install one first."
   fi
 }
 
@@ -263,14 +263,14 @@ verify_archive_checksum() {
   local checksums_file="${TMP_DIR}/SHA256SUMS.txt"
 
   if ! http_download_file "${checksums_url}" "${checksums_file}" 2>/dev/null; then
-    warn "当前 Release 未提供 SHA256SUMS.txt，跳过完整性校验（较旧版本属正常情况）。"
+    warn "SHA256SUMS.txt not provided in this release; skipping checksum verification (normal for older releases)."
     return 0
   fi
 
   local expected_hash
   expected_hash="$(awk -v name="${asset_name}" '$2 == name || $2 == ("*" name) { print $1; exit }' "${checksums_file}")"
   if [[ -z "${expected_hash}" ]]; then
-    warn "SHA256SUMS.txt 中未找到 ${asset_name} 的记录，跳过校验。"
+    warn "No entry for ${asset_name} in SHA256SUMS.txt; skipping verification."
     return 0
   fi
 
@@ -280,14 +280,14 @@ verify_archive_checksum() {
   elif have_cmd shasum; then
     actual_hash="$(shasum -a 256 "${archive_file}" | awk '{ print $1 }')"
   else
-    warn "系统缺少 sha256sum / shasum，跳过校验。"
+    warn "sha256sum / shasum not found; skipping checksum verification."
     return 0
   fi
 
   if [[ "${actual_hash,,}" != "${expected_hash,,}" ]]; then
-    die "下载包 SHA-256 校验失败 (${asset_name})：期望 ${expected_hash}，实际 ${actual_hash}"
+    die "SHA-256 verification failed for ${asset_name}: expected ${expected_hash}, got ${actual_hash}"
   fi
-  info "SHA-256 完整性校验通过 (${asset_name})"
+  info "SHA-256 verification passed (${asset_name})"
 }
 
 resolve_release_download_url() {
@@ -342,15 +342,15 @@ extract_or_stage_binary() {
   local archive="$1"
   local staged="${TMP_DIR}/${BIN_NAME}"
 
-  [[ -f "${archive}" ]] || die "找不到指定的安装包文件: ${archive}"
+  [[ -f "${archive}" ]] || die "Archive file not found: ${archive}"
 
   if [[ "${archive}" == *.tar.gz || "${archive}" == *.tgz ]]; then
-    have_cmd tar || die "需要 tar 解压安装包，请先安装 tar。"
+    have_cmd tar || die "tar is required to extract the archive; please install tar."
     mkdir -p "${TMP_DIR}/unpack"
     tar -xzf "${archive}" -C "${TMP_DIR}/unpack"
     local extracted
     extracted="$(find "${TMP_DIR}/unpack" -type f -name "${BIN_NAME}" | head -n 1 || true)"
-    [[ -n "${extracted}" ]] || die "压缩包 ${archive} 中未找到可执行文件 ${BIN_NAME}"
+    [[ -n "${extracted}" ]] || die "Executable ${BIN_NAME} not found in archive ${archive}"
     cp "${extracted}" "${staged}"
   else
     cp "${archive}" "${staged}"
@@ -361,8 +361,8 @@ extract_or_stage_binary() {
 }
 
 build_from_source() {
-  have_cmd git || die "--from-source 需要 git，请先安装 git。"
-  have_cmd cargo || die "--from-source 需要 Rust 工具链（cargo），请先执行：curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+  have_cmd git || die "--from-source requires git; please install git."
+  have_cmd cargo || die "--from-source requires the Rust toolchain (cargo). Install it via: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
 
   local clone_url
   clone_url="$(apply_mirror "https://github.com/${REPO}.git")"
@@ -376,7 +376,7 @@ build_from_source() {
     fi
   fi
 
-  info "从源码拉取 ${REPO} (${ref}) 并编译零 GTK 无头二进制…"
+  info "Cloning ${REPO} (${ref}) and building zero-GTK headless binary..."
   git clone --depth 1 --branch "${ref}" "${clone_url}" "${TMP_DIR}/src"
   (
     cd "${TMP_DIR}/src/src-tauri"
@@ -384,7 +384,7 @@ build_from_source() {
   )
 
   local built="${TMP_DIR}/src/src-tauri/target/release/${BIN_NAME}"
-  [[ -x "${built}" ]] || die "源码编译未生成预期的二进制文件: ${built}"
+  [[ -x "${built}" ]] || die "Source build did not produce the expected binary: ${built}"
   cp "${built}" "${TMP_DIR}/${BIN_NAME}"
   chmod 0755 "${TMP_DIR}/${BIN_NAME}"
   STAGED_BIN="${TMP_DIR}/${BIN_NAME}"
@@ -392,7 +392,7 @@ build_from_source() {
 
 acquire_binary() {
   if [[ -n "${ARCHIVE_PATH}" ]]; then
-    info "使用本地安装包: ${ARCHIVE_PATH}"
+    info "Using local archive: ${ARCHIVE_PATH}"
     extract_or_stage_binary "${ARCHIVE_PATH}"
     return 0
   fi
@@ -407,24 +407,24 @@ acquire_binary() {
     local download_url
     download_url="$(apply_mirror "${raw_url}")"
     local archive_dest="${TMP_DIR}/${BIN_NAME}-headless.tar.gz"
-    info "正在下载预编译无头包 (${ARCH}): ${download_url}"
+    info "Downloading prebuilt headless archive (${ARCH}): ${download_url}"
     if http_download_file "${download_url}" "${archive_dest}"; then
       verify_archive_checksum "${raw_url}" "${archive_dest}"
       extract_or_stage_binary "${archive_dest}"
       return 0
     fi
-    warn "预编译包下载失败（可能尚未发布对应 Linux 无头 Release 资产）。"
+    warn "Prebuilt archive download failed (Linux headless release asset may not be published yet)."
   else
-    warn "未在 GitHub Releases 中找到包含 linux-${ARCH}-headless.tar.gz 的已发布版本。"
+    warn "No GitHub Release containing linux-${ARCH}-headless.tar.gz was found."
   fi
 
   if have_cmd git && have_cmd cargo; then
-    warn "检测到本机已安装 git 与 cargo，自动回退为源码编译模式…"
+    warn "Detected local git and cargo; falling back to building from source..."
     build_from_source
     return 0
   fi
 
-  die "暂无可直接下载的 linux-${ARCH} 预编译无头包。请任选其一：\n  1) 等待或发布含 Linux 无头资产的 Release 后重试；\n  2) 安装 Rust (https://rustup.rs) 后追加 --from-source 编译安装；\n  3) 手动下载压缩包后使用 --archive <tar.gz> 离线安装。"
+  die "No prebuilt linux-${ARCH} headless archive is available. Choose one option:\n  1) Retry after a release with Linux headless assets is published;\n  2) Install Rust (https://rustup.rs) and pass --from-source;\n  3) Download the archive manually and install offline with --archive <tar.gz>."
 }
 
 install_binary_atomically() {
@@ -466,32 +466,32 @@ do_uninstall() {
   fi
 
   if [[ -x "${target}" ]]; then
-    info "尝试卸载 systemd 常驻服务…"
+    info "Uninstalling systemd service..."
     if ! "${target}" service uninstall; then
-      warn "systemd 服务卸载返回非零退出码（可能未安装或非 systemd 环境），将继续删除二进制文件。"
+      warn "systemd service uninstall returned non-zero (may not be installed or non-systemd environment); continuing to remove binary."
     fi
     rm -f "${target}"
-    info "已移除二进制文件: ${target}"
+    info "Removed binary: ${target}"
   else
-    warn "未在 ${target} 或 PATH 中找到 ${BIN_NAME}。"
+    warn "${BIN_NAME} not found at ${target} or in PATH."
   fi
 
   local cfg_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/coding-tools-mcp"
-  info "卸载完成（配置数据默认保留在 ${cfg_dir}，如需彻底清空可手动删除）。"
+  info "Uninstall complete (config data is kept in ${cfg_dir}; remove manually if desired)."
 }
 
 apply_post_install_config() {
   local target="$1"
 
   if [[ -n "${PORT}" ]]; then
-    info "设置监听端口: ${PORT}"
+    info "Setting listening port: ${PORT}"
     "${target}" config set port "${PORT}"
   fi
 
   if [[ ${#AUTO_ROOTS[@]} -gt 0 ]]; then
     local root_dir
     for root_dir in "${AUTO_ROOTS[@]}"; do
-      info "注册父目录 .git 自动发现: ${root_dir}"
+      info "Registering parent directory for .git auto-discovery: ${root_dir}"
       "${target}" workspace auto-root add "${root_dir}"
     done
   fi
@@ -505,9 +505,9 @@ print_next_steps() {
   esac
 
   echo ""
-  info "安装完成！"
+  info "Installation complete!"
   if [[ "${in_path}" == "0" ]]; then
-    warn "${INSTALL_DIR} 当前不在 PATH 中，可执行以下命令加入环境变量："
+    warn "${INSTALL_DIR} is not currently in PATH; add it with:"
     printf '  export PATH="%s:$PATH"\n' "${INSTALL_DIR}"
     printf '  echo '\''export PATH="%s:$PATH"'\'' >> ~/.bashrc\n' "${INSTALL_DIR}"
   fi
@@ -518,26 +518,26 @@ print_next_steps() {
   if [[ "${ENABLE_SERVICE}" == "1" ]]; then
     cat <<EOF
 
-常用运维命令:
-  ${cmd} status                              # 查看运行状态与监听地址
-  ${cmd} workspace auto-root add ~/code      # 自动纳管父目录下一级 .git 仓库
-  ${cmd} workspace list                      # 查看已纳管工作区
+Common commands:
+  ${cmd} status                              # Check running status and listening address
+  ${cmd} workspace auto-root add ~/code      # Auto-manage child .git repos under a parent directory
+  ${cmd} workspace list                      # List managed workspaces
 EOF
   else
     cat <<EOF
 
-快速开始:
-  1. 添加项目或自动发现目录:
+Quick start:
+  1. Add a project or auto-discovery directory:
      ${cmd} workspace add /path/to/repo
-     # 或自动纳管某父目录下全部 Git 仓库:
+     # Or auto-manage all Git repos under a parent directory:
      ${cmd} workspace auto-root add ~/code
 
-  2. 前台启动守护进程:
+  2. Start the daemon in the foreground:
      ${cmd} serve
 
-  3. 安装为 systemd 开机常驻后台服务（推荐）:
+  3. Install as a systemd background service (recommended):
      ${cmd} service install
-     # 普通用户如需退出 SSH 后保持常驻，另执行: sudo loginctl enable-linger \$USER
+     # For non-root users to keep running after SSH logout, also run: sudo loginctl enable-linger \$USER
 EOF
   fi
 }
@@ -565,15 +565,15 @@ main() {
 
   local installed_ver
   installed_ver="$("${target}" --version 2>/dev/null || echo "${BIN_NAME}")"
-  info "已安装 ${installed_ver} -> ${target}"
+  info "Installed ${installed_ver} -> ${target}"
 
   apply_post_install_config "${target}"
 
   if [[ "${ENABLE_SERVICE}" == "1" ]]; then
-    info "正在安装并启动 systemd 常驻服务…"
+    info "Installing and starting systemd service..."
     "${target}" service install
   elif [[ "${was_active}" == "1" && "${NO_RESTART}" == "0" ]]; then
-    info "检测到 ${SERVICE_NAME} 正在运行，正在平滑重启以加载新版本…"
+    info "Detected ${SERVICE_NAME} running; restarting smoothly to load the new version..."
     systemd_restart
   fi
 

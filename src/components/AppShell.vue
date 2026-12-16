@@ -4,7 +4,6 @@ import { Activity, ClipboardList, LayoutDashboard, Menu, Minimize2, PlugZap, Plu
 import appIcon from "$src/assets/app-icon.png";
 import ThemeToggle from "./ThemeToggle.vue";
 import { APP_VERSION } from "$lib/app-meta";
-import { t } from "$lib/i18n";
 import { isMacPlatform, searchShortcutLabel } from "$lib/platform";
 import { globalMcpRuntimeState, workspaces } from "$lib/stores/app";
 import { globalHealthSummary } from "$lib/stores/health";
@@ -56,14 +55,14 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
               class="h-1.5 w-1.5 rounded-full"
               :class="mcpRunning ? 'bg-[var(--ui-success)] ui-status-dot is-pulsing' : 'bg-[var(--ui-text-muted)]/60'"
             />
-            <span>{{ mcpRunning ? t("shell.status.mcpRunning") : t("shell.status.workbench") }}</span>
+            <span>{{ mcpRunning ? 'MCP Running' : 'AI Dev Workbench' }}</span>
           </small>
         </div>
         <ThemeToggle />
         <button
           type="button"
           class="ui-mobile-menu"
-          :aria-label="t('shell.nav.expandAria')"
+          aria-label="Expand navigation"
           :aria-expanded="navOpen"
           @click="navOpen = !navOpen"
         >
@@ -75,13 +74,13 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
       <div class="px-1.5 pb-1.5 pt-1">
         <button
           type="button"
-          :aria-label="t('shell.search.ariaLabel')"
+          aria-label="Global search for settings and projects"
           class="flex h-8.5 w-full items-center justify-between gap-2 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-3 text-xs text-[var(--ui-text-muted)] transition hover:border-[var(--ui-line-strong)] hover:bg-[var(--ui-surface-hover)] hover:text-[var(--ui-text)]"
           @click="emit('openSearch'); navOpen = false"
         >
           <span class="inline-flex min-w-0 items-center gap-2 truncate">
             <Search :size="13.5" class="shrink-0 text-[var(--ui-accent)]" />
-            <span class="truncate">{{ t("shell.search.label") }}</span>
+            <span class="truncate">Global Search</span>
           </span>
           <kbd class="shrink-0 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--ui-text-muted)]">
             {{ shortcutHint }}
@@ -89,7 +88,7 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
         </button>
       </div>
 
-      <nav class="ui-sidebar-body" :aria-label="t('shell.nav.mainAria')">
+      <nav class="ui-sidebar-body" aria-label="Primary navigation">
         <button
           type="button"
           class="ui-nav-link"
@@ -98,7 +97,7 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           @click="emit('openDashboard'); navOpen = false"
         >
           <LayoutDashboard :size="17" />
-          <span>{{ t("shell.nav.dashboard") }}</span>
+          <span>Dashboard</span>
         </button>
         <button
           type="button"
@@ -108,12 +107,12 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           @click="emit('openConnection'); navOpen = false"
         >
           <PlugZap :size="17" />
-          <span>{{ t("shell.nav.connectClients") }}</span>
+          <span>Connect AI Clients</span>
         </button>
 
         <div class="ui-sidebar-section">
           <span class="inline-flex items-center gap-1.5">
-            <span>{{ t("shell.nav.myProjects") }}</span>
+            <span>My Projects</span>
             <span
               v-if="workspaces.length"
               class="rounded-full bg-[var(--ui-surface-subtle)] px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-[var(--ui-text-muted)]"
@@ -124,8 +123,8 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           <button
             type="button"
             class="ui-icon-button h-7 w-7"
-            :title="t('shell.nav.addWorkspace')"
-            :aria-label="t('shell.nav.addWorkspace')"
+            title="Add workspace"
+            aria-label="Add workspace"
             @click="emit('addWorkspace')"
           >
             <Plus :size="15" />
@@ -137,15 +136,15 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           <input
             v-model="workspaceFilter"
             type="text"
-            :aria-label="t('shell.nav.filterWorkspacesAria')"
-            :placeholder="t('shell.nav.filterWorkspacesPlaceholder')"
+            aria-label="Filter sidebar workspaces"
+            placeholder="Filter workspaces…"
             class="h-7 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-7 pr-6 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface-raised)]"
           />
           <button
             v-if="workspaceFilter"
             type="button"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-            :aria-label="t('shell.nav.clearFilterAria')"
+            aria-label="Clear filter"
             @click="workspaceFilter = ''"
           >
             <X :size="12" />
@@ -166,7 +165,7 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           @click="emit('openAudit'); navOpen = false"
         >
           <ClipboardList :size="15" />
-          <span>{{ t("shell.nav.auditLogs") }}</span>
+          <span>Call Logs</span>
         </button>
         <button
           type="button"
@@ -178,8 +177,8 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
             <Activity :size="15" />
           </div>
           <span class="min-w-0 flex-1">
-            <strong class="truncate">{{ t("shell.health.status", { label: globalHealthSummary.label }) }}</strong>
-            <small class="truncate">{{ t("shell.health.viewDetails") }}</small>
+            <strong class="truncate">{{ `Connection · ${globalHealthSummary.label}` }}</strong>
+            <small class="truncate">View connection details</small>
           </span>
         </button>
 
@@ -190,7 +189,7 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           @click="emit('openSettings'); navOpen = false"
         >
           <Settings :size="17" />
-          <span class="flex-1">{{ t("shell.nav.appSettings") }}</span>
+          <span class="flex-1">App Settings</span>
           <span class="font-mono text-[11px] text-[var(--ui-text-muted)]">v{{ APP_VERSION }}</span>
         </button>
 
@@ -198,11 +197,11 @@ const mcpRunning = computed(() => globalMcpRuntimeState.value === "running");
           v-if="canCompact"
           type="button"
           class="ui-nav-link"
-          :title="t('shell.compact.tooltip')"
+          title="Unload the main window to save memory; MCP keeps running and can be restored from the menu bar icon"
           @click="emit('compactUi'); navOpen = false"
         >
           <Minimize2 :size="16" />
-          <span>{{ t("shell.compact.label") }}</span>
+          <span>Compact Mode</span>
         </button>
       </div>
     </aside>

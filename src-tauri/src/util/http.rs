@@ -23,13 +23,13 @@ pub fn build_proxy_client(
         let proxy_url = proxy.url.trim();
         if !proxy_url.is_empty() {
             let p = reqwest::Proxy::all(proxy_url)
-                .map_err(|err| format!("无效的代理地址 `{proxy_url}`: {err}"))?;
+                .map_err(|err| format!("Invalid proxy URL `{proxy_url}`: {err}"))?;
             builder = builder.proxy(p);
         }
     }
     builder
         .build()
-        .map_err(|err| format!("初始化 HTTP 客户端失败: {err}"))
+        .map_err(|err| format!("Failed to initialize HTTP client: {err}"))
 }
 
 /// Build a `reqwest::Client` honoring the configured download proxy mode and timeout.
@@ -66,16 +66,16 @@ pub fn build_download_client_with_user_agent(
             let proxy_url = config.proxy_url.trim();
             if proxy_url.is_empty() {
                 return Err(AppError::Message(
-                    "下载代理模式为手动，但未填写代理地址。".into(),
+                    "Download proxy mode is manual, but no proxy URL is set.".into(),
                 ));
             }
             let proxy = reqwest::Proxy::all(proxy_url)
-                .map_err(|err| AppError::Message(format!("代理地址无效: {err}")))?;
+                .map_err(|err| AppError::Message(format!("Invalid proxy URL: {err}")))?;
             builder = builder.proxy(proxy);
         }
         legacy_url => {
             let proxy = reqwest::Proxy::all(legacy_url)
-                .map_err(|err| AppError::Message(format!("代理地址无效: {err}")))?;
+                .map_err(|err| AppError::Message(format!("Invalid proxy URL: {err}")))?;
             builder = builder.proxy(proxy);
         }
     }
@@ -122,7 +122,7 @@ mod tests {
         };
         let err = build_download_client(&missing_url, Duration::from_secs(10))
             .expect_err("manual mode without proxy url must fail");
-        assert!(err.to_string().contains("未填写代理地址"));
+        assert!(err.to_string().contains("no proxy URL is set"));
 
         let invalid_url = DownloadConfig {
             github_mirror: String::new(),
@@ -131,6 +131,6 @@ mod tests {
         };
         let err = build_download_client(&invalid_url, Duration::from_secs(10))
             .expect_err("invalid manual proxy url must fail");
-        assert!(err.to_string().contains("代理地址无效"));
+        assert!(err.to_string().contains("Invalid proxy URL"));
     }
 }

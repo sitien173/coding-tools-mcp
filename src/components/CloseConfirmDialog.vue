@@ -5,7 +5,6 @@ import { ref } from "vue";
 import { enterCompactMode, hideToTray, quitApp } from "$lib/api/window-chrome";
 import { isMacPlatform } from "$lib/platform";
 import { showToast } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 
 const open = defineModel<boolean>("open", { default: false });
 const busy = ref(false);
@@ -20,11 +19,11 @@ async function run(action: "hide" | "compact" | "quit") {
     else await quitApp();
     open.value = false;
   } catch (error) {
-    showToast(String(error), { title: t("common.actionFailed"), kind: "error" });
+    showToast(String(error), { title: "Action failed", kind: "error" });
   } finally {
     busy.value = false;
   }
 }
 </script>
 
-<template><ModalDialog :open="open" :title="t('dialog.closeConfirm.title')" :description="canCompact ? t('dialog.closeConfirm.descriptionCompact') : t('dialog.closeConfirm.descriptionTray')" :dismissible="!busy" @close="open=false"><div class="ui-actions justify-end flex-wrap"><BaseButton variant="ghost" :disabled="busy" @click="open=false">{{ t("common.cancel") }}</BaseButton><BaseButton variant="secondary" :busy="busy" @click="run('hide')">{{ t("dialog.closeConfirm.hideOnly") }}</BaseButton><BaseButton v-if="canCompact" variant="secondary" :busy="busy" @click="run('compact')">{{ t("shell.compact.label") }}</BaseButton><BaseButton :busy="busy" @click="run('quit')">{{ t("dialog.closeConfirm.quit") }}</BaseButton></div></ModalDialog></template>
+<template><ModalDialog :open="open" title="Close Coding Tools MCP?" :description="canCompact ? 'Compact mode frees main window memory while keeping MCP running; restore from the menu bar icon.' : 'Hide to the tray to keep MCP running, or quit to close the app.'" :dismissible="!busy" @close="open=false"><div class="ui-actions justify-end flex-wrap"><BaseButton variant="ghost" :disabled="busy" @click="open=false">Cancel</BaseButton><BaseButton variant="secondary" :busy="busy" @click="run('hide')">Hide Only</BaseButton><BaseButton v-if="canCompact" variant="secondary" :busy="busy" @click="run('compact')">Compact Mode</BaseButton><BaseButton :busy="busy" @click="run('quit')">Quit App</BaseButton></div></ModalDialog></template>

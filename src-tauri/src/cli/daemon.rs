@@ -28,16 +28,21 @@ fn parse_serve_options(args: &[String]) -> Result<ServeOptions, String> {
             "--port" | "-p" => {
                 let raw = args
                     .get(idx + 1)
-                    .ok_or_else(|| "`--port` 需要提供端口号（例如 28765）".to_string())?;
-                let port: u16 = raw.parse().map_err(|_| format!("无效端口号: {raw}"))?;
+                    .ok_or_else(|| "`--port` requires a port number (e.g. 28765)".to_string())?;
+                let port: u16 = raw
+                    .parse()
+                    .map_err(|_| format!("Invalid port number: {raw}"))?;
                 if port == 0 {
-                    return Err("端口号不能为 0".into());
+                    return Err("Port number cannot be 0".into());
                 }
                 opts.port = Some(port);
                 idx += 2;
             }
             "--lan" | "--pair-pin" => {
-                eprintln!("警告: `{}` 已移除，忽略该参数。", args[idx]);
+                eprintln!(
+                    "Warning: `{}` has been removed and will be ignored.",
+                    args[idx]
+                );
                 idx += 1;
             }
             "--allow-lan-mcp" => {
@@ -47,7 +52,7 @@ fn parse_serve_options(args: &[String]) -> Result<ServeOptions, String> {
             "--auto-root" => {
                 let dir = args
                     .get(idx + 1)
-                    .ok_or_else(|| "`--auto-root` 需要指定父目录路径".to_string())?;
+                    .ok_or_else(|| "`--auto-root` requires a parent directory path".to_string())?;
                 opts.auto_roots.push(dir.clone());
                 idx += 2;
             }
@@ -56,7 +61,7 @@ fn parse_serve_options(args: &[String]) -> Result<ServeOptions, String> {
                 std::process::exit(0);
             }
             other => {
-                return Err(format!("`serve` 不支持参数 `{other}`"));
+                return Err(format!("`serve` does not support argument `{other}`"));
             }
         }
     }
@@ -70,7 +75,9 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
     }
     let _ = sync_auto_discovered_workspaces();
 
-    let state = Arc::new(AppState::new().map_err(|e| format!("初始化应用状态失败: {e}"))?);
+    let state = Arc::new(
+        AppState::new().map_err(|e| format!("Failed to initialize application state: {e}"))?,
+    );
     if opts.port.is_some() || opts.allow_lan_mcp {
         state
             .with_settings(|store| {
@@ -83,7 +90,7 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
                 }
                 store.update_settings(settings)
             })
-            .map_err(|e| format!("保存启动参数失败: {e}"))?;
+            .map_err(|e| format!("Failed to save startup options: {e}"))?;
     }
 
     let shutdown_notify = Arc::new(Notify::new());
@@ -100,7 +107,7 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
 
     let status = start_global_mcp(&state)
         .await
-        .map_err(|e| format!("启动 Global MCP 失败: {e}"))?;
+        .map_err(|e| format!("Failed to start Global MCP: {e}"))?;
     let _ = remember_runtime_state_sync(&state, true);
     spawn_gateway_maintenance(state.gateway.clone());
 
@@ -118,24 +125,24 @@ pub async fn cmd_serve(args: &[String]) -> Result<(), String> {
         "Coding Tools MCP v{} (Headless Daemon)",
         env!("CARGO_PKG_VERSION")
     );
-    println!("  状态       : {}", status.state);
-    println!("  本地端点   : {}", status.local_endpoint);
+    println!("  State      : {}", status.state);
+    println!("  Local URL  : {}", status.local_endpoint);
     if !status.public_endpoint.is_empty() {
-        println!("  公网端点   : {}", status.public_endpoint);
+        println!("  Public URL : {}", status.public_endpoint);
     }
     println!(
-        "  认证模式   : {}（本机免授权直连: {}）",
+        "  Auth Mode  : {} (local no-auth: {})",
         settings.global_mcp_auth_type,
         if settings.allow_local_noauth {
-            "开启"
+            "on"
         } else {
-            "关闭"
+            "off"
         }
     );
-    println!("  纳管工作区 : {workspaces} 个");
+    println!("  Workspaces : {workspaces}");
 
     wait_for_shutdown_signal(&shutdown_notify).await;
-    println!("\n正在优雅停止 Global MCP 服务…");
+    println!("\nGracefully stopping Global MCP service...");
     let _ = stop_global_mcp(&state).await;
     Ok(())
 }
@@ -175,20 +182,20 @@ pub async fn cmd_status() -> Result<(), String> {
         try_send_daemon(&LocalDaemonRequest::Status).await
     {
         println!(
-            "守护进程   : 运行中 (PID {} · v{})",
+            "Daemon     : running (PID {} · v{})",
             status.pid, status.version
         );
-        println!("MCP 状态   : {}", status.overview.state);
-        println!("本地端点   : {}", status.overview.local_endpoint);
+        println!("MCP State  : {}", status.overview.state);
+        println!("Local URL  : {}", status.overview.local_endpoint);
         if !status.overview.public_endpoint.is_empty() {
-            println!("公网端点   : {}", status.overview.public_endpoint);
+            println!("Public URL : {}", status.overview.public_endpoint);
         }
         println!(
-            "工作区/会话: {} 个工作区 · {} 个活跃会话",
+            "Workspaces : {} workspaces · {} active sessions",
             status.overview.workspace_count, status.overview.session_count
         );
         println!(
-            "MCP 聚合   : {} 个已启用上游（直出 {} 工具）",
+            "Upstream   : {} enabled servers ({} direct tools)",
             status.upstream_enabled_count, status.upstream_direct_tools_count
         );
         return Ok(());
@@ -196,14 +203,14 @@ pub async fn cmd_status() -> Result<(), String> {
 
     let settings = AppSettings::load_or_default();
     let profiles = DataStore::read_file(|d| Ok(d.profiles.len())).unwrap_or(0);
-    println!("守护进程   : 未运行（可执行 `coding-tools-mcp serve` 启动）");
+    println!("Daemon     : stopped (run `coding-tools-mcp serve` to start)");
     println!(
-        "配置端口   : 127.0.0.1:{}",
+        "Config Port: 127.0.0.1:{}",
         settings.global_gateway.local_port
     );
-    println!("认证模式   : {}", settings.global_mcp_auth_type);
+    println!("Auth Mode  : {}", settings.global_mcp_auth_type);
     println!(
-        "已存工作区 : {profiles} 个（自动扫描根目录 {} 个）",
+        "Workspaces : {profiles} saved ({} auto-scan roots)",
         settings.workspace_auto_roots.len()
     );
     Ok(())

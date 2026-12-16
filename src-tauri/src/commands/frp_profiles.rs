@@ -41,7 +41,7 @@ pub async fn list_frp_profiles(app: AppHandle) -> AppResult<Vec<FrpProfileDto>> 
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取 FRP 配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load FRP profiles: {err}")))?
 }
 
 #[tauri::command]
@@ -51,7 +51,9 @@ pub async fn save_frp_profile(
     token: Option<String>,
 ) -> AppResult<FrpProfileDto> {
     if profile.name.trim().is_empty() || profile.server.trim().is_empty() {
-        return Err(AppError::Message("FRP 配置名称和服务器不能为空。".into()));
+        return Err(AppError::Message(
+            "FRP profile name and server cannot be empty.".into(),
+        ));
     }
 
     let mut saved = profile;
@@ -76,7 +78,7 @@ pub async fn save_frp_profile(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存 FRP 配置任务失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to save FRP profile: {err}")))?
 }
 
 #[tauri::command]
@@ -86,7 +88,7 @@ pub async fn delete_frp_profile(app: AppHandle, id: String) -> AppResult<()> {
             .with_settings(|store| store.delete_frp_profile(&id))
     })
     .await
-    .map_err(|err| AppError::Message(format!("删除 FRP 配置任务失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to delete FRP profile: {err}")))?
 }
 
 #[tauri::command]
@@ -96,7 +98,7 @@ pub async fn get_proxy(app: AppHandle) -> AppResult<ProxyConfig> {
             .with_settings(|store| Ok(store.settings().proxy))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取代理配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load proxy config: {err}")))?
 }
 
 #[tauri::command]
@@ -109,7 +111,7 @@ pub async fn set_proxy(app: AppHandle, proxy: ProxyConfig) -> AppResult<()> {
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存代理配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to save proxy config: {err}")))?
 }
 
 #[tauri::command]
@@ -125,5 +127,5 @@ pub async fn set_last_workspace(app: AppHandle, id: String) -> AppResult<()> {
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("更新最近工作区失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to update recent workspace: {err}")))?
 }

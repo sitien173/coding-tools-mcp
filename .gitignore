@@ -15,7 +15,7 @@ src-tauri/target
 .mcp-probe-kit/graph-snapshots/
 .mcp-probe-kit/plans/
 
-# 当前桌面版不使用的 Tauri 移动端及中间图标资源
+# Tauri mobile and intermediate icon assets unused by the desktop build
 src-tauri/icons/64x64.png
 src-tauri/icons/android/
 src-tauri/icons/ios/

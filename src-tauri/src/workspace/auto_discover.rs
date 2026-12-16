@@ -55,13 +55,13 @@ pub fn canonical_dir_path(raw: &str) -> AppResult<PathBuf> {
     let expanded = expand_user_path(raw);
     let resolved = expanded.canonicalize().map_err(|err| {
         AppError::Message(format!(
-            "目录不存在或无法访问 ({}): {err}",
+            "Directory does not exist or is inaccessible ({}): {err}",
             expanded.display()
         ))
     })?;
     if !resolved.is_dir() {
         return Err(AppError::Message(format!(
-            "目标路径不是有效目录: {}",
+            "Target path is not a valid directory: {}",
             resolved.display()
         )));
     }
@@ -253,7 +253,7 @@ pub fn remove_workspace_by_target(target: &str) -> AppResult<WorkspaceProfile> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
         return Err(AppError::Message(
-            "请指定要移除的工作区 ID、名称或目录路径".into(),
+            "Specify the workspace ID, name, or directory path to remove".into(),
         ));
     }
     let target_canon = expand_user_path(trimmed).canonicalize().ok();
@@ -276,14 +276,16 @@ pub fn remove_workspace_by_target(target: &str) -> AppResult<WorkspaceProfile> {
                 .collect();
             if matches.len() > 1 {
                 return Err(AppError::Message(format!(
-                    "存在多个名为 `{trimmed}` 的工作区，请使用具体工作区 ID 或路径移除"
+                    "Multiple workspaces named `{trimmed}` exist; specify the exact workspace ID or path"
                 )));
             }
             matches.into_iter().next()
         };
 
         let Some(idx) = index else {
-            return Err(AppError::Message(format!("未找到匹配的工作区: {trimmed}")));
+            return Err(AppError::Message(format!(
+                "No matching workspace found: {trimmed}"
+            )));
         };
         let removed = data.profiles.remove(idx);
         data.workspace_secrets.remove(&removed.id);

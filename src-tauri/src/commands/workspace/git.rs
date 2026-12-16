@@ -46,7 +46,7 @@ pub async fn get_workspace_git_summary(
     let root = state.workspace_path(&workspace_id)?;
     tauri::async_runtime::spawn_blocking(move || compute_workspace_git_summary(root))
         .await
-        .map_err(|err| AppError::Message(format!("读取 Git 状态失败: {err}")))
+        .map_err(|err| AppError::Message(format!("Failed to read Git status: {err}")))
 }
 
 fn run_git(cwd: &Path, args: &[&str]) -> Option<Vec<u8>> {

@@ -24,7 +24,7 @@ pub fn acquire_single_instance() -> bool {
             w!("Local\\CodingToolsMcpDesktop-SingleInstance"),
         )
     }) else {
-        eprintln!("创建应用单实例锁失败，为避免误清理其他实例的 frpc，本次启动已取消");
+        eprintln!("Failed to create single-instance lock; aborting startup to avoid affecting another instance's frpc");
         return false;
     };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
@@ -99,7 +99,7 @@ pub fn acquire_single_instance() -> bool {
     match crate::platform::local_ipc::acquire_unix_desktop_instance_at(&sock, callback) {
         Ok(acquired) => acquired,
         Err(err) => {
-            eprintln!("Linux 桌面单实例锁初始化失败（继续启动）: {err}");
+            eprintln!("Linux desktop single-instance lock init failed (continuing startup): {err}");
             true
         }
     }

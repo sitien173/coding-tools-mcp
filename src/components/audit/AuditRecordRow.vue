@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Check, AlertCircle, Zap, ArrowUp, ArrowDown, ChevronDown, Layers, Sparkles, Filter, Copy } from "@lucide/vue";
 import type { ToolAuditRecord } from "$lib/api/tool-audit";
-import { t } from "$lib/i18n";
 
 defineProps<{
   record: ToolAuditRecord;
@@ -32,7 +31,7 @@ const emit = defineEmits<{
             @click="emit('toggle')"
           >
             <!-- Primary Row -->
-            <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="t('audit.row.ariaLabel', { toolName: record.toolName })" @keydown.enter.prevent="emit('toggle')" @keydown.space.prevent="emit('toggle')" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${record.toolName} · View call details`" @keydown.enter.prevent="emit('toggle')" @keydown.space.prevent="emit('toggle')" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <!-- Left: Status + Tool + Wrapper + Tags -->
               <div class="flex flex-wrap items-center gap-2.5 min-w-0">
                 <!-- Status icon badge -->
@@ -68,19 +67,19 @@ const emit = defineEmits<{
                 <span
                   v-if="record.changeId"
                   class="inline-flex items-center gap-1 rounded-full bg-[var(--ui-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--ui-accent)] "
-                  :title="t('audit.row.changedFilesTitle')"
+                  title="Triggered file changes"
                 >
                   <Zap :size="10" />
-                  {{ t("audit.row.changedFilesBadge", { n: record.changedFileCount ?? 0 }) }}
+                  {{ `${record.changedFileCount ?? 0} files changed` }}
                 </span>
 
                 <!-- Upstream MCP pill -->
                 <span
                   v-if="record.executionHost && record.executionHost.startsWith('upstream:')"
                   class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-accent)]/30 bg-[var(--ui-accent-soft)] px-2 py-0.5 text-xs text-[var(--ui-accent)]"
-                  :title="t('audit.row.upstreamTitle')"
+                  title="Forwarded via MCP Aggregation Gateway to an external upstream MCP service"
                 >
-                  {{ t("audit.row.upstreamBadge", { target: record.executionHost.replace(/^upstream:/, "") }) }}
+                  {{ `Upstream MCP → ${record.executionHost.replace(/^upstream:/, "")}` }}
                 </span>
               </div>
 
@@ -88,10 +87,10 @@ const emit = defineEmits<{
               <div class="ml-auto flex shrink-0 items-center gap-3 text-xs text-[var(--ui-text-muted)]">
                 <!-- Payload size -->
                 <div class="hidden items-center gap-2 font-mono text-xs text-[var(--ui-text-secondary)] sm:flex">
-                  <span class="inline-flex items-center gap-0.5" :title="t('audit.row.reqSizeTitle')">
+                  <span class="inline-flex items-center gap-0.5" title="Request size">
                     <ArrowUp :size="10" class="text-[var(--ui-accent)]" /> {{ formatters.formatBytes(record.requestBytes) }}
                   </span>
-                  <span class="inline-flex items-center gap-0.5" :title="t('audit.row.respSizeTitle')">
+                  <span class="inline-flex items-center gap-0.5" title="Response size">
                     <ArrowDown :size="10" class="text-[var(--ui-success)]" /> {{ formatters.formatBytes(record.responseBytes) }}
                   </span>
                 </div>
@@ -169,7 +168,7 @@ const emit = defineEmits<{
                 <!-- Detail Header / Quick Filter actions -->
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-line)] pb-2.5">
                   <span class="flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-text)]">
-                    <Sparkles :size="13" class="text-[var(--ui-accent)]" /> {{ t("audit.row.contextHeader") }}
+                    <Sparkles :size="13" class="text-[var(--ui-accent)]" /> {{ 'Call Context & Diagnostics' }}
                   </span>
 
                   <!-- Quick Filter Actions -->
@@ -180,7 +179,7 @@ const emit = defineEmits<{
                       class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ui-text-secondary)] shadow-xs transition hover:border-[var(--ui-accent)] hover:text-[var(--ui-accent)]"
                       @click="emit('filter-session', record.sessionId)"
                     >
-                      <Filter :size="10" /> {{ t("audit.row.filterSession") }}
+                      <Filter :size="10" /> Only this Session
                     </button>
 
                     <button
@@ -188,7 +187,7 @@ const emit = defineEmits<{
                       class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ui-text-secondary)] shadow-xs transition hover:border-[var(--ui-accent)] hover:text-[var(--ui-accent)]"
                       @click="emit('filter-tool', record.toolName)"
                     >
-                      <Filter :size="10" /> {{ t("audit.row.filterTool") }}
+                      <Filter :size="10" /> Only this Tool
                     </button>
 
                     <button
@@ -197,7 +196,7 @@ const emit = defineEmits<{
                       class="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ui-text-secondary)] shadow-xs transition hover:border-[var(--ui-accent)] hover:text-[var(--ui-accent)]"
                       @click="emit('filter-workspace', record.workspaceId)"
                     >
-                      <Filter :size="10" /> {{ t("audit.row.filterWorkspace") }}
+                      <Filter :size="10" /> Filter Current Workspace
                     </button>
                   </div>
                 </div>
@@ -212,7 +211,7 @@ const emit = defineEmits<{
                         v-if="record.requestId"
                         type="button"
                         class="text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
-                        :title="t('audit.row.copyRequestId')"
+                        title="Copy full Request ID"
                         @click="emit('copy-text', record.requestId, `req-${record.requestId}`, 'Request ID')"
                       >
                         <Check v-if="copiedKey === `req-${record.requestId}`" :size="12" class="text-[var(--ui-success)]" />
@@ -232,7 +231,7 @@ const emit = defineEmits<{
                         v-if="record.sessionId"
                         type="button"
                         class="text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
-                        :title="t('audit.row.copySessionId')"
+                        title="Copy Session ID"
                         @click="emit('copy-text', record.sessionId, `sess-${record.sessionId}`, 'Session ID')"
                       >
                         <Check v-if="copiedKey === `sess-${record.sessionId}`" :size="12" class="text-[var(--ui-success)]" />
@@ -247,12 +246,12 @@ const emit = defineEmits<{
                   <!-- Client ID / Auth Method -->
                   <div class="rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] p-2.5">
                     <div class="mb-1 flex items-center justify-between font-sans text-xs text-[var(--ui-text-muted)]">
-                      <span>{{ t("audit.row.authAndClient") }}</span>
+                      <span>{{ 'Auth & Client' }}</span>
                       <button
                         v-if="record.clientId"
                         type="button"
                         class="text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
-                        :title="t('audit.row.copyClientId')"
+                        title="Copy Client ID"
                         @click="emit('copy-text', record.clientId, `cli-${record.clientId}`, 'Client ID')"
                       >
                         <Check v-if="copiedKey === `cli-${record.clientId}`" :size="12" class="text-[var(--ui-success)]" />
@@ -268,12 +267,12 @@ const emit = defineEmits<{
                   <div v-if="record.changeId" class="rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] p-2.5 sm:col-span-2">
                     <div class="mb-1 flex items-center justify-between font-sans text-xs text-[var(--ui-text-muted)]">
                       <span class="flex items-center gap-1 text-[var(--ui-accent)]">
-                        <Zap :size="11" /> {{ t("audit.row.changeSummary") }}
+                        <Zap :size="11" /> State Change Summary (Change ID)
                       </span>
                       <button
                         type="button"
                         class="text-[var(--ui-text-muted)] transition hover:text-[var(--ui-text)]"
-                        :title="t('audit.row.copyChangeId')"
+                        title="Copy Change ID"
                         @click="emit('copy-text', record.changeId!, `chg-${record.changeId}`, 'Change ID')"
                       >
                         <Check v-if="copiedKey === `chg-${record.changeId}`" :size="12" class="text-[var(--ui-success)]" />
@@ -283,18 +282,18 @@ const emit = defineEmits<{
                     <div class="flex items-baseline justify-between gap-2">
                       <code class="select-all break-all text-[var(--ui-accent)]">{{ record.changeId }}</code>
                       <span class="shrink-0 font-sans text-xs text-[var(--ui-text-muted)]">
-                        {{ t("audit.row.affectedFiles", { n: record.changedFileCount ?? 0 }) }}
+                        {{ `${record.changedFileCount ?? 0} affected files` }}
                       </span>
                     </div>
                   </div>
 
                   <!-- Execution Timestamp & Payload Details -->
                   <div class="rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] p-2.5 font-sans" :class="{ 'sm:col-span-2 lg:col-span-1': !record.changeId }">
-                    <div class="mb-1 text-xs text-[var(--ui-text-muted)]">{{ t("audit.row.timeAndPayload") }}</div>
+                    <div class="mb-1 text-xs text-[var(--ui-text-muted)]">{{ 'Exact Timestamp & Payload Size' }}</div>
                     <div class="space-y-0.5 font-mono text-xs text-[var(--ui-text-secondary)]">
-                      <p>{{ t("audit.row.timestampLabel", { time: formatters.formatTime(record.timestampMs) }) }}</p>
-                      <p>{{ t("audit.row.requestBodyLabel", { size: formatters.formatBytes(record.requestBytes), bytes: record.requestBytes }) }}</p>
-                      <p>{{ t("audit.row.responseBodyLabel", { size: formatters.formatBytes(record.responseBytes), bytes: record.responseBytes }) }}</p>
+                      <p>{{ `Timestamp: ${formatters.formatTime(record.timestampMs)}` }}</p>
+                      <p>{{ `Request: ${formatters.formatBytes(record.requestBytes)} (${record.requestBytes} B)` }}</p>
+                      <p>{{ `Response: ${formatters.formatBytes(record.responseBytes)} (${record.responseBytes} B)` }}</p>
                     </div>
                   </div>
                 </div>

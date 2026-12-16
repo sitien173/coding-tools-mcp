@@ -16,7 +16,7 @@ pub async fn get_global_mcp_overview(app: AppHandle) -> AppResult<GlobalMcpOverv
         collect_global_mcp_overview(&state)
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取 Global MCP 概览失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load Global MCP overview: {err}")))?
 }
 
 async fn remember_runtime_state(app: &AppHandle, running: bool) -> AppResult<()> {
@@ -26,7 +26,7 @@ async fn remember_runtime_state(app: &AppHandle, running: bool) -> AppResult<()>
         remember_runtime_state_sync(&state, running)
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存运行状态失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to save runtime state: {err}")))?
 }
 
 #[tauri::command]
@@ -60,7 +60,7 @@ pub async fn get_runtime_status(app: AppHandle) -> AppResult<RuntimeStatusDto> {
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("查询运行状态失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to query runtime status: {err}")))?
 }
 
 #[tauri::command]

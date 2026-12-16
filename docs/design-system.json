@@ -1,6 +1,6 @@
 {
   "style": "frosted-glass-desktop",
-  "purpose": "管理 AI 开发过程",
+  "purpose": "Manage AI development workflows",
   "source": "src/styles/design-system.css",
   "fonts": {
     "title": 26,

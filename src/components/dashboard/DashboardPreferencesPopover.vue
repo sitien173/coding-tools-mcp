@@ -6,7 +6,6 @@ import BaseButton from "../ui/BaseButton.vue";
 import SegmentedControl from "../ui/SegmentedControl.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import type { DashboardDensity, DashboardModuleId } from "$lib/dashboard-preferences";
-import { t } from "$lib/i18n";
 
 defineProps<{
   open: boolean;
@@ -20,31 +19,31 @@ const emit = defineEmits<{
 }>();
 
 const modules = computed<Array<[DashboardModuleId, string, string]>>(() => [
-  ["workspaces", t("dashboard.prefs.moduleWorkspacesTitle"), t("dashboard.prefs.moduleWorkspacesDesc")],
-  ["activity", t("dashboard.prefs.moduleActivityTitle"), t("dashboard.prefs.moduleActivityDesc")],
-  ["usage", t("dashboard.prefs.moduleUsageTitle"), t("dashboard.prefs.moduleUsageDesc")],
+  ["workspaces", "Workspace Matrix", "View branches and change counts for all projects in one place"],
+  ["activity", "Recent Activity", "Aggregate recently archived AI dev session summaries across workspaces"],
+  ["usage", "Transfer Usage", "Estimate MCP requests, tool calls, and token trends on demand"],
 ]);
 </script>
 
 <template>
-  <BaseButton variant="secondary" size="sm" :title="t('dashboard.prefs.title')" :aria-label="t('dashboard.prefs.buttonAria')" @click="emit('toggleOpen')">
+  <BaseButton variant="secondary" size="sm" title="Dashboard Display Preferences" aria-label="Dashboard preferences" @click="emit('toggleOpen')">
     <SlidersHorizontal :size="14" />
-    <span>{{ t("dashboard.prefs.button") }}</span>
+    <span>View Preferences</span>
   </BaseButton>
-  <ModalDialog :open="open" :title="t('dashboard.prefs.title')" :description="t('dashboard.prefs.description')" @close="emit('toggleOpen')">
+  <ModalDialog :open="open" title="Dashboard Display Preferences" description="Customize home modules and layout density." @close="emit('toggleOpen')">
     <div class="space-y-4">
       <div class="ui-inset flex items-center justify-between gap-4 p-4">
         <div>
-          <strong class="block text-sm font-medium text-[var(--ui-text)]">{{ t("dashboard.prefs.densityTitle") }}</strong>
-          <span class="mt-0.5 block text-xs text-[var(--ui-text-muted)]">{{ t("dashboard.prefs.densityDesc") }}</span>
+          <strong class="block text-sm font-medium text-[var(--ui-text)]">Layout Density</strong>
+          <span class="mt-0.5 block text-xs text-[var(--ui-text-muted)]">Compact mode fits more workspaces on screen at once</span>
         </div>
         <SegmentedControl
           :model-value="density"
           :items="[
-            { value: 'comfortable', label: t('dashboard.prefs.densityComfortable') },
-            { value: 'compact', label: t('dashboard.prefs.densityCompact') },
+            { value: 'comfortable', label: 'Comfortable' },
+            { value: 'compact', label: 'Compact' },
           ]"
-          :aria-label="t('dashboard.prefs.densityAria')"
+          aria-label="Information density"
           @update:model-value="$event !== density && emit('toggleDensity')"
         />
       </div>

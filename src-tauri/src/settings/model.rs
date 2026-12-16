@@ -529,7 +529,7 @@ mod tests {
     fn accepts_frontend_camel_case_server_port() {
         let profile: FrpProfile = serde_json::from_value(serde_json::json!({
             "id": "p1",
-            "name": "公司 FRP",
+            "name": "Company FRP",
             "server": "frp.example.com",
             "serverPort": 7004
         }))
@@ -542,7 +542,7 @@ mod tests {
     fn keeps_legacy_snake_case_server_port_compatible() {
         let profile: FrpProfile = serde_json::from_value(serde_json::json!({
             "id": "p1",
-            "name": "公司 FRP",
+            "name": "Company FRP",
             "server": "frp.example.com",
             "server_port": 7005
         }))

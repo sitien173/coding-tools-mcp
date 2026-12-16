@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, FolderGit2, FolderOpen, TerminalSquare } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
-import { t } from "$lib/i18n";
 import type { WorkspaceProfile } from "$lib/types";
 
 defineProps<{
@@ -25,7 +24,7 @@ defineEmits<{
             <FolderGit2 :size="22" />
           </div>
           <div class="min-w-0 flex-1">
-            <p class="ui-page-header__kicker !mb-0.5">{{ t("workspace.header.kicker") }}</p>
+            <p class="ui-page-header__kicker !mb-0.5">Workspace · Project Context</p>
             <h1 class="truncate text-2xl font-bold tracking-tight text-[var(--ui-text)]">{{ profile.name }}</h1>
             <div class="mt-1.5 flex items-center gap-2 text-xs text-[var(--ui-text-muted)]">
               <code class="truncate rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--ui-text-secondary)]">
@@ -38,16 +37,16 @@ defineEmits<{
         <div class="flex shrink-0 flex-wrap items-center gap-2">
           <BaseButton size="sm" @click="$emit('openTerminal')">
             <TerminalSquare :size="14" />
-            <span>{{ t("workspace.header.openTerminal") }}</span>
+            <span>Open Local Terminal</span>
           </BaseButton>
           <BaseButton variant="secondary" size="sm" @click="$emit('revealDirectory')">
             <FolderOpen :size="14" />
-            <span>{{ t("workspace.header.openDirectory") }}</span>
+            <span>Open Folder</span>
           </BaseButton>
           <BaseButton variant="secondary" size="sm" @click="$emit('copyPath')">
             <Check v-if="pathCopied" :size="14" class="text-[var(--ui-success)]" />
             <Copy v-else :size="14" />
-            <span>{{ pathCopied ? t("common.copied") : t("workspace.header.copyPath") }}</span>
+            <span>{{ pathCopied ? 'Copied' : 'Copy Path' }}</span>
           </BaseButton>
         </div>
       </div>

@@ -421,7 +421,10 @@ pub fn validate_and_normalize_server(
         .iter()
         .any(|other| other.id != server.id && other.alias.eq_ignore_ascii_case(&server.alias));
     if dup_alias {
-        return Err(format!("别名 `{}` 已被其他上游 MCP 服务占用", server.alias));
+        return Err(format!(
+            "Alias `{}` is already used by another upstream MCP server",
+            server.alias
+        ));
     }
     server.name = server.name.trim().to_string();
     if server.name.is_empty() {
@@ -436,7 +439,7 @@ pub fn validate_and_normalize_server(
         } => {
             *command = command.trim().to_string();
             if command.is_empty() {
-                return Err("Stdio MCP 启动命令不能为空".into());
+                return Err("Stdio MCP launch command cannot be empty".into());
             }
             *args = args
                 .iter()

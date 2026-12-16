@@ -5,7 +5,6 @@ import { ClipboardList, RefreshCw, SquareTerminal } from "@lucide/vue";
 import BaseButton from "../ui/BaseButton.vue";
 import GlassCard from "../ui/GlassCard.vue";
 import { readWorkspaceLogs, type LogChunk } from "$lib/api/logs";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{ workspaceId: string }>();
 const router = useRouter();
@@ -44,21 +43,21 @@ onMounted(() => {
             <SquareTerminal :size="17" />
           </div>
           <div>
-            <h2>{{ t("workspace.diagnostics.logsTitle") }}</h2>
-            <p>{{ t("workspace.diagnostics.logsDesc") }}</p>
+            <h2>{{ 'Workspace Runtime & Call Logs' }}</h2>
+            <p>Shows only MCP requests and command output scoped to this project.</p>
           </div>
         </div>
         <div class="ui-actions">
           <BaseButton variant="secondary" size="sm" @click="openAudit">
-            <ClipboardList :size="13" /> {{ t("workspace.diagnostics.viewAudit") }}
+            <ClipboardList :size="13" /> View Tool Audit
           </BaseButton>
           <BaseButton variant="ghost" size="sm" :busy="logsBusy" @click="loadLogs">
-            <RefreshCw v-if="!logsBusy" :size="13" /> {{ t("workspace.diagnostics.refreshLogs") }}
+            <RefreshCw v-if="!logsBusy" :size="13" /> Refresh Logs
           </BaseButton>
         </div>
       </div>
 
-      <p v-if="error" class="ui-danger mb-4 text-xs" role="alert">{{ t("workspace.diagnostics.readLogsError", { error }) }}</p>
+      <p v-if="error" class="ui-danger mb-4 text-xs" role="alert">{{ `Failed to read logs: ${error}. Click Refresh to retry.` }}</p>
 
       <div class="overflow-hidden rounded-[20px] border border-white/10 bg-[var(--ui-log-bg)] shadow-inner">
         <div class="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-[11px] text-slate-400">
@@ -68,7 +67,7 @@ onMounted(() => {
             <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
             <span class="ml-2 font-mono">mcp-workspace-logs</span>
           </div>
-          <span class="font-mono">{{ t("workspace.diagnostics.logFileCount", { n: logs.length }) }}</span>
+          <span class="font-mono">{{ `${logs.length} log files` }}</span>
         </div>
 
         <div class="min-h-[340px] max-h-[58dvh] space-y-4 overflow-auto p-4 font-mono text-xs leading-5 text-[var(--ui-log-text)]">
@@ -76,7 +75,7 @@ onMounted(() => {
             <div class="inline-block rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">{{ chunk.name }}</div>
             <pre class="whitespace-pre-wrap break-words pl-1 text-[11.5px] leading-relaxed opacity-90">{{ chunk.content }}</pre>
           </div>
-          <p v-if="!logsBusy && !error && logs.length === 0" class="py-10 text-center text-slate-400">{{ t("workspace.diagnostics.noLogs") }}</p>
+          <p v-if="!logsBusy && !error && logs.length === 0" class="py-10 text-center text-slate-400">No logs recorded for this workspace yet</p>
         </div>
       </div>
     </GlassCard>

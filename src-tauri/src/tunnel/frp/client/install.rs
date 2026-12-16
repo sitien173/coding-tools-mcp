@@ -12,7 +12,7 @@ pub fn resolve_frpc() -> AppResult<PathBuf> {
         .or_else(|| cached_frpc_path().filter(|path| path.is_file()))
         .ok_or_else(|| {
             AppError::Message(
-                "未找到 frpc。连接隧道时将尝试自动下载；也可自行安装 frp 客户端。".into(),
+                "frpc not found. Connecting the tunnel will attempt auto-download, or install the frp client manually.".into(),
             )
         })
 }
@@ -66,7 +66,8 @@ pub(crate) async fn download_frpc_to_cache() -> AppResult<PathBuf> {
     let cache_dir = platform().app_config_dir()?.join("bin").join("downloads");
     std::fs::create_dir_all(&cache_dir)?;
     let archive_path = cache_dir.join(&archive_name);
-    let dest = cached_frpc_path().ok_or_else(|| AppError::Message("无法解析缓存目录。".into()))?;
+    let dest = cached_frpc_path()
+        .ok_or_else(|| AppError::Message("Unable to resolve cache directory.".into()))?;
 
     if !archive_path.is_file() {
         crate::tunnel::download::download_release_asset_to_file(
@@ -93,25 +94,25 @@ pub(crate) async fn download_frpc_to_cache() -> AppResult<PathBuf> {
         }
     })
     .await
-    .map_err(|err| AppError::Message(format!("解压 frpc 任务异常中断: {err}")))??;
+    .map_err(|err| AppError::Message(format!("frpc extraction task interrupted: {err}")))??;
 
     set_executable_permissions(&dest, "frpc")?;
 
     if dest.is_file() {
         Ok(dest)
     } else {
-        Err(AppError::Message("frpc 自动安装失败。".into()))
+        Err(AppError::Message("frpc auto-install failed.".into()))
     }
 }
 
 fn extract_frpc_from_zip(archive_path: &Path, dest: &Path, binary_suffix: &str) -> AppResult<()> {
     let file = std::fs::File::open(archive_path)?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|err| AppError::Message(format!("解压 frpc 安装包失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to extract frpc archive: {err}")))?;
     for i in 0..archive.len() {
         let mut entry = archive
             .by_index(i)
-            .map_err(|err| AppError::Message(format!("读取 frpc 安装包失败: {err}")))?;
+            .map_err(|err| AppError::Message(format!("Failed to read frpc archive: {err}")))?;
         let name = entry.name().replace('\\', "/");
         if name.ends_with(binary_suffix) || name.ends_with("frpc") || name.ends_with("frpc.exe") {
             let mut out = std::fs::File::create(dest)?;
@@ -120,7 +121,7 @@ fn extract_frpc_from_zip(archive_path: &Path, dest: &Path, binary_suffix: &str) 
         }
     }
     Err(AppError::Message(
-        "frpc 安装包中未找到 frpc 可执行文件。".into(),
+        "frpc executable not found in frpc archive.".into(),
     ))
 }
 
@@ -163,6 +164,8 @@ fn frp_release_asset() -> AppResult<(String, &'static str)> {
         all(target_os = "macos", target_arch = "aarch64"),
     )))]
     {
-        Err(AppError::Message("当前平台暂不支持自动下载 frpc。".into()))
+        Err(AppError::Message(
+            "Auto-downloading frpc is not supported on this platform.".into(),
+        ))
     }
 }

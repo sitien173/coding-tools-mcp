@@ -16,7 +16,6 @@ import StatusPill from "$src/components/ui/StatusPill.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import type { UpstreamExposeMode, UpstreamServerOverviewDto } from "$lib/api/upstream-mcp";
 import { transportLabel, upstreamStatusForPill } from "$lib/upstream-mcp/use-upstream-mcp";
-import { t } from "$lib/i18n";
 
 defineProps<{
   servers: UpstreamServerOverviewDto[];
@@ -39,8 +38,8 @@ const emit = defineEmits<{
 }>();
 
 const MODE_OPTIONS = computed(() => [
-  { value: "direct", label: t("upstream.list.modeDirect") },
-  { value: "proxy", label: t("upstream.list.modeProxy") },
+  { value: "direct", label: "Direct" },
+  { value: "proxy", label: "Proxy" },
 ]);
 
 function targetSummary(item: UpstreamServerOverviewDto): string {
@@ -61,21 +60,21 @@ function secretCount(item: UpstreamServerOverviewDto): number {
 <template>
   <GlassCard v-if="!servers.length">
     <EmptyState
-      :title="t('upstream.list.emptyTitle')"
-      :description="t('upstream.list.emptyDesc')"
+      title="No upstream MCP servers mounted yet"
+      description="Aggregate local Stdio or remote HTTP / SSE MCP servers into Coding Tools MCP so AI clients only need a single entry point."
     >
       <template #icon>
         <PlugZap :size="24" />
       </template>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
         <BaseButton variant="primary" size="sm" @click="emit('open-import', 'scan')">
-          {{ t("upstream.list.scanClients") }}
+          Scan Local Clients
         </BaseButton>
         <BaseButton variant="secondary" size="sm" @click="emit('open-import', 'json')">
-          {{ t("upstream.list.pasteJson") }}
+          Paste mcpServers JSON
         </BaseButton>
         <BaseButton variant="ghost" size="sm" @click="emit('create')">
-          {{ t("upstream.list.addManual") }}
+          Add Manually
         </BaseButton>
       </div>
     </EmptyState>
@@ -99,7 +98,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               <span
                 v-if="advanced"
                 class="rounded-md bg-[var(--ui-accent-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--ui-accent)]"
-                :title="t('upstream.list.aliasTitle')"
+                title="Tool name prefix alias"
               >
                 {{ item.config.alias }}
               </span>
@@ -123,7 +122,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
                 v-if="secretCount(item) > 0"
                 class="rounded-full bg-[var(--ui-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--ui-text-muted)]"
               >
-                {{ t("upstream.list.secretCount", { count: secretCount(item) }) }}
+                {{ `${secretCount(item)} encrypted credential(s)` }}
               </span>
             </div>
 
@@ -141,7 +140,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               :items="MODE_OPTIONS"
               :model-value="item.config.exposeMode"
               :disabled="busyServerId === item.config.id"
-              :aria-label="t('upstream.list.switchModeAria')"
+              aria-label="Switch exposure mode"
               @update:model-value="emit('switch-mode', item, $event as UpstreamExposeMode)"
             />
             <ToggleSwitch
@@ -171,36 +170,36 @@ function secretCount(item: UpstreamServerOverviewDto): number {
           class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius-control)] border border-[var(--ui-warning)]/30 bg-[var(--ui-warning-soft)] px-3 py-2 text-xs text-[var(--ui-warning)]"
         >
           <span>
-            {{ t("upstream.list.overThresholdBefore", { count: item.enabledToolCount, threshold: directWarningThreshold }) }}<code class="font-mono">{{ item.config.alias }}__mcp</code>{{ t("upstream.list.overThresholdAfter") }}
+            {{ `This server exposes ${item.enabledToolCount} direct tools (exceeding threshold ${directWarningThreshold}). Consider switching to Proxy mode (auto-generates dedicated facade ` }}<code class="font-mono">{{ item.config.alias }}__mcp</code>) and pinning only high-frequency tools.
           </span>
           <BaseButton
             variant="secondary"
             size="sm"
             @click="emit('switch-mode', item, 'proxy')"
           >
-            {{ t("upstream.list.switchToProxy") }}
+            Switch to Proxy
           </BaseButton>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-3">
           <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ui-text-secondary)]">
             <span v-if="item.runtime.syncedAtMs">
-              {{ t("upstream.list.toolsPrefix") }}
+              Tools:
               <strong class="font-mono text-[var(--ui-text)]">
                 {{ item.enabledToolCount }} / {{ item.totalToolCount }}
               </strong>
-              {{ t("upstream.list.toolsEnabled") }}
+              enabled
               <span v-if="advanced && item.config.exposeMode === 'direct'" class="text-[var(--ui-text-muted)]">
-                {{ t("upstream.list.parenOpen") }}{{ t("upstream.list.directPrefixLabel") }}<code class="font-mono">{{ item.config.alias }}__*</code>{{ t("upstream.list.parenClose") }}
+                ({{ 'prefix ' }}<code class="font-mono">{{ item.config.alias }}__*</code>)
               </span>
               <span v-else-if="advanced" class="text-[var(--ui-text-muted)]">
-                {{ t("upstream.list.parenOpen") }}<template v-if="item.pinnedDirectToolCount > 0"><strong class="font-mono text-[var(--ui-accent)]">{{ item.pinnedDirectToolCount }}</strong>{{ t("upstream.list.proxyPinnedUnit") }}</template>{{ t("upstream.list.proxyViaBefore") }}<code class="font-mono">{{ item.facadeToolName ?? "mcp_upstream_*" }}</code>{{ t("upstream.list.proxyViaAfter") }}{{ t("upstream.list.parenClose") }}
+                (<template v-if="item.pinnedDirectToolCount > 0"><strong class="font-mono text-[var(--ui-accent)]">{{ item.pinnedDirectToolCount }}</strong>{{ ' pinned direct + others ' }}</template>{{ 'via ' }}<code class="font-mono">{{ item.facadeToolName ?? "mcp_upstream_*" }}</code>{{ ' on demand' }})
               </span>
             </span>
             <span v-else class="text-[var(--ui-text-muted)]">
-              {{ t("upstream.list.notSynced") }}
+              {{ 'Tool list not synced yet; click "Test & Sync" on the right to fetch' }}
               <template v-if="advanced && item.facadeToolName">
-                · {{ t("upstream.list.facadeLabel") }} <code class="font-mono">{{ item.facadeToolName }}</code>
+                · Facade <code class="font-mono">{{ item.facadeToolName }}</code>
               </template>
             </span>
           </div>
@@ -214,7 +213,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('test-sync', item)"
             >
               <RefreshCw v-if="testingServerId !== item.config.id" :size="13" />
-              {{ t("upstream.list.testSync") }}
+              {{ 'Test & Sync' }}
             </BaseButton>
             <BaseButton
               variant="secondary"
@@ -223,7 +222,7 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('open-tools', item)"
             >
               <SlidersHorizontal :size="13" />
-              {{ t("upstream.list.filterTools") }}
+              Tool Filter
             </BaseButton>
             <BaseButton
               variant="ghost"
@@ -231,13 +230,13 @@ function secretCount(item: UpstreamServerOverviewDto): number {
               @click="emit('edit', item)"
             >
               <Pencil :size="13" />
-              {{ t("common.edit") }}
+              Edit
             </BaseButton>
             <BaseButton
               variant="ghost"
               size="sm"
               :disabled="busyServerId === item.config.id"
-              :title="t('upstream.list.removeTitle')"
+              title="Remove upstream MCP"
               @click="emit('delete', item)"
             >
               <Trash2 :size="13" class="text-[var(--ui-danger)]" />

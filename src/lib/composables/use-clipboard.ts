@@ -1,6 +1,5 @@
 import { onBeforeUnmount, ref } from "vue";
 import { showToast } from "$lib/stores/toast";
-import { t } from "../i18n";
 
 const DEFAULT_COPIED_RESET_MS = 1600;
 
@@ -27,12 +26,12 @@ export function useClipboard(defaultDurationMs = DEFAULT_COPIED_RESET_MS) {
         resetTimer = undefined;
       }, options.durationMs ?? defaultDurationMs);
       if (options.label && !options.silentSuccess) {
-        showToast(t("clipboard.copiedWithLabel", { label: options.label }), { kind: "success", duration: 2200 });
+        showToast(`Copied ${options.label}`, { kind: "success", duration: 2200 });
       }
       return true;
     } catch (error) {
       showToast(String(error), {
-        title: options.label ? t("clipboard.copyFailedWithLabel", { label: options.label }) : t("clipboard.copyFailed"),
+        title: options.label ? `Failed to copy ${options.label}` : "Copy failed",
         kind: "error",
       });
       return false;

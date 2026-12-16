@@ -156,24 +156,24 @@ fn default_cwd_is_used_by_file_and_native_exec_tools() {
 
 #[test]
 fn git_log_root_does_not_pass_empty_pathspec() {
-    let temp = tempfile::tempdir().expect("创建临时目录");
+    let temp = tempfile::tempdir().expect("create temp dir");
     let workspace = temp.path().join("repo");
-    fs::create_dir_all(&workspace).expect("创建仓库目录");
-    fs::write(workspace.join("README.md"), "初始内容\n").expect("写入文件");
+    fs::create_dir_all(&workspace).expect("create repo dir");
+    fs::write(workspace.join("README.md"), "initial content\n").expect("write file");
 
     for args in [
         vec!["init", "-q"],
         vec!["config", "user.email", "test@example.com"],
-        vec!["config", "user.name", "测试用户"],
+        vec!["config", "user.name", "Test User"],
         vec!["add", "README.md"],
-        vec!["commit", "-q", "-m", "初始化"],
+        vec!["commit", "-q", "-m", "initial commit"],
     ] {
         let output = Command::new("git")
             .current_dir(&workspace)
             .args(args)
             .output()
-            .expect("执行 git");
-        assert!(output.status.success(), "git 命令失败: {:?}", output);
+            .expect("run git");
+        assert!(output.status.success(), "git command failed: {:?}", output);
     }
 
     let ctx = ctx_for(&workspace);

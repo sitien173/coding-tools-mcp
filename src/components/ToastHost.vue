@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "@lucide/vue";
 import { dismissToast, toasts } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 
 function iconFor(kind: string) {
   if (kind === "success") return CheckCircle2;
@@ -43,7 +42,7 @@ function iconFor(kind: string) {
           <button
             type="button"
             class="ui-icon-button -mr-1 -mt-0.5 h-7 w-7"
-            :aria-label="toast.title ? t('toast.closeWithTitle', { title: toast.title }) : t('toast.closeNotification')"
+            :aria-label="toast.title ? `Close: ${toast.title}` : 'Close notification'"
             @click="dismissToast(toast.id)"
           >
             <X :size="13" />

@@ -20,9 +20,6 @@ import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isActionableHealthFailure } from "$lib/ui-model";
 import { isValidPort } from "$lib/validators";
-import { t } from "../i18n";
-import { en } from "../../locales/en";
-import { zhCN } from "../../locales/zh-CN";
 
 const GATEWAY_CONFIG_KEYS: ReadonlyArray<keyof GlobalGatewayConfigDto> = [
   "enabled",
@@ -54,7 +51,7 @@ const TUNNEL_CONFIG_KEYS: ReadonlyArray<keyof GlobalGatewayConfigDto> = [
 ];
 
 const TUNNEL_OPTIONS = [
-  { value: "none", get label() { return t("settings.gateway.tunnelOptionNone"); } },
+  { value: "none", get label() { return "Local / External Reverse Proxy Only"; } },
   { value: "frp", label: "FRP" },
   { value: "cloudflare", label: "Cloudflare Quick Tunnel" },
 ];
@@ -104,27 +101,24 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
   const mcpState = computed(() => status.value?.state ?? "unknown");
   const mcpDetail = computed(() => {
     if (running.value) {
-      return t("settings.gateway.mcpSessionsSummary", {
-        sessions: status.value?.sessionCount ?? 0,
-        workspaces: status.value?.workspaceCount ?? 0,
-      });
+      return `${status.value?.sessionCount ?? 0} sessions · ${status.value?.workspaceCount ?? 0} workspaces`;
     }
-    if (status.value?.state === "stopped") return t("settings.gateway.mcpStoppedDetail");
-    return t("settings.gateway.mcpUnknownDetail");
+    if (status.value?.state === "stopped") return "Local service is currently stopped";
+    return "Local service status unknown";
   });
   const tunnelState = computed(() => (config.enabled ? (gatewayStatus.value?.state ?? "unknown") : "stopped"));
-  const tunnelLabel = computed(() => (!config.enabled ? t("settings.gateway.tunnelDisabledLabel") : undefined));
+  const tunnelLabel = computed(() => (!config.enabled ? "Disabled" : undefined));
   const tunnelDetail = computed(() => {
-    if (!config.enabled) return t("settings.gateway.tunnelDisabledDetail");
-    return gatewayStatus.value?.detail || t("settings.gateway.tunnelUnknownDetail");
+    if (!config.enabled) return "Public endpoint is disabled; local MCP still runs independently";
+    return gatewayStatus.value?.detail || "Public tunnel status unknown";
   });
   const localEndpoint = computed(
     () => status.value?.localEndpoint || gatewayStatus.value?.localUrl || `http://127.0.0.1:${config.localPort}/mcp`,
   );
   const publicBaseUrl = computed(() => (gatewayStatus.value?.publicUrl || config.publicUrl).trim());
   const publicEndpoint = computed(() => {
-    if (!config.enabled) return t("settings.gateway.publicEndpointDisabled");
-    if (!publicBaseUrl.value) return t("settings.gateway.publicEndpointUnconfigured");
+    if (!config.enabled) return "Public connection disabled";
+    if (!publicBaseUrl.value) return "Not configured";
     return `${publicBaseUrl.value.replace(/\/$/, "")}/mcp`;
   });
   const publicEndpointAvailable = computed(() => config.enabled && !!publicBaseUrl.value);
@@ -133,19 +127,18 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
     if (healthCheckFailed.value) return "failed";
     const entry = health.value.find(
       (item) =>
-        item.label === zhCN["settings.gateway.publicHealthLabel"] ||
-        item.label === en["settings.gateway.publicHealthLabel"],
+        item.label === "Global MCP Public Endpoint",
     );
     return entry ? (entry.ok ? "passed" : "failed") : "unchecked";
   });
   const healthFailedCount = computed(() => health.value.filter(isActionableHealthFailure).length);
   const healthSummary = computed(() => {
-    if (checking.value) return t("settings.gateway.healthChecking");
-    if (healthCheckFailed.value) return t("settings.gateway.healthFailed");
-    if (!health.value.length) return t("settings.gateway.healthEmpty");
+    if (checking.value) return "Checking";
+    if (healthCheckFailed.value) return "Check Failed";
+    if (!health.value.length) return "No Results";
     return healthFailedCount.value > 0
-      ? t("settings.gateway.healthFailedCount", { n: healthFailedCount.value })
-      : t("settings.gateway.healthAllPassed", { count: health.value.length });
+      ? `${healthFailedCount.value} failed`
+      : `${health.value.length}/${health.value.length} healthy`;
   });
   const healthSummaryStatus = computed(() => {
     if (checking.value) return "checking";
@@ -154,11 +147,11 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
     return "unknown";
   });
   const lastCheckedLabel = computed(() => {
-    if (!lastCheckedAt.value) return t("settings.gateway.notCheckedYet");
-    return t("settings.gateway.lastCheckedAt", { time: formatTimeOnly(lastCheckedAt.value) });
+    if (!lastCheckedAt.value) return "Not checked yet";
+    return `Last checked ${formatTimeOnly(lastCheckedAt.value)}`;
   });
   const frpOptions = computed(() => [
-    { value: "", label: t("settings.gateway.frpManualOption") },
+    { value: "", label: "Enter manually" },
     ...frpProfiles.value.map((item) => ({
       value: item.id,
       label: `${item.name} · ${item.server}:${item.serverPort}`,
@@ -220,7 +213,7 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
 
   function normalizePort(value: number): number {
     const port = Number(value);
-    if (!isValidPort(port)) throw new Error(t("settings.gateway.invalidPort", { port: value }));
+    if (!isValidPort(port)) throw new Error(`Invalid port: ${value}`);
     return port;
   }
 
@@ -299,13 +292,13 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
         gatewayStatus.value = nextGateway;
       }
       if (changed.localPort && changed.tunnel) {
-        showToast(t("settings.gateway.savedPortAndTunnel"), { kind: "success", duration: 6000 });
+        showToast("Connection settings saved; running MCP port and public tunnel reloaded automatically.", { kind: "success", duration: 6000 });
       } else if (changed.localPort) {
-        showToast(t("settings.gateway.savedPort"), { kind: "success", duration: 5000 });
+        showToast("MCP port saved; running local listener reloaded gracefully.", { kind: "success", duration: 5000 });
       } else if (changed.tunnel) {
-        showToast(t("settings.gateway.savedTunnel"), { kind: "success", duration: 5000 });
+        showToast("Public tunnel settings saved and applied automatically.", { kind: "success", duration: 5000 });
       } else {
-        showToast(t("settings.gateway.savedHot"), { kind: "success" });
+        showToast("Connection settings saved and hot-reloaded.", { kind: "success" });
       }
       return true;
     } catch (e) {
@@ -324,9 +317,9 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       applyRuntimeStatus(nextStatus);
       gatewayStatus.value = nextGateway;
       await checkHealth(false);
-      showToast(t("settings.gateway.startedToast"), { kind: "success" });
+      showToast("Global MCP started", { kind: "success" });
     } catch (err) {
-      showToast(String(err), { title: t("settings.gateway.startFailedTitle"), kind: "error" });
+      showToast(String(err), { title: "Start failed", kind: "error" });
     } finally {
       busy.value = false;
     }
@@ -345,9 +338,9 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       healthCheckFailed.value = false;
       lastCheckedAt.value = null;
       options.onRecordHealth([]);
-      showToast(t("settings.gateway.stoppedToast"), { kind: "info" });
+      showToast("Global MCP stopped", { kind: "info" });
     } catch (err) {
-      showToast(String(err), { title: t("settings.gateway.stopFailedTitle"), kind: "error" });
+      showToast(String(err), { title: "Stop failed", kind: "error" });
     } finally {
       busy.value = false;
     }
@@ -366,10 +359,10 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
       const nextStatus = await getGlobalMcpOverview();
       applyRuntimeStatus(nextStatus);
       await checkHealth(false);
-      showToast(t("settings.gateway.cfRestartedToast"), { kind: "success" });
+      showToast("Cloudflare Tunnel reconnected with a new public URL.", { kind: "success" });
     } catch (err) {
       tunnelActionError.value = String(err);
-      showToast(String(err), { title: t("settings.gateway.cfRestartFailedTitle"), kind: "error" });
+      showToast(String(err), { title: "Cloudflare Tunnel restart failed", kind: "error" });
       try {
         gatewayStatus.value = await getGlobalGatewayStatus();
       } catch (statusErr) {
@@ -412,7 +405,7 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
   async function copyEndpoint(kind: "local" | "public") {
     const value = kind === "local" ? localEndpoint.value : publicEndpoint.value;
     if ((kind === "public" && (!publicEndpointAvailable.value || !publicBaseUrl.value)) || !value) return;
-    const label = kind === "local" ? t("settings.gateway.localEndpointLabel") : t("settings.gateway.publicEndpointLabel");
+    const label = kind === "local" ? "local endpoint" : "public endpoint";
     await copyText(value, { key: kind, label, durationMs: 1800 });
   }
 
@@ -422,7 +415,7 @@ export function useGatewaySettings(options: UseGatewaySettingsOptions) {
     }
   });
 
-  useUnsavedChanges(() => t("settings.gateway.unsavedLabel"), dirty, saveConfig);
+  useUnsavedChanges(() => "MCP Endpoints & Public Connection", dirty, saveConfig);
 
   onMounted(() => {
     void refresh(true);

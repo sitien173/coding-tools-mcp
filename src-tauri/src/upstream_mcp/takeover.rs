@@ -43,13 +43,13 @@ fn local_harness_plan(
 ) -> Result<(LocalHarnessPlan, Vec<u8>, PathBuf), String> {
     use sha2::{Digest, Sha256};
     let (label, path) = resolve_client_config_path(home, client_id)
-        .ok_or_else(|| "不支持的 AI 客户端".to_string())?;
+        .ok_or_else(|| "Unsupported AI client".to_string())?;
     if !path.is_file() {
-        return Err("尚未找到客户端配置文件".into());
+        return Err("Client config file not found".into());
     }
     let metadata = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
     if metadata.len() > 8 * 1024 * 1024 {
-        return Err("配置文件超过自动配置大小上限，请手动接入".into());
+        return Err("Config file exceeds auto-configuration size limit; configure manually".into());
     }
     let raw = fs::read(&path).map_err(|e| e.to_string())?;
     let content = std::str::from_utf8(&raw).map_err(|e| e.to_string())?;
@@ -60,7 +60,7 @@ fn local_harness_plan(
     let (mode, mut warning) =
         resolve_client_connect_mode(client_id, TakeoverConnectMode::Auto, settings);
     if metadata.file_type().is_symlink() {
-        warning = Some("配置文件为符号链接，请手动接入以保留原有链接。".into());
+        warning = Some("Config file is a symlink; configure manually to preserve the link.".into());
     }
     let already_configured = find_existing_self_key(
         client_id,
@@ -70,12 +70,15 @@ fn local_harness_plan(
     .is_some();
     // Refuse ambiguous reserved names instead of replacing another server.
     if !already_configured && content.contains(DEFAULT_INJECTED_SERVER_KEY) {
-        warning = Some("已有同名或相似配置，请先手动检查，避免覆盖现有服务。".into());
+        warning = Some(
+            "A matching or similar entry already exists; inspect manually to avoid overwriting."
+                .into(),
+        );
     }
     if client_id == "codex" {
         match content.parse::<toml::Table>() {
             Ok(table) if table.get("mcp_servers").is_none_or(toml::Value::is_table) => {}
-            _ => warning = Some("TOML 配置无法安全解析，请手动接入。".into()),
+            _ => warning = Some("Unable to safely parse TOML config; configure manually.".into()),
         }
     } else {
         match serde_json::from_str::<Value>(content) {
@@ -84,7 +87,7 @@ fn local_harness_plan(
                     && value
                         .get(json_container_key(client_id))
                         .is_none_or(Value::is_object) => {}
-            _ => warning = Some("配置文件无法安全解析，请使用手动接入。".into()),
+            _ => warning = Some("Unable to safely parse config file; configure manually.".into()),
         }
     }
     let entry_preview = format_entry_preview(
@@ -144,10 +147,10 @@ pub fn configure_local_harness(
 ) -> Result<HarnessTakeoverAppliedDto, String> {
     let (plan, original, path) = local_harness_plan(home, client_id, settings, stdio_bin)?;
     if plan.revision != expected_revision {
-        return Err("配置或连接方式已变化，请重新检测并确认。".into());
+        return Err("Configuration or connection mode changed; re-detect and confirm.".into());
     }
     if plan.already_configured {
-        return Err("该客户端已有 Coding Tools MCP 配置，无需重复添加。".into());
+        return Err("This client already has Coding Tools MCP configured.".into());
     }
     if let Some(warning) = plan.warning {
         return Err(warning);
@@ -165,7 +168,7 @@ pub fn configure_local_harness(
         // Append only; preserve all existing bytes and comments.
         let next = format!("{}\n\n{}\n", raw, plan.entry_preview);
         next.parse::<toml::Table>()
-            .map_err(|_| "无法安全追加 MCP 配置，请手动接入。".to_string())?;
+            .map_err(|_| "Unable to safely append MCP config; configure manually.".to_string())?;
         next
     } else {
         rewrite_json_client_config(JsonRewriteSpec {
@@ -180,7 +183,7 @@ pub fn configure_local_harness(
         })?
     };
     if fs::read(&path).map_err(|e| e.to_string())? != original {
-        return Err("配置文件已被其他程序修改，请重新检测。".into());
+        return Err("Config file was modified by another program; re-detect.".into());
     }
     let record = create_backup_snapshot(TakeoverBackupInput {
         backup_dir,
@@ -195,7 +198,7 @@ pub fn configure_local_harness(
     })
     .map_err(|e| e.to_string())?;
     if fs::read(&path).map_err(|e| e.to_string())? != original {
-        return Err("配置文件已变化，未写入新配置。".into());
+        return Err("Config file changed; new config was not written.".into());
     }
     atomic_write_bytes(&path, rewritten.as_bytes()).map_err(|e| e.to_string())?;
     Ok(HarnessTakeoverAppliedDto {
@@ -225,7 +228,7 @@ impl TakeoverConnectMode {
             "http" => Ok(Self::Http),
             "stdio" => Ok(Self::Stdio),
             other => Err(format!(
-                "不支持的接管接入模式 `{other}`（可选 auto / http / stdio）"
+                "Unsupported takeover mode `{other}` (expected auto / http / stdio)"
             )),
         }
     }
@@ -330,7 +333,7 @@ pub fn resolve_client_connect_mode(
                 (
                     ResolvedConnectMode::Stdio,
                     Some(
-                        "当前 Global MCP 为 Bearer 认证且关闭了「本机免授权直连」；建议开启「本机免授权直连」或改用 OAuth，以确保接管后客户端免明文密钥直连。"
+                        "Global MCP uses Bearer auth with Local Unauthenticated Direct Access disabled; enable Local Unauthenticated Direct Access or switch to OAuth so taken-over clients can connect without plaintext secrets."
                             .into(),
                     ),
                 )
@@ -339,12 +342,12 @@ pub fn resolve_client_connect_mode(
         TakeoverConnectMode::Http => {
             let warn = if !local_http_ok {
                 Some(
-                    "本机 HTTP 直连需要开启「服务名与访问控制 → 本机免授权直连」（或设为无认证模式），否则客户端连接 http://127.0.0.1:<port>/mcp 会返回 401。"
+                    "Local HTTP direct connection requires enabling Service Name & Access Control -> Local Unauthenticated Direct Access (or No Auth mode), otherwise clients connecting to http://127.0.0.1:<port>/mcp will receive 401."
                         .into(),
                 )
             } else if source_client == "claude_desktop" {
                 Some(
-                    "Claude Desktop 本地配置文件通常仅支持 Stdio 子进程，建议改用自动或 mcp-stdio 模式。"
+                    "Claude Desktop local config usually only supports Stdio subprocesses; use auto or mcp-stdio mode."
                         .into(),
                 )
             } else {
@@ -355,7 +358,7 @@ pub fn resolve_client_connect_mode(
         TakeoverConnectMode::Stdio => {
             let warn = if !local_stdio_ok {
                 Some(
-                    "Bearer 模式且未开启「本机免授权直连」时，mcp-stdio 不会自动把 Bearer Token 写入外部配置；请开启本机免授权或改用 OAuth。"
+                    "In Bearer mode without Local Unauthenticated Direct Access, mcp-stdio will not write the Bearer token into external config; enable local unauthenticated access or switch to OAuth."
                         .into(),
                 )
             } else {
@@ -444,7 +447,9 @@ pub fn ensure_local_stdio_bridge_ready(settings: &AppSettings) -> Result<PathBuf
             );
             let (token, expires_at) =
                 issue_scoped_access_token(&server_url, &oauth_secret, GEMINI_STDIO_CLIENT_ID)
-                    .map_err(|()| "生成本地 OAuth 桥接凭据失败".to_string())?;
+                    .map_err(|()| {
+                        "Failed to generate local OAuth bridge credentials".to_string()
+                    })?;
             let payload = GeminiStdioAuthFile::new_oauth(endpoint, server_url, token, expires_at);
             write_private_auth_file(&auth_path, &payload)?;
         }
@@ -456,7 +461,7 @@ pub fn ensure_local_stdio_bridge_ready(settings: &AppSettings) -> Result<PathBuf
         }
         "bearer" => {
             return Err(
-                "当前为 Bearer 模式且关闭了本机免授权直连，无法生成无明文密钥的 mcp-stdio 桥接配置"
+                "Cannot generate a secret-free mcp-stdio bridge config in Bearer mode with Local Unauthenticated Direct Access disabled"
                     .into(),
             );
         }
@@ -489,12 +494,12 @@ fn install_bridge_entrypoint_shared(bin_path: &Path, target_exe: &Path) -> AppRe
         const EXDEV: i32 = 18;
         let parent = bin_path
             .parent()
-            .ok_or_else(|| AppError::Message("无效的本地桥接入口路径。".into()))?;
+            .ok_or_else(|| AppError::Message("Invalid local bridge entry path.".into()))?;
         fs::create_dir_all(parent)?;
         if let Ok(meta) = fs::symlink_metadata(bin_path) {
             if meta.is_dir() {
                 return Err(AppError::Message(format!(
-                    "{} 是目录，无法覆盖为桥接入口。",
+                    "{} is a directory and cannot be overwritten as a bridge entry.",
                     bin_path.display()
                 )));
             }
@@ -554,12 +559,14 @@ pub fn apply_harness_takeovers(
             continue;
         }
         let Some((label, target_path)) = resolve_client_config_path(home, client_id) else {
-            errors.push(format!("{client_id}: 不支持自动替换的客户端类型"));
+            errors.push(format!(
+                "{client_id}: client type does not support automatic replacement"
+            ));
             continue;
         };
         if !target_path.is_file() {
             errors.push(format!(
-                "{label}: 配置文件不存在（{}）",
+                "{label}: config file does not exist ({})",
                 target_path.display()
             ));
             continue;
@@ -574,14 +581,14 @@ pub fn apply_harness_takeovers(
         let original_bytes = match fs::read(&target_path) {
             Ok(b) => b,
             Err(err) => {
-                errors.push(format!("{label}: 读取配置文件失败: {err}"));
+                errors.push(format!("{label}: failed to read config file: {err}"));
                 continue;
             }
         };
         let original_text = match String::from_utf8(original_bytes.clone()) {
             Ok(s) => s,
             Err(err) => {
-                errors.push(format!("{label}: 配置文件不是有效 UTF-8: {err}"));
+                errors.push(format!("{label}: config file is not valid UTF-8: {err}"));
                 continue;
             }
         };
@@ -617,7 +624,7 @@ pub fn apply_harness_takeovers(
         let next_content = match rewritten {
             Ok(c) => c,
             Err(err) => {
-                errors.push(format!("{label}: 改写配置失败: {err}"));
+                errors.push(format!("{label}: failed to rewrite config: {err}"));
                 continue;
             }
         };
@@ -635,14 +642,16 @@ pub fn apply_harness_takeovers(
         }) {
             Ok(rec) => rec,
             Err(err) => {
-                errors.push(format!("{label}: 创建备份快照失败（未修改原文件）: {err}"));
+                errors.push(format!(
+                    "{label}: failed to create backup snapshot (original file untouched): {err}"
+                ));
                 continue;
             }
         };
 
         if let Err(err) = atomic_write_bytes(&target_path, next_content.as_bytes()) {
             errors.push(format!(
-                "{label}: 写入新配置失败（备份已保存为 {}）: {err}",
+                "{label}: failed to write new config (backup saved as {}): {err}",
                 record.id
             ));
             continue;
@@ -687,27 +696,40 @@ pub fn restore_takeover_backup_at(
 ) -> Result<HarnessTakeoverBackupRecord, String> {
     let mut records = list_takeover_backups_at(backup_dir);
     let Some(pos) = records.iter().position(|r| r.id == backup_id) else {
-        return Err(format!("未找到备份记录 `{backup_id}`"));
+        return Err(format!("Backup record `{backup_id}` not found"));
     };
     let record = records[pos].clone();
 
     // Verify target path matches an expected supported harness config path for safety.
     let expected_path = resolve_client_config_path(home, &record.source_client)
         .map(|(_, p)| p)
-        .ok_or_else(|| format!("不支持还原的客户端类型 `{}`", record.source_client))?;
+        .ok_or_else(|| {
+            format!(
+                "Client type `{}` does not support restore",
+                record.source_client
+            )
+        })?;
     let target_path = PathBuf::from(&record.target_path);
     if target_path != expected_path {
         return Err(format!(
-            "备份目标路径与预期客户端路径不匹配，已拒绝还原（{}）",
+            "Backup target path does not match expected client path; restore rejected ({})",
             target_path.display()
         ));
     }
 
     let backup_path = backup_dir.join(&record.backup_file);
-    let bytes = fs::read(&backup_path)
-        .map_err(|err| format!("读取备份文件失败（{}）: {err}", backup_path.display()))?;
-    atomic_write_bytes(&target_path, &bytes)
-        .map_err(|err| format!("写回原配置文件失败（{}）: {err}", target_path.display()))?;
+    let bytes = fs::read(&backup_path).map_err(|err| {
+        format!(
+            "Failed to read backup file ({}): {err}",
+            backup_path.display()
+        )
+    })?;
+    atomic_write_bytes(&target_path, &bytes).map_err(|err| {
+        format!(
+            "Failed to write back original config file ({}): {err}",
+            target_path.display()
+        )
+    })?;
 
     records[pos].restored_at_ms = Some(unix_time_ms());
     save_backup_index(backup_dir, &records).map_err(|e| e.to_string())?;
@@ -921,17 +943,19 @@ fn rewrite_json_client_config(spec: JsonRewriteSpec<'_>) -> Result<String, Strin
         endpoint,
         stdio_bin,
     } = spec;
-    let mut root: Value =
-        serde_json::from_str(raw.trim()).map_err(|err| format!("原 JSON 解析失败: {err}"))?;
+    let mut root: Value = serde_json::from_str(raw.trim())
+        .map_err(|err| format!("Failed to parse original JSON: {err}"))?;
     let Some(root_obj) = root.as_object_mut() else {
-        return Err("原配置文件顶层不是 JSON 对象".into());
+        return Err("Top level of original config file is not a JSON object".into());
     };
     let container_key = json_container_key(client_id);
     let container = root_obj
         .entry(container_key.to_string())
         .or_insert_with(|| json!({}));
     let Some(servers_map) = container.as_object_mut() else {
-        return Err(format!("原配置文件的 `{container_key}` 字段不是 JSON 对象"));
+        return Err(format!(
+            "Field `{container_key}` in original config file is not a JSON object"
+        ));
     };
 
     for key in removed_keys {
@@ -947,7 +971,7 @@ fn rewrite_json_client_config(spec: JsonRewriteSpec<'_>) -> Result<String, Strin
     }
 
     let mut out = serde_json::to_string_pretty(&root)
-        .map_err(|err| format!("序列化更新后 JSON 失败: {err}"))?;
+        .map_err(|err| format!("Failed to serialize updated JSON: {err}"))?;
     out.push('\n');
     Ok(out)
 }

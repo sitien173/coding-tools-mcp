@@ -32,12 +32,12 @@ pub(super) async fn wait_for_frpc_ready(
     if child.try_wait().ok().flatten().is_none() {
         let detail = read_log_since(log_path, log_offset);
         let detail = if detail.trim().is_empty() {
-            "尚未收到 frpc 登录或代理建立日志".to_string()
+            "No frpc login or proxy setup log received yet".to_string()
         } else {
             frpc_log_summary_from_text(&detail)
         };
         return Err(AppError::Message(format!(
-            "frpc 启动超时，隧道尚未就绪：{detail}"
+            "frpc startup timed out; tunnel not ready: {detail}"
         )));
     }
     Ok(false)
@@ -47,11 +47,11 @@ fn frpc_exit_error(status: std::process::ExitStatus, log_path: &Path) -> AppErro
     let detail = frpc_log_summary(log_path);
     if detail.is_empty() {
         return AppError::Message(format!(
-            "frpc 退出，状态码 {status}。请检查 FRP 服务器地址、端口、Token 与子域名；\
-             若使用全局 FRP 配置，请在工作区隧道里选择对应配置。"
+            "frpc exited with status {status}. Check the FRP server address, port, token, and subdomain; \
+             if using a global FRP profile, select it in the workspace tunnel settings."
         ));
     }
-    AppError::Message(format!("frpc 退出，状态码 {status}。{detail}"))
+    AppError::Message(format!("frpc exited with status {status}. {detail}"))
 }
 
 fn detect_frpc_log_error_in_text(content: &str) -> Option<AppError> {
@@ -66,7 +66,7 @@ fn detect_frpc_log_error_in_text(content: &str) -> Option<AppError> {
         || lowered.contains("proxy already exists")
     {
         return Some(AppError::Message(format!(
-            "frpc 连接失败：{}",
+            "frpc connection failed: {}",
             frpc_log_summary_from_text(content)
         )));
     }
@@ -84,7 +84,7 @@ fn frpc_log_summary_from_text(content: &str) -> String {
         .lines()
         .map(str::trim)
         .rfind(|line| !line.is_empty())
-        .unwrap_or("请检查 FRP 服务器、端口与 Token")
+        .unwrap_or("Check the FRP server, port, and token")
         .to_string()
 }
 

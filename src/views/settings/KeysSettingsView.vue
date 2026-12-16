@@ -7,16 +7,15 @@ import GlassCard from "../../components/ui/GlassCard.vue";
 import SaveBar from "../../components/ui/SaveBar.vue";
 import SecretField from "../../components/SecretField.vue";
 import { getSharedSecret, regenerateSharedSecret, setSharedSecrets, type SharedSecretKey } from "$lib/api/secrets";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 
 const SHARED_KEYS = computed<Array<{ key: SharedSecretKey; label: string; hint: string }>>(() => [
-  { key: "oauth_client_id", label: "MCP OAuth Client ID", hint: t("settings.keys.oauthClientIdHint") },
-  { key: "bearer_token", label: "MCP Bearer Token", hint: t("settings.keys.bearerTokenHint") },
-  { key: "oauth_client_secret", label: "MCP OAuth Client Secret", hint: t("settings.keys.oauthClientSecretHint") },
-  { key: "oauth_password", label: t("settings.keys.oauthPasswordLabel"), hint: t("settings.keys.oauthPasswordHint") },
-  { key: "oauth_token_secret", label: "MCP Token Secret", hint: t("settings.keys.oauthTokenSecretHint") },
+  { key: "oauth_client_id", label: "MCP OAuth Client ID", hint: "Public OAuth client ID" },
+  { key: "bearer_token", label: "MCP Bearer Token", hint: "Used in Bearer auth mode" },
+  { key: "oauth_client_secret", label: "MCP OAuth Client Secret", hint: "OAuth client secret" },
+  { key: "oauth_password", label: "MCP Auth Passphrase", hint: "Used during initial authorization" },
+  { key: "oauth_token_secret", label: "MCP Token Secret", hint: "OAuth token signing secret" },
 ]);
 
 const secrets = reactive<Partial<Record<SharedSecretKey, string>>>({});
@@ -53,9 +52,9 @@ async function regenerate(key: SharedSecretKey) {
   regenerating.value = key;
   try {
     secrets[key] = await regenerateSharedSecret(key);
-    showToast(t("settings.keys.regeneratedToast"), { kind: "warning", duration: 7000 });
+    showToast("New secret draft generated; the old secret remains valid until you save.", { kind: "warning", duration: 7000 });
   } catch (err) {
-    showToast(String(err), { title: t("settings.keys.regenerateFailed"), kind: "error" });
+    showToast(String(err), { title: "Regeneration failed", kind: "error" });
   } finally {
     regenerating.value = null;
   }
@@ -64,7 +63,7 @@ async function regenerate(key: SharedSecretKey) {
 async function save() {
   if (changedKeys.value.length === 0) {
     saveConfirmOpen.value = false;
-    showToast(t("settings.keys.noChanges"), { kind: "info" });
+    showToast("No secret changes to save.", { kind: "info" });
     return true;
   }
   if (saving.value || !loaded.value) return false;
@@ -75,7 +74,7 @@ async function save() {
     await setSharedSecrets(updates);
     for (const update of updates) originals[update.key] = update.value;
     saveConfirmOpen.value = false;
-    showToast(t("settings.keys.saved"), { kind: "success" });
+    showToast("Shared secrets saved", { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -88,7 +87,7 @@ async function save() {
 }
 
 useUnsavedChanges(
-  () => t("settings.keys.unsavedLabel"),
+  () => "Auth Secrets (clients may need to reconnect after replacement)",
   computed(() => loaded.value && changedKeys.value.length > 0),
   save,
 );
@@ -101,10 +100,10 @@ onMounted(() => {
 <template>
   <div class="ui-stack">
     <GlassCard class="animate-fade-in-up">
-      <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("common.loading") }}</p>
+      <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">Loading…</p>
       <div v-else-if="!loaded" class="ui-banner ui-banner--warning" role="alert">
         <span>{{ error }}</span>
-        <BaseButton variant="secondary" @click="load">{{ t("common.retry") }}</BaseButton>
+        <BaseButton variant="secondary" @click="load">Retry</BaseButton>
       </div>
       <div v-else class="grid gap-5">
         <div v-for="item in SHARED_KEYS" :key="item.key" class="space-y-1.5 py-1">
@@ -112,10 +111,10 @@ onMounted(() => {
           <div class="flex items-center gap-2">
             <SecretField v-model="secrets[item.key]" :disabled="saving" class="min-w-0 flex-1" />
             <BaseButton variant="secondary" size="md" :busy="regenerating === item.key" class="shrink-0" @click="regenerate(item.key)">
-              <RefreshCw v-if="regenerating !== item.key" :size="13" />{{ t("settings.keys.regenerate") }}
+              <RefreshCw v-if="regenerating !== item.key" :size="13" />Regenerate
             </BaseButton>
           </div>
-          <span class="block text-xs leading-4 text-[var(--ui-text-muted)]">{{ t("settings.keys.eyeHint", { hint: item.hint }) }}</span>
+          <span class="block text-xs leading-4 text-[var(--ui-text-muted)]">{{ `${item.hint} · Click the eye icon to reveal or copy` }}</span>
         </div>
         <SaveBar :dirty="changedKeys.length > 0" :busy="saving" :error="error" @save="saveConfirmOpen = true" />
       </div>
@@ -124,10 +123,10 @@ onMounted(() => {
 
   <ConfirmDialog
     :open="saveConfirmOpen"
-    :title="t('settings.keys.confirmTitle')"
-    :message="t('settings.keys.confirmMessage')"
-    :detail="changedKeys.map((item) => item.label).join(t('common.listSeparator'))"
-    :confirm-text="t('settings.keys.confirmButton')"
+    title="Save Global MCP Secrets"
+    message="Replace the current Global MCP auth credentials? Some connected clients may need to re-authenticate or reconnect."
+    :detail="changedKeys.map((item) => item.label).join(', ')"
+    confirm-text="Confirm Save"
     severity="danger"
     :busy="saving"
     @confirm="save"

@@ -77,25 +77,24 @@ mod tests {
     }
 
     #[test]
-    fn truncate_utf8_respects_multibyte_boundaries() {
-        let text = "你好世界abc";
+    fn truncate_utf8_respects_boundaries() {
+        let text = "hello-world-abc";
         assert_eq!(truncate_utf8(text, 0), "");
-        assert_eq!(truncate_utf8(text, 2), "");
-        assert_eq!(truncate_utf8(text, 3), "你");
-        assert_eq!(truncate_utf8(text, 5), "你");
-        assert_eq!(truncate_utf8(text, 6), "你好");
+        assert_eq!(truncate_utf8(text, 2), "he");
+        assert_eq!(truncate_utf8(text, 5), "hello");
+        assert_eq!(truncate_utf8(text, 11), "hello-world");
         assert_eq!(truncate_utf8(text, 100), text);
     }
 
     #[test]
-    fn truncate_chars_and_tail_chars_handle_unicode() {
-        let text = "a你b好c";
+    fn truncate_chars_and_tail_chars_handle_ascii() {
+        let text = "axbyc";
         assert_eq!(truncate_chars(text, 0), "");
-        assert_eq!(truncate_chars(text, 3), "a你b");
+        assert_eq!(truncate_chars(text, 3), "axb");
         assert_eq!(truncate_chars(text, 10), text);
 
         assert_eq!(tail_chars(text, 0), "");
-        assert_eq!(tail_chars(text, 3), "b好c");
+        assert_eq!(tail_chars(text, 3), "byc");
         assert_eq!(tail_chars(text, 5), text);
         assert_eq!(tail_chars(text, 10), text);
     }

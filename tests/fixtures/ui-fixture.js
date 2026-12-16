@@ -1,33 +1,33 @@
 // In-memory test backend only. This entry never ships in the production bundle.
-const initialWorkspaces=[{id:'alpha',name:'开发项目 Alpha',path:'/fixture/projects/alpha',runtime:{tool_profile:'compact',permission_mode:'safe',inherit_global_execution_policy:true,history_recording:true,history_context_sessions:[]}},{id:'beta',name:'很长的项目名称 Beta 与持续迭代的工作区',path:'/fixture/projects/a-very-long-path/beta',runtime:{tool_profile:'compact',permission_mode:'safe',inherit_global_execution_policy:true,history_recording:true,history_context_sessions:[]}}];
+const initialWorkspaces=[{id:'alpha',name:'Dev Project Alpha',path:'/fixture/projects/alpha',runtime:{tool_profile:'compact',permission_mode:'safe',inherit_global_execution_policy:true,history_recording:true,history_context_sessions:[]}},{id:'beta',name:'Very Long Project Name Beta for Continuous Iteration Workspace',path:'/fixture/projects/a-very-long-path/beta',runtime:{tool_profile:'compact',permission_mode:'safe',inherit_global_execution_policy:true,history_recording:true,history_context_sessions:[]}}];
 let workspaces=structuredClone(initialWorkspaces);
 let runtime={authType:'bearer',mcpServerName:'',permissionMode:'safe',allowedCommands:'git,cargo',executablePaths:'',aiInstructions:'',instructionSources:[],skillSources:[],customInstructionPaths:'',customSkillPaths:'',allowLanAccess:false,allowLocalNoauth:true,restoreRuntimeStateOnLaunch:false,migrationNotice:''};
 let proxy={mode:'none',url:''};let gateway={enabled:false,localPort:28765,tunnelType:'none',publicUrl:'',cloudflareMode:'quick',cloudflareHttp2:true,frpProfileId:'',frpServer:'',frpSubdomain:'',frpServerPort:7000,frpTls:false,useProxy:true};let download={githubMirror:'',proxyMode:'system',proxyUrl:''};let failSave=false;let calls=[];let callback=0;
-const history={context_revision:'fixture',history_count:1,sessions:[{number:1,path:'/fixture/history/1.md',title:'开发页面布局',session_key:'fixture-session',created_at:'2026-10-07T00:00:00Z',updated_at:'2026-10-07T01:00:00Z',bytes:100,entry_count:2,latest_focus:'完成导航并准备验收',key_files:['src/router.ts'],snippets:[{turn_id:'1',timestamp:'2026-10-07T01:00:00Z',text:'已完成核心导航，保留旧设置地址兼容。'}]}]};
-const reviews=[{id:'snapshot',scope:'operation',createdAt:1791331200,summary:'导航修改的冻结快照',files:1,additions:10,deletions:3,sessionId:'fixture-session'}];
+const history={context_revision:'fixture',history_count:1,sessions:[{number:1,path:'/fixture/history/1.md',title:'Develop Page Layout',session_key:'fixture-session',created_at:'2026-10-07T00:00:00Z',updated_at:'2026-10-07T01:00:00Z',bytes:100,entry_count:2,latest_focus:'Complete navigation and prepare review',key_files:['src/router.ts'],snippets:[{turn_id:'1',timestamp:'2026-10-07T01:00:00Z',text:'Completed core navigation while keeping legacy settings route compatibility.'}]}]};
+const reviews=[{id:'snapshot',scope:'operation',createdAt:1791331200,summary:'Frozen snapshot of navigation changes',files:1,additions:10,deletions:3,sessionId:'fixture-session'}];
 const output=document.getElementById('fixture-result');
-document.getElementById('fail-save').onclick=()=>{failSave=true;output.textContent='下一次保存将失败';};document.getElementById('empty').onclick=()=>{sessionStorage.setItem('fixture-empty','1');location.reload();};document.getElementById('reset').onclick=()=>{sessionStorage.removeItem('fixture-empty');location.reload();};if(sessionStorage.getItem('fixture-empty'))workspaces=[];
+document.getElementById('fail-save').onclick=()=>{failSave=true;output.textContent='Next save will fail';};document.getElementById('empty').onclick=()=>{sessionStorage.setItem('fixture-empty','1');location.reload();};document.getElementById('reset').onclick=()=>{sessionStorage.removeItem('fixture-empty');location.reload();};if(sessionStorage.getItem('fixture-empty'))workspaces=[];
 const overview=()=>({state:'stopped',localEndpoint:'http://127.0.0.1:28765/mcp',publicEndpoint:'',workspaceCount:workspaces.length,sessionCount:0,registryRevision:1,sessions:[]});
 async function invoke(cmd,args={}){
  calls.push({cmd,args});
  if(cmd.startsWith('plugin:'))return cmd.includes('is_minimized')?false:1;
- if((cmd.startsWith('set_')||cmd.startsWith('save_')||cmd==='update_workspace')&&failSave){failSave=false;throw new Error('测试保存失败：草稿应保留。');}
+ if((cmd.startsWith('set_')||cmd.startsWith('save_')||cmd==='update_workspace')&&failSave){failSave=false;throw new Error('Test save failed: draft should be preserved.');}
  if(cmd==='list_workspaces')return structuredClone(workspaces);
  if(['restore_runtime_state','set_last_workspace'].includes(cmd))return;
  if(['get_runtime_status','get_global_mcp_overview'].includes(cmd))return overview();
  if(cmd==='get_workspace_git_summary')return {available:true,branch:'feat/clean-code-hardening',changedFiles:3,ahead:1,behind:0,lastCommit:'92ed1a3 · feat(frontend): add Hubs page and polish dashboard/incidents UI',subRepositories:[]};
- if(['create_workspace_review_url','create_session_review_url'].includes(cmd)){const scope=cmd.includes('session')?'session':'workspace';const review={id:scope+'-snapshot',scope,createdAt:1791331200,summary:scope==='session'?'会话范围冻结快照':'工作区范围冻结快照',files:1,additions:10,deletions:3,sessionId:scope==='session'?args.sessionId:null};if(!reviews.some(item=>item.id===review.id))reviews.push(review);return {reviewId:review.id,url:'http://fixture.invalid/review/'+review.id};}
+ if(['create_workspace_review_url','create_session_review_url'].includes(cmd)){const scope=cmd.includes('session')?'session':'workspace';const review={id:scope+'-snapshot',scope,createdAt:1791331200,summary:scope==='session'?'Session-scope frozen snapshot':'Workspace-scope frozen snapshot',files:1,additions:10,deletions:3,sessionId:scope==='session'?args.sessionId:null};if(!reviews.some(item=>item.id===review.id))reviews.push(review);return {reviewId:review.id,url:'http://fixture.invalid/review/'+review.id};}
  if(cmd==='issue_workspace_review_url')return 'http://fixture.invalid/review/'+args.reviewId;
- if(cmd==='open_url'){output.textContent='打开冻结快照：'+args.url;return;}
+ if(cmd==='open_url'){output.textContent='Open frozen snapshot: '+args.url;return;}
  if(cmd==='detect_installed_ides')return [];
  if(cmd==='list_workspace_reviews')return structuredClone(reviews);
  if(cmd==='list_history_sessions')return history;
  if(cmd==='get_service_usage_stats')return [{service:'mcp',workspaceId:args.id,estimatedTokens:1200,estimatedInputTokens:800,estimatedOutputTokens:400,estimatedToolCallTokens:600,requestCount:12,toolCallCount:8,errorCount:1,inputBytes:3200,outputBytes:1600}];
- if(cmd==='check_global_gateway_health')return [{label:'本地端点',ok:false,detail:'服务已停止，连接未检查。'}];
+ if(cmd==='check_global_gateway_health')return [{label:'Local Endpoint',ok:false,detail:'Service is stopped; connection Unchecked.'}];
  if(cmd==='get_upstream_mcp_overview')return {enabled:true,alwaysExposeProxyTools:false,builtinToolCount:28,directExposedToolCount:0,proxyMetaToolCount:0,totalExposedToolCount:28,directToolsWarningThreshold:40,servers:[]};
  if(cmd==='list_upstream_mcp_takeover_backups')return [];
  if(cmd==='get_global_gateway_config')return structuredClone(gateway);
- if(cmd==='get_global_gateway_status')return {state:'running',localUrl:'http://127.0.0.1:'+gateway.localPort+'/mcp',publicUrl:gateway.publicUrl||'',detail:'本地 MCP 运行中'};
+ if(cmd==='get_global_gateway_status')return {state:'running',localUrl:'http://127.0.0.1:'+gateway.localPort+'/mcp',publicUrl:gateway.publicUrl||'',detail:'Local MCP running'};
  if(cmd==='get_gemini_local_bridge_status'||cmd==='prepare_gemini_local_bridge')return {command:'coding-tools-mcp mcp-stdio',binaryPath:'/Applications/Coding Tools MCP.app/Contents/MacOS/coding-tools-mcp-desktop',binaryReady:true,authFilePath:'~/.coding-tools-mcp/stdio-auth.json',credentialsReady:true,authType:runtime.authType,endpoint:'http://127.0.0.1:'+gateway.localPort+'/mcp',issue:''};
  if(cmd==='set_global_gateway_config'){gateway=structuredClone(args.config);return;}
  if(cmd==='get_global_runtime_settings')return structuredClone(runtime);
@@ -44,10 +44,10 @@ async function invoke(cmd,args={}){
  if(cmd==='scan_global_agent_context')return {sources:[],detectedInstructionSources:[],detectedSkillSources:[]};
  if(cmd==='scan_agent_context')return {instructions:[],skills:[],detectedInstructionSources:[],detectedSkillSources:[]};
  if(cmd==='get_webview_memory_sample')return {supported:false,webviewMb:0};
- if(cmd==='read_workspace_logs')return [{name:'fixture.log',content:'测试环境连接超时。此日志只用于验证界面。'}];
+ if(cmd==='read_workspace_logs')return [{name:'fixture.log',content:'Test environment connection timed out. This log is for UI verification only.'}];
  if(cmd==='update_workspace'){const next=args.profile??args.workspace;workspaces=workspaces.map(w=>w.id===next.id?next:w);return;}
  if(cmd==='check_app_update')return {currentVersion:'0.3.10',latestVersion:'0.3.10',updateAvailable:false};
- throw new Error('未配置的测试接口：'+cmd);
+ throw new Error('Unconfigured test command: '+cmd);
 }
 window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener:()=>{}};
 window.__TAURI_INTERNALS__={invoke,metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},transformCallback:()=>++callback,unregisterCallback:()=>{},convertFileSrc:path=>path};

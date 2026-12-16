@@ -186,7 +186,7 @@ impl RuntimeSupervisor {
             RuntimePhase::Running => RuntimeStatusDto {
                 state: "running".into(),
                 pid: None,
-                local_message: format!("Global MCP 正在监听 127.0.0.1:{port}"),
+                local_message: format!("Global MCP listening on 127.0.0.1:{port}"),
                 public_message: settings.global_gateway.public_url,
                 local_endpoint,
                 public_endpoint,
@@ -194,16 +194,16 @@ impl RuntimeSupervisor {
             RuntimePhase::Starting => RuntimeStatusDto {
                 state: "starting".into(),
                 pid: None,
-                local_message: format!("正在启动 Global MCP 端口 {port}"),
-                public_message: "等待服务就绪".into(),
+                local_message: format!("Starting Global MCP on port {port}"),
+                public_message: "Waiting for service".into(),
                 local_endpoint,
                 public_endpoint,
             },
             RuntimePhase::Stopping => RuntimeStatusDto {
                 state: "stopping".into(),
                 pid: None,
-                local_message: "正在停止 Global MCP".into(),
-                public_message: "正在停止".into(),
+                local_message: "Stopping Global MCP".into(),
+                public_message: "Stopping".into(),
                 local_endpoint,
                 public_endpoint,
             },
@@ -212,7 +212,7 @@ impl RuntimeSupervisor {
                     .entry
                     .as_ref()
                     .and_then(|entry| entry.error_message.clone())
-                    .unwrap_or_else(|| "Global MCP 运行失败".into());
+                    .unwrap_or_else(|| "Global MCP failed to run".into());
                 RuntimeStatusDto {
                     state: "error".into(),
                     pid: None,
@@ -225,8 +225,8 @@ impl RuntimeSupervisor {
             RuntimePhase::Stopped => RuntimeStatusDto {
                 state: "stopped".into(),
                 pid: None,
-                local_message: "Global MCP 未启动".into(),
-                public_message: "未知".into(),
+                local_message: "Global MCP not started".into(),
+                public_message: "Unknown".into(),
                 local_endpoint,
                 public_endpoint,
             },
@@ -245,7 +245,7 @@ impl RuntimeSupervisor {
             Some(RuntimePhase::Stopping)
         ) {
             return Err(crate::error::AppError::Message(
-                "Global MCP 正在停止，请稍后再试".into(),
+                "Global MCP is stopping; try again shortly".into(),
             ));
         }
 
@@ -303,7 +303,7 @@ impl RuntimeSupervisor {
                 append_profile_log(
                     GLOBAL_RUNTIME_LOG_SCOPE,
                     "stderr.log",
-                    &format!("[start] Global MCP 启动失败：{error}"),
+                    &format!("[start] Global MCP failed to start: {error}"),
                 );
                 self.entry = Some(RuntimeEntry {
                     phase: RuntimePhase::Error,
@@ -337,7 +337,7 @@ impl RuntimeSupervisor {
                 append_profile_log(
                     GLOBAL_RUNTIME_LOG_SCOPE,
                     "stderr.log",
-                    &format!("[refresh] 检查 Global MCP 端口 {port} 失败：{error}"),
+                    &format!("[refresh] Failed to check Global MCP port {port}: {error}"),
                 );
                 return;
             }
@@ -352,7 +352,7 @@ impl RuntimeSupervisor {
             entry.shutdown.take();
             entry.phase = RuntimePhase::Error;
             entry.error_message = Some(format!(
-                "Global MCP 端口 {port} 未能成功监听，请检查端口占用后重试"
+                "Global MCP failed to listen on port {port}; check for port conflicts and retry"
             ));
             entry.started_at = None;
         }

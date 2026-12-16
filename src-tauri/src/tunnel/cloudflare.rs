@@ -32,8 +32,8 @@ pub fn resolve_cloudflared() -> AppResult<PathBuf> {
         .or_else(|| cached_cloudflared_path().filter(|path| path.is_file()))
         .ok_or_else(|| {
             AppError::Message(
-                "未找到 cloudflared。请到「软件管理」安装，或自行安装 Cloudflare Tunnel CLI。\n\
-                 Windows 可执行：winget install Cloudflare.cloudflared"
+                "cloudflared not found. Install it in Software Management or install Cloudflare Tunnel CLI manually.\n\
+                 On Windows, run: winget install Cloudflare.cloudflared"
                     .into(),
             )
         })
@@ -94,7 +94,7 @@ fn cloudflared_release_asset() -> AppResult<&'static str> {
     )))]
     {
         Err(AppError::Message(
-            "当前平台暂不支持自动下载 cloudflared。".into(),
+            "Auto-downloading cloudflared is not supported on this platform.".into(),
         ))
     }
 }
@@ -111,8 +111,8 @@ pub(crate) async fn download_cloudflared_to_cache() -> AppResult<PathBuf> {
     let url = format!(
         "https://github.com/cloudflare/cloudflared/releases/download/{CLOUDFLARED_VERSION}/{asset}"
     );
-    let dest =
-        cached_cloudflared_path().ok_or_else(|| AppError::Message("无法解析缓存目录。".into()))?;
+    let dest = cached_cloudflared_path()
+        .ok_or_else(|| AppError::Message("Unable to resolve cache directory.".into()))?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -134,7 +134,9 @@ pub(crate) async fn download_cloudflared_to_cache() -> AppResult<PathBuf> {
             result
         })
         .await
-        .map_err(|err| AppError::Message(format!("解压 cloudflared 任务异常中断: {err}")))?;
+        .map_err(|err| {
+            AppError::Message(format!("cloudflared extraction task interrupted: {err}"))
+        })?;
         extract_result?;
     } else {
         crate::tunnel::download::download_release_asset_to_file(
@@ -151,7 +153,7 @@ pub(crate) async fn download_cloudflared_to_cache() -> AppResult<PathBuf> {
     if dest.is_file() {
         Ok(dest)
     } else {
-        Err(AppError::Message("cloudflared 自动安装失败。".into()))
+        Err(AppError::Message("cloudflared auto-install failed.".into()))
     }
 }
 
@@ -165,7 +167,7 @@ fn extract_cloudflared_from_tar_gz(archive_path: &Path, dest: &Path) -> AppResul
 #[cfg(not(target_os = "macos"))]
 fn extract_cloudflared_from_tar_gz(_archive_path: &Path, _dest: &Path) -> AppResult<()> {
     Err(AppError::Message(
-        "当前平台的 cloudflared 无需解压。".into(),
+        "cloudflared does not require extraction on this platform.".into(),
     ))
 }
 
@@ -263,7 +265,7 @@ pub async fn spawn_cloudflare_tunnel(
 
     let mut child = cmd
         .spawn()
-        .map_err(|err| AppError::Message(format!("启动 cloudflared 失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to start cloudflared: {err}")))?;
     let pid = child.id();
     if let Some(pid) = pid {
         let _ = write_managed_cloudflared_pid("global-mcp", pid, &cloudflared);
@@ -290,13 +292,13 @@ pub async fn spawn_cloudflare_tunnel(
 
     let ready_result = match time::timeout(READY_TIMEOUT, ready_rx).await {
         Err(_) => Err(AppError::Message(format!(
-            "cloudflared 已启动，但在 {} 秒内没有返回 trycloudflare.com 公网地址。\n\
-             请检查：1) MCP 服务是否已在本机端口 {port} 运行；2) 设置 → 通用 → 网络代理 是否配置为手动代理（如 http://127.0.0.1:7890）；\
-             3) 查看日志 {log_hint}",
+            "cloudflared started, but did not return a trycloudflare.com public URL within {} seconds.\n\
+             Check: 1) MCP service is running on local port {port}; 2) Settings -> General -> Network Proxy if manual proxy is needed (e.g. http://127.0.0.1:7890); \
+             3) Check logs at {log_hint}",
             READY_TIMEOUT.as_secs(),
             log_hint = log_path_for_error.display()
         ))),
-        Ok(Err(_)) => Err(AppError::Message("cloudflared 输出流意外结束。".into())),
+        Ok(Err(_)) => Err(AppError::Message("cloudflared output stream ended unexpectedly.".into())),
         Ok(Ok(ready)) => Ok(ready),
     };
     let ready = match ready_result {
@@ -306,7 +308,7 @@ pub async fn spawn_cloudflare_tunnel(
 
     let Some(public_url) = ready.public_url else {
         let error = AppError::Message(format!(
-            "cloudflared 已启动，但没有解析到 trycloudflare.com 地址。请查看日志：{}",
+            "cloudflared started, but no trycloudflare.com URL was parsed. Check logs: {}",
             log_path_for_error.display()
         ));
         return Err(cleanup_spawned_child(child, pid, error).await);
@@ -325,7 +327,7 @@ async fn cleanup_spawned_child(child: Child, pid: Option<u32>, start_error: AppE
     match stop_result {
         Ok(()) => start_error,
         Err(cleanup_error) => AppError::Message(format!(
-            "{start_error}; 清理 cloudflared 子进程失败：{cleanup_error}"
+            "{start_error}; failed to clean up cloudflared subprocess: {cleanup_error}"
         )),
     }
 }

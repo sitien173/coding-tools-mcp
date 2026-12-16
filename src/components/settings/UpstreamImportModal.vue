@@ -16,7 +16,6 @@ import {
   transportLabel,
   type ImportCandidateSelectionDraft,
 } from "$lib/upstream-mcp/use-upstream-mcp";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{
   open: boolean;
@@ -53,14 +52,14 @@ const emit = defineEmits<{
 }>();
 
 const TAB_ITEMS = computed(() => [
-  { value: "scan", label: t("upstream.import.tabScan") },
-  { value: "json", label: t("upstream.import.tabJson") },
+  { value: "scan", label: "Scan Local Clients" },
+  { value: "json", label: "Paste mcpServers JSON" },
 ]);
 
 const CONNECT_MODE_ITEMS = computed(() => [
-  { value: "auto", label: t("upstream.import.connectAuto") },
-  { value: "http", label: t("upstream.import.connectHttp") },
-  { value: "stdio", label: t("upstream.import.connectStdio") },
+  { value: "auto", label: "Auto Best" },
+  { value: "http", label: "Local HTTP" },
+  { value: "stdio", label: "mcp-stdio Bridge" },
 ]);
 
 const expandedPreviewKey = ref<string | null>(null);
@@ -91,8 +90,8 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
 <template>
   <ModalDialog
     :open="open"
-    :title="t('upstream.import.title')"
-    :description="t('upstream.import.desc')"
+    title="Import Upstream MCP Config"
+    description="Read-only scan of Claude / Cursor / Antigravity / Gemini / Codex / OpenCode local configs, or paste standard mcpServers JSON. Sensitive tokens are automatically stored encrypted."
     :dismissible="!importing"
     @close="emit('close')"
   >
@@ -101,7 +100,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <SegmentedControl
           :items="TAB_ITEMS"
           :model-value="tab"
-          :aria-label="t('upstream.import.tabAria')"
+          aria-label="Select import method"
           @update:model-value="emit('update:tab', $event as 'scan' | 'json')"
         />
         <BaseButton
@@ -112,14 +111,14 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
           @click="emit('rescan')"
         >
           <Radar v-if="!scanning" :size="13" />
-          {{ t("upstream.import.rescan") }}
+          Rescan
         </BaseButton>
       </div>
 
       <div v-if="tab === 'json'" class="space-y-2">
         <TextAreaField
           :model-value="jsonText"
-          :label="t('upstream.import.jsonLabel')"
+          label="Paste mcpServers / servers JSON"
           placeholder='{&#10;  "mcpServers": {&#10;    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] }&#10;  }&#10;}'
           :rows="6"
           @update:model-value="emit('update:jsonText', $event)"
@@ -127,7 +126,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <div class="flex justify-end">
           <BaseButton variant="secondary" size="sm" :busy="parsing" @click="emit('parse-json')">
             <FileJson v-if="!parsing" :size="13" />
-            {{ t("upstream.import.parseJson") }}
+            {{ 'Parse & Preview' }}
           </BaseButton>
         </div>
       </div>
@@ -141,14 +140,14 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
       </div>
 
       <p v-if="tab === 'scan' && scanning" class="py-6 text-center text-xs text-[var(--ui-text-muted)]">
-        {{ t("upstream.import.scanning") }}
+        Scanning local AI client MCP configurations (read-only)…
       </p>
 
       <p
         v-else-if="!candidates.length"
         class="rounded-[var(--ui-radius-control)] border border-dashed border-[var(--ui-line)] py-6 text-center text-xs text-[var(--ui-text-muted)]"
       >
-        {{ tab === 'scan' ? t("upstream.import.emptyScan") : t("upstream.import.emptyJson") }}
+        {{ tab === 'scan' ? 'No importable MCP configs found in standard local client directories. Switch to "Paste mcpServers JSON" to import manually.' : 'Paste JSON above and click "Parse & Preview" to inspect entries.' }}
       </p>
 
       <div v-else class="space-y-2.5">
@@ -186,7 +185,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="inline-flex items-center gap-0.5 rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] text-[var(--ui-accent)]"
                 >
                   <Lock :size="10" />
-                  {{ t("upstream.import.autoEncryptCount", { count: item.secretEnvKeys.length + item.secretHeaderKeys.length + (item.hasBearerToken ? 1 : 0) }) }}
+                  {{ `Auto-encrypt ${item.secretEnvKeys.length + item.secretHeaderKeys.length + (item.hasBearerToken ? 1 : 0)} secret(s)` }}
                 </span>
               </div>
 
@@ -194,7 +193,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                 {{ item.summaryTarget }}
               </p>
               <p v-if="item.sourcePath" class="font-mono text-[10px] text-[var(--ui-text-muted)]">
-                {{ t("upstream.import.sourcePath", { path: item.sourcePath }) }}
+                {{ `Source: ${item.sourcePath}` }}
               </p>
 
               <div
@@ -210,7 +209,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                 class="flex flex-wrap items-center gap-2 pt-1"
               >
                 <label class="flex items-center gap-1.5 text-xs text-[var(--ui-text-secondary)]">
-                  <span>{{ t("upstream.import.aliasLabel") }}</span>
+                  <span>Alias</span>
                   <input
                     type="text"
                     :value="selections[item.candidateId]?.alias ?? item.suggestedAlias"
@@ -223,11 +222,11 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="h-7 rounded-md border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] px-2 text-xs text-[var(--ui-text)] outline-none"
                   @change="setSelectionField(item.candidateId, 'exposeMode', ($event.target as HTMLSelectElement).value as UpstreamExposeMode)"
                 >
-                  <option value="direct">{{ t("upstream.import.modeDirectOption") }}</option>
-                  <option value="proxy">{{ t("upstream.import.modeProxyOption") }}</option>
+                  <option value="direct">Direct (prefix)</option>
+                  <option value="proxy">Lazy Proxy</option>
                 </select>
                 <span v-if="item.alreadyExistsAlias" class="text-[11px] text-[var(--ui-warning)]">
-                  {{ t("upstream.import.aliasExistsHint") }}
+                  Alias already exists; a new alias has been suggested
                 </span>
               </div>
             </div>
@@ -248,8 +247,8 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
         <ToggleSwitch
           :model-value="replaceSourceConfigs"
           :disabled="importing"
-          :label="t('upstream.import.replaceToggleLabel')"
-          :description="t('upstream.import.replaceToggleDesc')"
+          label="Aggregate &amp; replace original client configs (auto-backup, one-click restore)"
+          description="Removes the taken-over legacy MCPs from selected clients (preserving unchecked MCPs and all other config/comments) and writes a unified Coding Tools MCP entry"
           @update:model-value="emit('update:replaceSourceConfigs', $event)"
         />
 
@@ -257,19 +256,19 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-2.5">
             <span class="flex items-center gap-1.5 text-xs font-medium text-[var(--ui-text-secondary)]">
               <ArrowRightLeft :size="13" class="text-[var(--ui-accent)]" />
-              {{ t("upstream.import.replaceConnectMode") }}
+              Replacement connection method
             </span>
             <SegmentedControl
               :items="CONNECT_MODE_ITEMS"
               :model-value="connectMode"
               :disabled="importing"
-              :aria-label="t('upstream.import.replaceConnectModeAria')"
+              aria-label="Select replacement connection method"
               @update:model-value="emit('update:connectMode', $event as TakeoverConnectMode)"
             />
           </div>
 
           <p v-if="loadingTakeoverPreview" class="text-xs text-[var(--ui-text-muted)]">
-            {{ t("upstream.import.loadingPreview") }}
+            Generating preview of original config changes…
           </p>
 
           <div v-else-if="takeoverPreview.length" class="space-y-2">
@@ -283,7 +282,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   <span class="font-semibold text-[var(--ui-text)]">{{ plan.sourceLabel }}</span>
                   <span class="font-mono text-[11px] text-[var(--ui-text-muted)]">{{ plan.displayPath }}</span>
                   <span class="rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ui-accent)]">
-                    {{ plan.effectiveMode === 'http' ? t("upstream.import.effectiveHttp") : t("upstream.import.effectiveStdio") }}
+                    {{ plan.effectiveMode === 'http' ? 'Local HTTP Direct' : 'mcp-stdio Bridge' }}
                   </span>
                 </div>
                 <button
@@ -291,7 +290,7 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
                   class="flex items-center gap-0.5 text-[11px] text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
                   @click="expandedPreviewKey = expandedPreviewKey === plan.sourceClient ? null : plan.sourceClient"
                 >
-                  <span>{{ t("upstream.import.configSnippet") }}</span>
+                  <span>Config snippet</span>
                   <ChevronDown v-if="expandedPreviewKey === plan.sourceClient" :size="12" />
                   <ChevronRight v-else :size="12" />
                 </button>
@@ -299,10 +298,10 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
 
               <div class="mt-1.5 space-y-0.5 font-mono text-[11px]">
                 <div class="text-[var(--ui-danger)]">
-                  {{ t("upstream.import.previewRemoved", { keys: plan.removedKeys.join(', ') }) }}
+                  {{ `- Remove: ${plan.removedKeys.join(', ')}` }}
                 </div>
                 <div class="text-[var(--ui-success)]">
-                  + {{ plan.alreadyHasCodingTools ? t("upstream.import.previewKeepExisting", { key: plan.injectedKey }) : t("upstream.import.previewWriteUnified", { key: plan.injectedKey }) }}
+                  + {{ plan.alreadyHasCodingTools ? `Keep existing entry: ${plan.injectedKey}` : `Write unified entry: ${plan.injectedKey}` }}
                 </div>
               </div>
 
@@ -324,16 +323,16 @@ function setSelectionField<K extends keyof ImportCandidateSelectionDraft>(
       </div>
 
       <div class="flex items-center justify-between gap-2 border-t border-[var(--ui-line)] pt-4">
-        <span class="text-xs text-[var(--ui-text-muted)]">{{ t("upstream.import.selectedCount", { count: selectedCount }) }}</span>
+        <span class="text-xs text-[var(--ui-text-muted)]">{{ `${selectedCount} selected` }}</span>
         <div class="flex items-center gap-2">
-          <BaseButton variant="secondary" :disabled="importing" @click="emit('close')">{{ t("common.cancel") }}</BaseButton>
+          <BaseButton variant="secondary" :disabled="importing" @click="emit('close')">Cancel</BaseButton>
           <BaseButton
             variant="primary"
             :disabled="selectedCount === 0 || hasBlockingPreviewWarning"
             :busy="importing"
             @click="emit('submit-import')"
           >
-            {{ tab === 'scan' && replaceSourceConfigs ? t("upstream.import.submitReplace", { count: selectedCount }) : t("upstream.import.submitImport", { count: selectedCount }) }}
+            {{ tab === 'scan' && replaceSourceConfigs ? `Aggregate & Replace (${selectedCount})` : `Confirm Import (${selectedCount})` }}
           </BaseButton>
         </div>
       </div>

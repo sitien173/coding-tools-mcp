@@ -19,9 +19,9 @@ pub fn parse_mcp_servers_json(
     self_loop: &SelfLoopContext,
 ) -> Result<Vec<ImportedUpstreamCandidate>, String> {
     let parsed: Value =
-        serde_json::from_str(raw.trim()).map_err(|err| format!("JSON 解析失败: {err}"))?;
+        serde_json::from_str(raw.trim()).map_err(|err| format!("Failed to parse JSON: {err}"))?;
     let Some(root_obj) = parsed.as_object() else {
-        return Err("JSON 顶层必须是对象（例如 {\"mcpServers\": { ... }}）".into());
+        return Err("Top-level JSON must be an object (e.g. {\"mcpServers\": { ... }})".into());
     };
 
     let servers_map = root_obj
@@ -58,7 +58,10 @@ pub fn parse_mcp_servers_json(
     }
 
     if out.is_empty() {
-        return Err("未在 JSON 中找到有效的 MCP 服务配置（需包含 command 或 url 字段）".into());
+        return Err(
+            "No valid MCP server configuration found in JSON (must include command or url field)"
+                .into(),
+        );
     }
     Ok(out)
 }

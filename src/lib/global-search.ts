@@ -1,9 +1,6 @@
-import { t } from "./i18n";
-import { en, type MessageKey } from "../locales/en";
-import { zhCN } from "../locales/zh-CN";
 import type { WorkspaceProfile } from "./types";
 
-export type SearchCategory = string;
+export type SearchCategory = "Workspaces" | "Settings" | "Pages & Actions" | string;
 
 interface PrecomputedSearchIndex {
   titleVariants: string[];
@@ -19,10 +16,6 @@ export interface GlobalSearchEntry {
   title: string;
   subtitle: string;
   keywords: string[];
-  keys?: MessageKey[];
-  titleKey?: MessageKey;
-  subtitleKey?: MessageKey;
-  keywordKeys?: MessageKey[];
   badge?: string;
   to?: { path: string; query?: Record<string, string> };
   action?: "add-workspace" | "toggle-theme" | "compact-ui";
@@ -37,31 +30,15 @@ function splitKeywords(raw: string): string[] {
     .filter(Boolean);
 }
 
-function bilingualTexts(key: MessageKey | undefined): string[] {
-  if (!key) return [];
-  return [en[key].toLowerCase(), zhCN[key].toLowerCase()];
-}
-
 function computeSearchIndex(
-  entry: Pick<GlobalSearchEntry, "title" | "subtitle" | "keywords" | "keys" | "titleKey" | "subtitleKey" | "keywordKeys">,
+  entry: Pick<GlobalSearchEntry, "title" | "subtitle" | "keywords">,
 ): PrecomputedSearchIndex {
-  const titleVariants = [...new Set([entry.title.toLowerCase(), ...bilingualTexts(entry.titleKey)])];
-  const subVariants = [...new Set([entry.subtitle.toLowerCase(), ...bilingualTexts(entry.subtitleKey)])];
-
-  const keywordSet = new Set<string>(entry.keywords.map((keyword) => keyword.toLowerCase()));
-  const keywordKeySet = new Set<MessageKey>(entry.keywordKeys ?? []);
-  for (const key of keywordKeySet) {
-    for (const phrase of splitKeywords(en[key])) keywordSet.add(phrase);
-    for (const phrase of splitKeywords(zhCN[key])) keywordSet.add(phrase);
-  }
-
-  const extraKeyTexts: string[] = [];
-  for (const key of entry.keys ?? []) {
-    if (key === entry.titleKey || key === entry.subtitleKey || keywordKeySet.has(key)) continue;
-    extraKeyTexts.push(en[key].toLowerCase(), zhCN[key].toLowerCase());
-  }
-
-  const lowerKeywords = [...keywordSet, ...extraKeyTexts];
+  const titleVariants = [entry.title.toLowerCase()];
+  const subVariants = [entry.subtitle.toLowerCase()];
+  const keywordSet = new Set<string>(
+    entry.keywords.flatMap((keyword) => splitKeywords(keyword)),
+  );
+  const lowerKeywords = [...keywordSet];
   const kwJoined = lowerKeywords.join(" ");
   return {
     titleVariants,
@@ -76,168 +53,140 @@ export interface SettingsNavItem {
   id: string;
   section: "general" | "connection" | "execution" | "tools" | "about";
   panel?: string;
-  labelKey: MessageKey;
-  subtitleKey: MessageKey;
-  keywordsKey: MessageKey;
   readonly label: string;
   readonly subtitle: string;
   keywords: string[];
 }
 
 export interface SettingsNavGroup {
-  groupKey?: MessageKey;
   readonly group: string;
   items: SettingsNavItem[];
 }
 
-function makeSettingsItem(
-  item: Omit<SettingsNavItem, "label" | "subtitle">,
-): SettingsNavItem {
-  return {
-    ...item,
-    get label() {
-      return t(item.labelKey);
-    },
-    get subtitle() {
-      return t(item.subtitleKey);
-    },
-  };
-}
-
-function makeSettingsGroup(groupKey: MessageKey, items: SettingsNavItem[]): SettingsNavGroup {
-  return {
-    groupKey,
-    get group() {
-      return t(groupKey);
-    },
-    items,
-  };
-}
-
 export const SETTINGS_SIDEBAR_GROUPS: SettingsNavGroup[] = [
-  makeSettingsGroup("globalSearch.settingsGroup.connection", [
-    makeSettingsItem({
-      id: "gateway",
-      section: "connection",
-      panel: "gateway",
-      labelKey: "globalSearch.settings.gateway.label",
-      subtitleKey: "globalSearch.settings.gateway.subtitle",
-      keywordsKey: "globalSearch.settings.gateway.keywords",
-      keywords: ["mcp", "gateway", "port", "cloudflare", "health", "endpoint"],
-    }),
-    makeSettingsItem({
-      id: "upstream-mcp",
-      section: "connection",
-      panel: "upstream-mcp",
-      labelKey: "globalSearch.settings.upstreamMcp.label",
-      subtitleKey: "globalSearch.settings.upstreamMcp.subtitle",
-      keywordsKey: "globalSearch.settings.upstreamMcp.keywords",
-      keywords: ["mcp", "hub", "upstream", "proxy", "stdio", "sse", "http", "mcpServers"],
-    }),
-    makeSettingsItem({
-      id: "gemini",
-      section: "connection",
-      panel: "gemini",
-      labelKey: "globalSearch.settings.gemini.label",
-      subtitleKey: "globalSearch.settings.gemini.subtitle",
-      keywordsKey: "globalSearch.settings.gemini.keywords",
-      keywords: ["gemini", "google", "stdio", "local mcp", "bridge", "connected apps", "dcr"],
-    }),
-    makeSettingsItem({
-      id: "auth",
-      section: "connection",
-      panel: "auth",
-      labelKey: "globalSearch.settings.auth.label",
-      subtitleKey: "globalSearch.settings.auth.subtitle",
-      keywordsKey: "globalSearch.settings.auth.keywords",
-      keywords: ["server name", "oauth", "bearer", "noauth", "lan", "127.0.0.1"],
-    }),
-    makeSettingsItem({
-      id: "keys",
-      section: "connection",
-      panel: "keys",
-      labelKey: "globalSearch.settings.keys.label",
-      subtitleKey: "globalSearch.settings.keys.subtitle",
-      keywordsKey: "globalSearch.settings.keys.keywords",
-      keywords: ["key", "secret", "token", "bearer", "client id"],
-    }),
-    makeSettingsItem({
-      id: "frp",
-      section: "connection",
-      panel: "frp",
-      labelKey: "globalSearch.settings.frp.label",
-      subtitleKey: "globalSearch.settings.frp.subtitle",
-      keywordsKey: "globalSearch.settings.frp.keywords",
-      keywords: ["frp", "frps", "frpc", "subdomain"],
-    }),
-  ]),
-  makeSettingsGroup("globalSearch.settingsGroup.execution", [
-    makeSettingsItem({
-      id: "permissions",
-      section: "execution",
-      panel: "permissions",
-      labelKey: "globalSearch.settings.permissions.label",
-      subtitleKey: "globalSearch.settings.permissions.subtitle",
-      keywordsKey: "globalSearch.settings.permissions.keywords",
-      keywords: ["command", "path"],
-    }),
-    makeSettingsItem({
-      id: "context",
-      section: "execution",
-      panel: "context",
-      labelKey: "globalSearch.settings.context.label",
-      subtitleKey: "globalSearch.settings.context.subtitle",
-      keywordsKey: "globalSearch.settings.context.keywords",
-      keywords: ["instructions", "skills", "agents", "antigravity", "gemini", "claude", "cursor", "codex", "opencode"],
-    }),
-  ]),
-  makeSettingsGroup("globalSearch.settingsGroup.tools", [
-    makeSettingsItem({
-      id: "proxy",
-      section: "tools",
-      panel: "proxy",
-      labelKey: "globalSearch.settings.proxy.label",
-      subtitleKey: "globalSearch.settings.proxy.subtitle",
-      keywordsKey: "globalSearch.settings.proxy.keywords",
-      keywords: ["proxy", "socks5", "http", "7890"],
-    }),
-    makeSettingsItem({
-      id: "software",
-      section: "tools",
-      panel: "software",
-      labelKey: "globalSearch.settings.software.label",
-      subtitleKey: "globalSearch.settings.software.subtitle",
-      keywordsKey: "globalSearch.settings.software.keywords",
-      keywords: ["cloudflared", "frpc", "software"],
-    }),
-  ]),
-  makeSettingsGroup("globalSearch.settingsGroup.system", [
-    makeSettingsItem({
-      id: "general",
-      section: "general",
-      labelKey: "globalSearch.settings.general.label",
-      subtitleKey: "globalSearch.settings.general.subtitle",
-      keywordsKey: "globalSearch.settings.general.keywords",
-      keywords: ["palette", "autostart"],
-    }),
-    makeSettingsItem({
-      id: "about",
-      section: "about",
-      labelKey: "globalSearch.settings.about.label",
-      subtitleKey: "globalSearch.settings.about.subtitle",
-      keywordsKey: "globalSearch.settings.about.keywords",
-      keywords: ["update", "webview"],
-    }),
-  ]),
+  {
+    group: "Connection",
+    items: [
+      {
+        id: "gateway",
+        section: "connection",
+        panel: "gateway",
+        label: "Connect AI Clients",
+        subtitle: "Start MCP, copy connection URLs, and configure public access and health checks",
+        keywords: ["mcp", "gateway", "port", "cloudflare", "health", "endpoint", "public", "tunnel", "health check"],
+      },
+      {
+        id: "upstream-mcp",
+        section: "connection",
+        panel: "upstream-mcp",
+        label: "MCP Aggregation Hub",
+        subtitle: "Mount external Stdio / HTTP / SSE MCP servers for direct or lazy-loaded proxy calls via one endpoint",
+        keywords: ["mcp", "hub", "upstream", "proxy", "stdio", "sse", "http", "mcpServers", "aggregation", "aggregate", "import", "third-party"],
+      },
+      {
+        id: "gemini",
+        section: "connection",
+        panel: "gemini",
+        label: "Gemini Setup Guide",
+        subtitle: "Gemini cloud HTTPS OAuth and local MCP stdio bridge setup guide",
+        keywords: ["gemini", "google", "stdio", "local mcp", "bridge", "connected apps", "dcr"],
+      },
+      {
+        id: "auth",
+        section: "connection",
+        panel: "auth",
+        label: "Server Name & Access Control",
+        subtitle: "Customize MCP server name, auth mode, local no-auth, and direct LAN access toggle",
+        keywords: ["server name", "oauth", "bearer", "noauth", "lan", "127.0.0.1", "name", "custom", "no-auth", "allow lan access", "lan access"],
+      },
+      {
+        id: "keys",
+        section: "connection",
+        panel: "keys",
+        label: "Shared Auth Credentials",
+        subtitle: "Manage OAuth Client ID / Secret and Bearer Token credentials",
+        keywords: ["oauth", "client id", "client secret", "bearer", "token", "credentials", "password"],
+      },
+      {
+        id: "frp",
+        section: "connection",
+        panel: "frp",
+        label: "FRP Server Profiles",
+        subtitle: "Add and edit self-hosted FRP server address, port, and subdomain settings",
+        keywords: ["frp", "frpc", "tunneling", "server", "subdomain"],
+      },
+    ],
+  },
+  {
+    group: "Execution & Desktop Control",
+    items: [
+      {
+        id: "permissions",
+        section: "execution",
+        panel: "permissions",
+        label: "Permissions & Command Allowlist",
+        subtitle: "Default permission mode for new workspaces, allowed system commands, and global PATH",
+        keywords: ["path", "permissions", "trusted", "safe", "allowlist", "whitelist", "commands", "env", "execution path"],
+      },
+      {
+        id: "context",
+        section: "execution",
+        panel: "context",
+        label: "AI Instructions & Skills",
+        subtitle: "Global AI instruction prompts and local Skills / Agents scanning and selection",
+        keywords: ["agents.md", "claude.md", "skills", "ai instructions", "inject", "prompt", "scan"],
+      },
+    ],
+  },
+  {
+    group: "Network & Tools",
+    items: [
+      {
+        id: "proxy",
+        section: "tools",
+        panel: "proxy",
+        label: "Network Proxy",
+        subtitle: "Configure system proxy or custom HTTP / HTTPS / SOCKS5 proxy address",
+        keywords: ["http", "https", "socks5", "proxy", "network"],
+      },
+      {
+        id: "software",
+        section: "tools",
+        panel: "software",
+        label: "Built-in Tunnel Tools",
+        subtitle: "Download, check, or update cloudflared and frpc client binaries on demand",
+        keywords: ["cloudflared", "frpc", "binary", "components", "download", "install"],
+      },
+    ],
+  },
+  {
+    group: "Preferences & System",
+    items: [
+      {
+        id: "general",
+        section: "general",
+        label: "Appearance & Startup",
+        subtitle: "Accent color theme, launch at login, lightweight autostart, and auto-restore MCP service",
+        keywords: ["palette", "autostart", "appearance", "theme", "color", "accent", "startup", "login", "lightweight", "restore"],
+      },
+      {
+        id: "about",
+        section: "about",
+        label: "About & Maintenance",
+        subtitle: "Check for updates, sample and release WebView UI memory, and compact tray mode",
+        keywords: ["github", "webview", "compact", "about", "version", "update", "memory", "release memory", "compact mode", "menu bar"],
+      },
+    ],
+  },
 ];
 
 export function workspaceNavigationGroups(showAdvanced: boolean, activeId: string) {
   const common = new Set(["overview", "changes", "history", "settings-project"]);
   const items = WORKSPACE_SIDEBAR_GROUPS.flatMap((group) => group.items);
   return [
-    { group: t("globalSearch.workspaceGroup.daily"), items: items.filter((item) => common.has(item.id)) },
+    { group: "Daily Development", items: items.filter((item) => common.has(item.id)) },
     {
-      group: t("globalSearch.workspaceGroup.advanced"),
+      group: "Advanced Configuration",
       items: items.filter((item) => !common.has(item.id) && (showAdvanced || item.id === activeId)),
     },
   ].filter((group) => group.items.length);
@@ -247,102 +196,72 @@ export interface WorkspaceSubNavItem {
   id: string;
   tab: "overview" | "changes" | "history" | "diagnostics" | "settings";
   panel?: "project" | "policy" | "context";
-  labelKey: MessageKey;
-  subtitleKey: MessageKey;
-  keywordsKey: MessageKey;
   readonly label: string;
   readonly subtitle: string;
   keywords: string[];
 }
 
-function makeWorkspaceItem(
-  item: Omit<WorkspaceSubNavItem, "label" | "subtitle">,
-): WorkspaceSubNavItem {
-  return {
-    ...item,
-    get label() {
-      return t(item.labelKey);
-    },
-    get subtitle() {
-      return t(item.subtitleKey);
-    },
-  };
-}
-
-export const WORKSPACE_SIDEBAR_GROUPS: Array<{ groupKey: MessageKey; readonly group: string; items: WorkspaceSubNavItem[] }> = [
+export const WORKSPACE_SIDEBAR_GROUPS: Array<{ readonly group: string; items: WorkspaceSubNavItem[] }> = [
   {
-    groupKey: "globalSearch.workspaceGroup.devAndReview",
-    get group() {
-      return t("globalSearch.workspaceGroup.devAndReview");
-    },
+    group: "Development & Review",
     items: [
-      makeWorkspaceItem({
+      {
         id: "overview",
         tab: "overview",
-        labelKey: "globalSearch.workspace.overview.label",
-        subtitleKey: "globalSearch.workspace.overview.subtitle",
-        keywordsKey: "globalSearch.workspace.overview.keywords",
-        keywords: ["overview"],
-      }),
-      makeWorkspaceItem({
+        label: "Workspace Overview",
+        subtitle: "Git status and quick actions",
+        keywords: ["git", "overview", "status", "branch"],
+      },
+      {
         id: "changes",
         tab: "changes",
-        labelKey: "globalSearch.workspace.changes.label",
-        subtitleKey: "globalSearch.workspace.changes.subtitle",
-        keywordsKey: "globalSearch.workspace.changes.keywords",
-        keywords: ["changes", "diff", "git", "review"],
-      }),
-      makeWorkspaceItem({
+        label: "Code Change Review",
+        subtitle: "Uncommitted working tree files and AI before/after Diff snapshots",
+        keywords: ["git", "diff", "changes", "code review"],
+      },
+      {
         id: "history",
         tab: "history",
-        labelKey: "globalSearch.workspace.history.label",
-        subtitleKey: "globalSearch.workspace.history.subtitle",
-        keywordsKey: "globalSearch.workspace.history.keywords",
-        keywords: ["history", "checkpoint"],
-      }),
-      makeWorkspaceItem({
+        label: "Session History & Context",
+        subtitle: "Archived checkpoints and cross-session context injection",
+        keywords: ["history", "checkpoint", "sessions", "context"],
+      },
+      {
         id: "diagnostics",
         tab: "diagnostics",
-        labelKey: "globalSearch.workspace.diagnostics.label",
-        subtitleKey: "globalSearch.workspace.diagnostics.subtitle",
-        keywordsKey: "globalSearch.workspace.diagnostics.keywords",
-        keywords: ["diagnostics", "log"],
-      }),
+        label: "Runtime Diagnostics & Logs",
+        subtitle: "Workspace runtime event stream and terminal error troubleshooting",
+        keywords: ["diagnostics", "log", "logs", "errors"],
+      },
     ],
   },
   {
-    groupKey: "globalSearch.workspaceGroup.config",
-    get group() {
-      return t("globalSearch.workspaceGroup.config");
-    },
+    group: "Workspace Configuration",
     items: [
-      makeWorkspaceItem({
+      {
         id: "settings-project",
         tab: "settings",
         panel: "project",
-        labelKey: "globalSearch.workspace.settingsProject.label",
-        subtitleKey: "globalSearch.workspace.settingsProject.subtitle",
-        keywordsKey: "globalSearch.workspace.settingsProject.keywords",
-        keywords: ["chatgpt"],
-      }),
-      makeWorkspaceItem({
+        label: "Project Info & Protection",
+        subtitle: "Display name, directory path, high-risk file protection, and workspace removal",
+        keywords: ["chatgpt", "project", "path", "name", "high-risk", "protection", "remove", "prompt"],
+      },
+      {
         id: "settings-policy",
         tab: "settings",
         panel: "policy",
-        labelKey: "globalSearch.workspace.settingsPolicy.label",
-        subtitleKey: "globalSearch.workspace.settingsPolicy.subtitle",
-        keywordsKey: "globalSearch.workspace.settingsPolicy.keywords",
-        keywords: ["path", "compact"],
-      }),
-      makeWorkspaceItem({
+        label: "Execution Permissions & Commands",
+        subtitle: "Tool profile, permission overrides, command allowlist, PATH, and local scripts",
+        keywords: ["path", "compact", "permissions", "allowlist", "commands", "scripts", "profile"],
+      },
+      {
         id: "settings-context",
         tab: "settings",
         panel: "context",
-        labelKey: "globalSearch.workspace.settingsContext.label",
-        subtitleKey: "globalSearch.workspace.settingsContext.subtitle",
-        keywordsKey: "globalSearch.workspace.settingsContext.keywords",
-        keywords: ["skills"],
-      }),
+        label: "AI Instructions & History Recording",
+        subtitle: "Workspace-specific rules, skill source scanning, and history recording toggle",
+        keywords: ["skills", "ai instructions", "scan", "record history"],
+      },
     ],
   },
 ];
@@ -365,12 +284,8 @@ export function resolveActiveSettingsItemId(section: string, panel?: string): st
   return "general";
 }
 
-function isCategory(entry: GlobalSearchEntry, key: "search.category.workspaces" | "search.category.settings" | "search.category.pagesAndActions"): boolean {
-  return entry.category === en[key] || entry.category === zhCN[key] || entry.category === key;
-}
-
 function isOverviewBadge(entry: GlobalSearchEntry): boolean {
-  return entry.badge === en["globalSearch.badge.overview"] || entry.badge === zhCN["globalSearch.badge.overview"];
+  return entry.badge === "Overview";
 }
 
 export function buildGlobalSearchEntries(
@@ -380,74 +295,38 @@ export function buildGlobalSearchEntries(
   const entries: GlobalSearchEntry[] = [
     {
       id: "page-dashboard",
-      category: t("search.category.pagesAndActions"),
-      title: t("globalSearch.page.dashboard.title"),
-      subtitle: t("globalSearch.page.dashboard.subtitle"),
-      titleKey: "globalSearch.page.dashboard.title",
-      subtitleKey: "globalSearch.page.dashboard.subtitle",
-      keywordKeys: ["globalSearch.page.dashboard.keywords"],
-      keys: [
-        "globalSearch.page.dashboard.title",
-        "globalSearch.page.dashboard.subtitle",
-        "globalSearch.page.dashboard.keywords",
-        "globalSearch.badge.page",
-      ],
-      keywords: ["dashboard", "home"],
-      badge: t("globalSearch.badge.page"),
+      category: "Pages & Actions",
+      title: "Workbench Overview",
+      subtitle: "View workspaces, recent sessions, and usage",
+      keywords: ["dashboard", "home", "overview", "workbench", "page"],
+      badge: "Page",
       to: { path: "/" },
     },
     {
       id: "page-audit",
-      category: t("search.category.pagesAndActions"),
-      title: t("globalSearch.page.audit.title"),
-      subtitle: t("globalSearch.page.audit.subtitle"),
-      titleKey: "globalSearch.page.audit.title",
-      subtitleKey: "globalSearch.page.audit.subtitle",
-      keywordKeys: ["globalSearch.page.audit.keywords"],
-      keys: [
-        "globalSearch.page.audit.title",
-        "globalSearch.page.audit.subtitle",
-        "globalSearch.page.audit.keywords",
-        "globalSearch.badge.page",
-      ],
-      keywords: ["audit", "log"],
-      badge: t("globalSearch.badge.page"),
+      category: "Pages & Actions",
+      title: "Tool Call Audit",
+      subtitle: "Search global tool call records, latency, and retention policy",
+      keywords: ["audit", "log", "logs", "call records", "call history", "page"],
+      badge: "Page",
       to: { path: "/audit" },
     },
     {
       id: "action-add-workspace",
-      category: t("search.category.pagesAndActions"),
-      title: t("globalSearch.action.addWorkspace.title"),
-      subtitle: t("globalSearch.action.addWorkspace.subtitle"),
-      titleKey: "globalSearch.action.addWorkspace.title",
-      subtitleKey: "globalSearch.action.addWorkspace.subtitle",
-      keywordKeys: ["globalSearch.action.addWorkspace.keywords"],
-      keys: [
-        "globalSearch.action.addWorkspace.title",
-        "globalSearch.action.addWorkspace.subtitle",
-        "globalSearch.action.addWorkspace.keywords",
-        "globalSearch.badge.action",
-      ],
-      keywords: ["workspace"],
-      badge: t("globalSearch.badge.action"),
+      category: "Pages & Actions",
+      title: "Add New Workspace…",
+      subtitle: "Select a local code repository directory and register it with Coding Tools MCP",
+      keywords: ["workspace", "add", "new", "create", "import", "project", "repository", "action"],
+      badge: "Action",
       action: "add-workspace",
     },
     {
       id: "action-toggle-theme",
-      category: t("search.category.pagesAndActions"),
-      title: t("globalSearch.action.toggleTheme.title"),
-      subtitle: t("globalSearch.action.toggleTheme.subtitle"),
-      titleKey: "globalSearch.action.toggleTheme.title",
-      subtitleKey: "globalSearch.action.toggleTheme.subtitle",
-      keywordKeys: ["globalSearch.action.toggleTheme.keywords"],
-      keys: [
-        "globalSearch.action.toggleTheme.title",
-        "globalSearch.action.toggleTheme.subtitle",
-        "globalSearch.action.toggleTheme.keywords",
-        "globalSearch.badge.action",
-      ],
-      keywords: ["dark", "light", "theme"],
-      badge: t("globalSearch.badge.action"),
+      category: "Pages & Actions",
+      title: "Toggle Light / Dark Theme",
+      subtitle: "Switch global frosted glass light/dark appearance immediately",
+      keywords: ["dark", "light", "theme", "theme switch", "action"],
+      badge: "Action",
       action: "toggle-theme",
     },
   ];
@@ -455,38 +334,23 @@ export function buildGlobalSearchEntries(
   if (options.canCompact) {
     entries.push({
       id: "action-compact-ui",
-      category: t("search.category.pagesAndActions"),
-      title: t("globalSearch.action.compactUi.title"),
-      subtitle: t("globalSearch.action.compactUi.subtitle"),
-      titleKey: "globalSearch.action.compactUi.title",
-      subtitleKey: "globalSearch.action.compactUi.subtitle",
-      keywordKeys: ["globalSearch.action.compactUi.keywords"],
-      keys: [
-        "globalSearch.action.compactUi.title",
-        "globalSearch.action.compactUi.subtitle",
-        "globalSearch.action.compactUi.keywords",
-        "globalSearch.badge.action",
-      ],
-      keywords: ["compact"],
-      badge: t("globalSearch.badge.action"),
+      category: "Pages & Actions",
+      title: "Enter Compact Mode (Free Main Window Memory)",
+      subtitle: "Close the UI window while keeping background MCP service running in the macOS menu bar",
+      keywords: ["compact", "compact mode", "background", "menu bar", "tray", "save memory", "action"],
+      badge: "Action",
       action: "compact-ui",
     });
   }
 
   for (const group of SETTINGS_SIDEBAR_GROUPS) {
     for (const item of group.items) {
-      const keys: MessageKey[] = [item.labelKey, item.subtitleKey, item.keywordsKey];
-      if (group.groupKey) keys.push(group.groupKey);
       entries.push({
         id: `settings-${item.id}`,
-        category: t("search.category.settings"),
+        category: "Settings",
         title: item.label,
         subtitle: item.subtitle,
-        titleKey: item.labelKey,
-        subtitleKey: item.subtitleKey,
-        keywordKeys: [item.keywordsKey],
-        keys,
-        keywords: [...item.keywords],
+        keywords: [...item.keywords, group.group],
         badge: group.group,
         to: {
           path: `/settings/${item.section}`,
@@ -499,13 +363,11 @@ export function buildGlobalSearchEntries(
   for (const ws of workspaces) {
     entries.push({
       id: `ws-${ws.id}`,
-      category: t("search.category.workspaces"),
+      category: "Workspaces",
       title: ws.name,
       subtitle: ws.path,
-      keywordKeys: ["globalSearch.workspace.keywords"],
-      keys: ["globalSearch.workspace.keywords", "globalSearch.badge.overview"],
-      keywords: [ws.name, ws.path, "workspace"],
-      badge: t("globalSearch.badge.overview"),
+      keywords: [ws.name, ws.path, "workspace", "project", "overview"],
+      badge: "Overview",
       to: { path: `/workspace/${ws.id}/overview` },
     });
 
@@ -514,14 +376,10 @@ export function buildGlobalSearchEntries(
         if (sub.id === "overview") continue;
         entries.push({
           id: `ws-${ws.id}-${sub.id}`,
-          category: t("search.category.workspaces"),
+          category: "Workspaces",
           title: `${ws.name} · ${sub.label}`,
           subtitle: `${sub.subtitle} (${ws.path})`,
-          titleKey: sub.labelKey,
-          subtitleKey: sub.subtitleKey,
-          keywordKeys: [sub.keywordsKey],
-          keys: [sub.labelKey, sub.subtitleKey, sub.keywordsKey, group.groupKey],
-          keywords: [ws.name, ws.path, ...sub.keywords],
+          keywords: [ws.name, ws.path, ...sub.keywords, group.group],
           badge: group.group,
           to: {
             path: `/workspace/${ws.id}/${sub.tab}`,
@@ -552,23 +410,17 @@ export function settingsNavigationGroups(showAdvanced: boolean, activeId: string
   const all = SETTINGS_SIDEBAR_GROUPS.flatMap((group) => group.items);
   const matches = (item: SettingsNavItem) =>
     !query ||
-    [
-      item.label,
-      item.subtitle,
-      ...item.keywords,
-      ...bilingualTexts(item.labelKey),
-      ...bilingualTexts(item.subtitleKey),
-      ...bilingualTexts(item.keywordsKey),
-    ].some((value) => value.toLowerCase().includes(query));
+    [item.label, item.subtitle, ...item.keywords].some((value) =>
+      value.toLowerCase().includes(query),
+    );
   const basic = all.filter((item) => BASIC_SETTINGS_IDS.has(item.id) && matches(item));
   const advanced = SETTINGS_SIDEBAR_GROUPS.map((group) => ({
-    groupKey: group.groupKey,
     group: group.group,
     items: group.items.filter(
       (item) => !BASIC_SETTINGS_IDS.has(item.id) && matches(item) && (showAdvanced || !!query || item.id === activeId),
     ),
   })).filter((group) => group.items.length);
-  return [...(basic.length ? [{ group: t("globalSearch.settingsGroup.common"), items: basic }] : []), ...advanced];
+  return [...(basic.length ? [{ group: "Common Settings", items: basic }] : []), ...advanced];
 }
 
 export function filterGlobalSearchEntries(
@@ -581,8 +433,8 @@ export function filterGlobalSearchEntries(
     // Default zero-query view: top quick pages/actions + primary workspaces + top settings
     const primary = entries.filter(
       (item) =>
-        isCategory(item, "search.category.pagesAndActions") ||
-        (isCategory(item, "search.category.workspaces") && isOverviewBadge(item)) ||
+        item.category === "Pages & Actions" ||
+        (item.category === "Workspaces" && isOverviewBadge(item)) ||
         DEFAULT_FEATURED_SETTINGS_IDS.has(item.id),
     );
     return primary.slice(0, limit);
@@ -605,8 +457,8 @@ export function filterGlobalSearchEntries(
       if (idx.subVariants.some((value) => value.includes(token))) score += 15;
     }
     // Prefer primary workspace overview over deep sub-tabs when query only names the workspace
-    if (isCategory(entry, "search.category.workspaces") && isOverviewBadge(entry)) score += 12;
-    if (isCategory(entry, "search.category.settings")) score += 8;
+    if (entry.category === "Workspaces" && isOverviewBadge(entry)) score += 12;
+    if (entry.category === "Settings") score += 8;
 
     scored.push({ entry, score });
   }

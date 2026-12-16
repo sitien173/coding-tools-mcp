@@ -1,83 +1,83 @@
 {
-  "principle": "标题与作用域 → 主要操作 → 核心内容 → 辅助信息",
+  "principle": "Title & Scope -> Primary Actions -> Core Content -> Supporting Info",
   "dashboard": [
-    "首次启动引导（无项目时展示，可跳过）",
-    "快速开始（添加项目、连接、用户确认验证）",
-    "我的项目（默认页面）",
-    "最近活动",
-    "用量与趋势（默认折叠，传输量估算）"
+    "First-run onboarding (shown when no projects exist, skippable)",
+    "Quick start (add project, connect, user-confirmed verification)",
+    "My Projects (default page)",
+    "Recent Activity",
+    "Usage & Trends (collapsed by default, transfer estimates)"
   ],
   "workspace": {
     "overview": [
-      "项目提示词与快速操作",
-      "标题栏打开本机终端",
-      "Git/会话摘要与 IDE 入口",
-      "执行策略与活动统计（按需展开）"
+      "Project prompt & quick actions",
+      "Header action to open local terminal",
+      "Git/session summary & IDE entry points",
+      "Execution policy & activity stats (expand on demand)"
     ],
     "changes": [
-      "工作区与会话 Diff",
-      "冻结快照（workspace/session/operation）",
-      "时间和关联信息"
+      "Workspace & session diffs",
+      "Frozen snapshots (workspace/session/operation)",
+      "Timestamps and linked metadata"
     ],
     "history": [
-      "会话与摘要",
-      "关联变更",
-      "注入上下文选择"
+      "Sessions & summaries",
+      "Linked changes",
+      "Context injection picker"
     ],
     "diagnostics": [
-      "工作区日志",
-      "错误与重试",
-      "审计入口"
+      "Workspace logs",
+      "Errors & retry",
+      "Audit link"
     ],
     "settings": [
-      "名称与目录",
-      "仓库保护",
-      "执行权限",
-      "指令与技能来源",
-      "历史记录",
-      "删除工作区"
+      "Name & directory",
+      "Repository protection",
+      "Execution permissions",
+      "Instructions & skill sources",
+      "History recording",
+      "Delete workspace"
     ]
   },
   "settings": {
     "general": [
-      "外观",
-      "启动恢复"
+      "Appearance",
+      "Startup & restore"
     ],
     "connection": [
-      "服务启停",
-      "本机或网页与远程连接方式",
-      "端点与本机客户端检测、预览及备份配置",
-      "连接验证",
-      "公网方式（按需展开）",
-      "认证与密钥",
-      "局域网访问",
-      "MCP 聚合中心（Upstream MCP）",
-      "FRP 配置",
-      "连接检查"
+      "Service start/stop",
+      "Local, web, and remote connection modes",
+      "Endpoints and local client detection, preview, and backup config",
+      "Connection verification",
+      "Public tunnel mode (expand on demand)",
+      "Auth & secrets",
+      "LAN access",
+      "MCP Aggregation Hub (Upstream MCP)",
+      "FRP profiles",
+      "Connection check"
     ],
     "execution": [
-      "全局默认权限",
-      "白名单与路径（按需展开）",
-      "高风险命令临时授权",
-      "AI 动态端口穿透（有效期、最多5条活动映射）",
-      "AI 指令与来源"
+      "Global default permissions",
+      "Allowlist & paths (expand on demand)",
+      "Temporary high-risk command authorization",
+      "AI dynamic port tunneling (TTL, up to 5 active mappings)",
+      "AI instructions & sources"
     ],
     "tools": [
-      "网络代理",
-      "软件状态",
-      "下载设置"
+      "Network proxy",
+      "Software status",
+      "Download settings"
     ],
     "about": [
-      "版本与帮助",
-      "更新检查",
-      "高级界面内存维护"
+      "Version & help",
+      "Update check",
+      "Advanced UI memory maintenance"
     ]
   },
   "audit": [
-    "筛选",
-    "记录与详情",
-    "折叠统计",
-    "保留与清理管理"
+    "Filters",
+    "Records & details",
+    "Collapsible stats",
+    "Retention & cleanup"
   ],
   "legacyRoutes": {
     "/settings": "/settings/general",
@@ -87,7 +87,7 @@
     "/settings/software": "/settings/tools?panel=software",
     "/workspace/:id/services": "/workspace/:id/settings"
   },
-  "responsive": "内容宽度1000/700; 低于700单列;区域内表格滚动",
-  "data": "保留原 API、底层模式、记录、密钥和偏好；不迁移业务数据",
-  "selectionReason": "采用用户已确认的页面职责和验收流程，通用模板中不匹配的视觉/排列建议不采用"
+  "responsive": "Content width breakpoints 1000/700; single column below 700; horizontal table scroll within section",
+  "data": "Preserves existing APIs, backend schemas, records, secrets, and preferences; no business data migration",
+  "selectionReason": "Follows user-confirmed page responsibilities and acceptance flow; mismatched generic template layout suggestions are omitted"
 }

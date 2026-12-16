@@ -140,17 +140,17 @@ fn protocol_version_negotiation_matrix() {
     assert_eq!(negotiate_protocol_version(Some("2024-11-05")), "2024-11-05");
     assert_eq!(negotiate_protocol_version(Some("2025-06-18")), "2025-06-18");
     assert_eq!(negotiate_protocol_version(Some("2025-11-25")), "2025-11-25");
-    // 未知新版本：回退到服务端最新版本，由客户端决定是否继续。
+    // Unknown newer version: fall back to the latest server version; let client decide whether to continue.
     assert_eq!(
         negotiate_protocol_version(Some("2099-01-01")),
         LATEST_PROTOCOL_VERSION
     );
-    // 未知旧版本：同样回退到服务端最新版本。
+    // Unknown older version: also fall back to the latest server version.
     assert_eq!(
         negotiate_protocol_version(Some("2000-01-01")),
         LATEST_PROTOCOL_VERSION
     );
-    // 缺省或空值：沿用历史默认版本。
+    // Missing or empty: use the legacy default version.
     assert_eq!(negotiate_protocol_version(None), DEFAULT_PROTOCOL_VERSION);
     assert_eq!(
         negotiate_protocol_version(Some("  ")),
@@ -184,14 +184,14 @@ fn initialize_echoes_the_negotiated_protocol_version() {
 
 #[test]
 fn workspace_prompt_uses_lazy_history_workflow() {
-    let component = include_str!("../../../../src/locales/zh-CN.ts");
+    let component = include_str!("../../../../src/components/workspace/ChatGptSessionPrompt.vue");
 
-    assert!(component.contains("ChatGPT 新会话启动提示词"));
-    assert!(component.contains("不需要强制调用 history_session_bootstrap"));
+    assert!(component.contains("ChatGPT New Session Starter Prompt"));
+    assert!(component.contains("You do not need to force-call history_session_bootstrap"));
     assert!(component.contains("raw_user_input"));
     assert!(component.contains("history_session_search"));
     assert!(component.contains("history_session_checkpoint"));
-    assert!(!component.contains("打开连接器设置"));
+    assert!(!component.contains("Open Connector Settings"));
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn host_session_key_takes_precedence_over_explicit_session_key() {
                 "name": "history_session_bootstrap",
                 "arguments": {
                     "session_key": "explicit-session",
-                    "initial_user_input": "保存首轮原文"
+                    "initial_user_input": "Save original first turn"
                 },
                 "_meta": {"openai/session": "chatgpt-session"}
             }

@@ -5,7 +5,6 @@ import EmptyState from "$src/components/ui/EmptyState.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import WorkspaceRowMenu from "./WorkspaceRowMenu.vue";
 import type { DashboardWorkspaceRow } from "$lib/dashboard-types";
-import { t } from "$lib/i18n";
 
 const workspaceLayout = defineModel<"cards" | "table">("layout", { required: true });
 const workspaceSearch = defineModel<string>("search", { required: true });
@@ -33,29 +32,29 @@ const emit = defineEmits<{
   <GlassCard>
     <div class="ui-section-heading flex-wrap">
       <div>
-        <h2>{{ t("dashboard.workspaces.matrixTitle") }}</h2>
-        <p>{{ t("dashboard.workspaces.matrixDesc") }}</p>
+        <h2>All Workspaces</h2>
+        <p>Search by name or path, filter by pinned or changed status, and isolate execution policies per project.</p>
       </div>
       <div class="ui-actions">
-        <div class="ui-options" role="group" :aria-label="t('dashboard.workspaces.scopeFilterAria')">
+        <div class="ui-options" role="group" aria-label="Workspace scope filter">
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'all' }" @click="workspaceScope = 'all'">
-            {{ t("dashboard.workspaces.scopeAll", { n: totalCount }) }}
+            {{ `All (${totalCount})` }}
           </button>
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'pinned' }" @click="workspaceScope = 'pinned'">
-            {{ t("dashboard.workspaces.scopePinned") }}
+            Pinned
           </button>
           <button type="button" class="ui-options__item" :class="{ active: workspaceScope === 'changed' }" @click="workspaceScope = 'changed'">
-            {{ t("dashboard.workspaces.scopeChanged") }}
+            Changed
           </button>
         </div>
-        <div v-if="totalCount" class="ui-options" role="group" :aria-label="t('dashboard.workspaces.viewToggleAria')">
+        <div v-if="totalCount" class="ui-options" role="group" aria-label="Workspace view switch">
           <button
             type="button"
             class="ui-options__item inline-flex items-center gap-1.5"
             :class="{ active: workspaceLayout === 'cards' }"
             @click="workspaceLayout = 'cards'"
           >
-            <LayoutGrid :size="13" /> {{ t("dashboard.workspaces.viewCards") }}
+            <LayoutGrid :size="13" /> Cards
           </button>
           <button
             type="button"
@@ -63,11 +62,11 @@ const emit = defineEmits<{
             :class="{ active: workspaceLayout === 'table' }"
             @click="workspaceLayout = 'table'"
           >
-            <List :size="13" /> {{ t("dashboard.workspaces.viewList") }}
+            <List :size="13" /> List
           </button>
         </div>
         <BaseButton size="sm" @click="emit('add-workspace')">
-          <Plus :size="14" /> {{ t("shell.nav.addWorkspace") }}
+          <Plus :size="14" /> Add workspace
         </BaseButton>
       </div>
     </div>
@@ -77,15 +76,15 @@ const emit = defineEmits<{
       <input
         v-model="workspaceSearch"
         type="text"
-        :aria-label="t('dashboard.workspaces.searchAria')"
-        :placeholder="t('dashboard.workspaces.searchPlaceholder')"
+        aria-label="Search workspaces"
+        placeholder="Search by workspace name or local path…"
         class="h-10 w-full rounded-full border border-[var(--ui-line-strong)] bg-[var(--ui-surface-subtle)] pl-10 pr-8 text-sm text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:bg-[var(--ui-surface-raised)] focus:shadow-[var(--focus-ring)]"
       />
       <button
         v-if="workspaceSearch"
         type="button"
         class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-        :aria-label="t('dashboard.workspaces.clearSearchAria')"
+        aria-label="Clear search"
         @click="workspaceSearch = ''"
       >
         <X :size="14" />
@@ -94,11 +93,11 @@ const emit = defineEmits<{
 
     <EmptyState
       v-if="!filteredWorkspaces.length"
-      :title="totalCount ? t('dashboard.workspaces.noMatchTitle') : t('dashboard.workspaces.emptyTitle')"
-      :description="totalCount ? t('dashboard.workspaces.noMatchDesc') : t('dashboard.workspaces.emptyDescription')"
+      :title="totalCount ? 'No workspaces match the current filters' : 'No workspaces registered yet'"
+      :description="totalCount ? 'Clear the search query or switch the scope filter above.' : 'Select a local code repository folder to track AI edits via MCP.'"
     >
-      <BaseButton v-if="!totalCount" @click="emit('add-workspace')">{{ t("dashboard.workspaces.addFirst") }}</BaseButton>
-      <BaseButton v-else variant="secondary" @click="workspaceSearch = ''; workspaceScope = 'all'">{{ t("dashboard.workspaces.resetFilters") }}</BaseButton>
+      <BaseButton v-if="!totalCount" @click="emit('add-workspace')">Add First Workspace</BaseButton>
+      <BaseButton v-else variant="secondary" @click="workspaceSearch = ''; workspaceScope = 'all'">Reset Filters</BaseButton>
     </EmptyState>
 
     <div v-else-if="workspaceLayout === 'cards'" class="grid gap-3.5 md:grid-cols-2">
@@ -134,8 +133,8 @@ const emit = defineEmits<{
             @click="emit('open-path', `/workspace/${row.workspace.id}/changes`)"
           >
             <GitBranch :size="12" class="shrink-0" />
-            <span class="truncate">{{ row.git?.branch || t("dashboard.workspaces.worktreeFallback") }}</span>
-            <span class="shrink-0 whitespace-nowrap font-mono text-[var(--ui-accent)]">· {{ t("dashboard.workspaces.changedCount", { n: changedCount(row) }) }}</span>
+            <span class="truncate">{{ row.git?.branch || 'worktree' }}</span>
+            <span class="shrink-0 whitespace-nowrap font-mono text-[var(--ui-accent)]">· {{ `${changedCount(row)} changes` }}</span>
           </button>
 
           <WorkspaceRowMenu
@@ -144,7 +143,7 @@ const emit = defineEmits<{
             :pinned="pinnedIds.has(row.workspace.id)"
             :ordered-index="orderedIndexById.get(row.workspace.id) ?? -1"
             :ordered-length="totalCount"
-            :summary-label="t('dashboard.workspaces.colActions')"
+            summary-label="Actions"
             @toggle-pin="emit('toggle-pin', $event)"
             @move="(id, dir) => emit('move', id, dir)"
             @reveal="emit('reveal', $event)"
@@ -156,9 +155,9 @@ const emit = defineEmits<{
 
     <div v-else class="ui-workspace-table">
       <div class="ui-workspace-row ui-table-heading">
-        <span>{{ t("dashboard.workspaces.colName") }}</span>
-        <span>{{ t("dashboard.workspaces.colChanges") }}</span>
-        <span>{{ t("dashboard.workspaces.colActions") }}</span>
+        <span>Workspace</span>
+        <span>Changes</span>
+        <span>Actions</span>
       </div>
       <div v-for="row in filteredWorkspaces" :key="row.workspace.id" class="ui-workspace-row">
         <button class="ui-text-link inline-flex min-w-0 items-center gap-1.5" @click="emit('open-path', `/workspace/${row.workspace.id}`)">
@@ -174,7 +173,7 @@ const emit = defineEmits<{
           :pinned="pinnedIds.has(row.workspace.id)"
           :ordered-index="orderedIndexById.get(row.workspace.id) ?? -1"
           :ordered-length="totalCount"
-          :summary-label="t('common.more')"
+          summary-label="More"
           show-path-code
           @toggle-pin="emit('toggle-pin', $event)"
           @move="(id, dir) => emit('move', id, dir)"

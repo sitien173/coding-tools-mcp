@@ -22,8 +22,8 @@ use super::{
 
 #[test]
 fn bind_listener_reports_port_conflict_synchronously() {
-    let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("占用测试端口");
-    let port = occupied.local_addr().expect("读取测试端口").port();
+    let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind test port");
+    let port = occupied.local_addr().expect("read test port").port();
 
     assert!(bind_listener(port, false).is_err());
 }

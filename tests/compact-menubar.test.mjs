@@ -21,14 +21,14 @@ test("compact mode destroys the macOS WebView without stopping MCP services", as
 
 test("macOS menu reports status, memory and offers restore, refresh, quit", async () => {
   const desktop = await source("src-tauri/src/lib.rs");
-  assert.match(desktop, /"恢复主窗口"/);
-  assert.match(desktop, /"刷新内存与服务状态"/);
-  assert.match(desktop, /"完全退出"/);
-  assert.match(desktop, /"MCP 服务：/);
-  assert.match(desktop, /主界面：已卸载（无活动主 WebView）/);
-  assert.match(desktop, /WebKit 辅助进程（可能滞留）/);
-  assert.match(desktop, /"内存估算：/);
-  assert.match(desktop, /"工作区：/);
+  assert.match(desktop, /"Restore Main Window"/);
+  assert.match(desktop, /"Refresh Memory & Service Status"/);
+  assert.match(desktop, /"Quit Completely"/);
+  assert.match(desktop, /"MCP Service: /);
+  assert.match(desktop, /Main UI: Unloaded \(no active main WebView\)/);
+  assert.match(desktop, /WebKit helper processes \(may linger\)/);
+  assert.match(desktop, /"Estimated Memory: /);
+  assert.match(desktop, /"Workspaces: /);
   assert.match(desktop, /show_menu_on_left_click\(cfg!\(target_os = "macos"\)\)/);
   assert.match(desktop, /Duration::from_secs\(120\)/);
 });
@@ -41,9 +41,5 @@ test("tray compact request routes through unsaved changes guard", async () => {
   assert.match(app, /confirmUnsavedChanges\(\)/);
   assert.match(app, /enterCompactMode\(\)/);
   const settings = await source("src/views/settings/GeneralSettingsView.vue");
-  const en = await source("src/locales/en.ts");
-  const zh = await source("src/locales/zh-CN.ts");
-  assert.match(settings, /t\(["']settings\.about\.compactUi["']\)/);
-  assert.match(en, /"settings\.about\.compactUi":\s*"Compact Mode \(Close UI\)"/);
-  assert.match(zh, /"settings\.about\.compactUi":\s*"轻量驻留（关闭界面）"/);
+  assert.match(settings, /Compact Mode \(Close UI\)/);
 });

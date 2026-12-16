@@ -23,7 +23,7 @@ pub trait Platform: Send + Sync {
 
     fn terminate_process_tree(&self, pid: u32) -> AppResult<()>;
 
-    /// 清理由应用管理的同一路径进程；默认平台不做处理。
+    /// Terminate app-managed processes matching the executable path; no-op on default platforms.
     fn terminate_processes_by_image_path(&self, _image_path: &Path) -> AppResult<usize> {
         Ok(0)
     }

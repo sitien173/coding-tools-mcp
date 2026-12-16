@@ -71,8 +71,8 @@ pub fn process_image_path(pid: u32) -> AppResult<Option<String>> {
     if size <= 0 {
         return Ok(None);
     }
-    // proc_pidpath 返回的长度不包含末尾 NUL；只解析有效字节。
-    // 若对 buffer[..size] 按 C 字符串读取，macOS 上会稳定报 invalid proc path。
+    // proc_pidpath returns length excluding trailing NUL; parse only valid bytes.
+    // Reading buffer[..size] as a C string consistently fails with invalid proc path on macOS.
     Ok(Some(
         String::from_utf8_lossy(&buffer[..size as usize]).into_owned(),
     ))
@@ -263,8 +263,8 @@ mod tests {
     #[test]
     fn process_image_path_reads_current_process() {
         let path = process_image_path(std::process::id())
-            .expect("读取当前进程路径不应失败")
-            .expect("当前进程应存在可读取的镜像路径");
+            .expect("reading current process path should not fail")
+            .expect("current process should have a readable image path");
 
         assert!(!path.trim().is_empty());
     }
@@ -277,8 +277,12 @@ mod tests {
 
     #[test]
     fn sample_process_tree_memory_reads_current_process_footprint() {
-        let sample = sample_process_tree_memory().expect("采样当前进程树内存不应失败");
-        assert!(sample.main_bytes > 0, "当前主进程内存应大于 0");
+        let sample = sample_process_tree_memory()
+            .expect("sampling current process tree memory should not fail");
+        assert!(
+            sample.main_bytes > 0,
+            "current main process memory should be greater than 0"
+        );
     }
 
     #[test]

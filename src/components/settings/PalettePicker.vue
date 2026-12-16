@@ -2,7 +2,6 @@
 import { ref } from "vue";
 import { Check } from "@lucide/vue";
 import { PALETTES, applyPalette, getSavedPaletteId } from "$lib/palette";
-import { t } from "$lib/i18n";
 
 const selected = ref<string>(getSavedPaletteId());
 
@@ -14,7 +13,7 @@ function move(e:KeyboardEvent,index:number){let next=index;if(["ArrowRight","Arr
 </script>
 
 <template>
-  <div class="palette-grid" role="radiogroup" :aria-label="t('settings.palette.ariaLabel')">
+  <div class="palette-grid" role="radiogroup" aria-label="Theme Accent Palette">
     <button
       v-for="(p,index) in PALETTES"
       :key="p.id"

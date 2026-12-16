@@ -276,7 +276,7 @@ impl WorkspaceProfile {
                 .replace('\\', "/")
                 .split('/')
                 .next_back()
-                .unwrap_or("工作区")
+                .unwrap_or("Workspace")
                 .to_string()
         });
         Self {

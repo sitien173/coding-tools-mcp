@@ -119,7 +119,9 @@ pub(super) fn filesystem_scope(args: &Value) -> Result<String, WorkspaceError> {
         "workspace" => Ok(scope.to_string()),
         "host" => Err(WorkspaceError::ToolDetails {
             code: "EXTERNAL_EXECUTION_NOT_ALLOWED",
-            message: "exec_command 只允许在 Workspace 内执行，Workspace 外执行已禁用。".into(),
+            message:
+                "exec_command is only allowed inside the workspace; external execution is disabled."
+                    .into(),
             category: "permission",
             retryable: false,
             details: json!({
@@ -127,7 +129,7 @@ pub(super) fn filesystem_scope(args: &Value) -> Result<String, WorkspaceError> {
                 "filesystem_scope": "host",
                 "sandbox_enforced": false,
                 "recoverable": false,
-                "suggestion": "将 filesystem_scope 设置为 workspace，并在当前 Workspace 内执行"
+                "suggestion": "Set filesystem_scope to workspace and run inside the current workspace"
             }),
         }),
         _ => Err(WorkspaceError::invalid_argument(

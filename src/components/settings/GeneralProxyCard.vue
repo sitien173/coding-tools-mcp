@@ -5,12 +5,11 @@ import SaveBar from "$src/components/ui/SaveBar.vue";
 import SelectField from "$src/components/ui/SelectField.vue";
 import TextField from "$src/components/ui/TextField.vue";
 import type { ProxyConfigDto } from "$lib/api/settings";
-import { t } from "$lib/i18n";
 
 const PROXY_MODE_OPTIONS = computed(() => [
-  { value: "none", label: t("settings.proxy.modeNone") },
-  { value: "system", label: t("settings.proxy.modeSystem") },
-  { value: "manual", label: t("settings.proxy.modeManual") },
+  { value: "none", label: "No proxy" },
+  { value: "system", label: "System proxy" },
+  { value: "manual", label: "Custom proxy" },
 ]);
 
 defineProps<{
@@ -30,20 +29,20 @@ const emit = defineEmits<{
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>{{ t("settings.proxy.title") }}</h2>
-        <p>{{ t("settings.proxy.desc") }}</p>
+        <h2>Network Proxy</h2>
+        <p>Reused by public tunnels and modules that require external network access.</p>
       </div>
     </div>
     <div class="ui-two-col">
       <SelectField
         :model-value="proxy.mode"
-        :label="t('settings.proxy.modeLabel')"
+        label="Proxy Mode"
         :options="PROXY_MODE_OPTIONS"
         @update:model-value="emit('update-proxy', { mode: $event })"
       />
       <TextField
         :model-value="proxy.url"
-        :label="t('settings.proxy.urlLabel')"
+        label="Proxy URL"
         :disabled="proxy.mode !== 'manual'"
         placeholder="http://127.0.0.1:7890"
         :error="error"

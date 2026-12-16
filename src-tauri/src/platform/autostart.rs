@@ -75,8 +75,9 @@ fn render_linux_desktop_entry(exe_path: &Path) -> String {
 
 #[cfg(target_os = "macos")]
 fn macos_plist_path() -> AppResult<std::path::PathBuf> {
-    let home = dirs::home_dir()
-        .ok_or_else(|| AppError::Message("无法定位用户主目录，无法配置 macOS 开机自启".into()))?;
+    let home = dirs::home_dir().ok_or_else(|| {
+        AppError::Message("Failed to locate user home directory for macOS launch-at-login".into())
+    })?;
     Ok(home
         .join("Library")
         .join("LaunchAgents")
@@ -87,7 +88,9 @@ fn macos_plist_path() -> AppResult<std::path::PathBuf> {
 fn linux_desktop_entry_path() -> AppResult<std::path::PathBuf> {
     let config_dir = dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|home| home.join(".config")))
-        .ok_or_else(|| AppError::Message("无法定位用户配置目录，无法配置开机自启".into()))?;
+        .ok_or_else(|| {
+            AppError::Message("Failed to locate user config directory for launch-at-login".into())
+        })?;
     Ok(config_dir
         .join("autostart")
         .join(format!("{AUTOSTART_ID}.desktop")))
@@ -95,8 +98,11 @@ fn linux_desktop_entry_path() -> AppResult<std::path::PathBuf> {
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn current_executable_path() -> AppResult<std::path::PathBuf> {
-    let exe = std::env::current_exe()
-        .map_err(|err| AppError::Message(format!("无法获取当前应用可执行路径: {err}")))?;
+    let exe = std::env::current_exe().map_err(|err| {
+        AppError::Message(format!(
+            "Failed to determine current executable path: {err}"
+        ))
+    })?;
     Ok(exe.canonicalize().unwrap_or(exe))
 }
 
@@ -116,7 +122,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(err) => {
                 return Err(AppError::Message(format!(
-                    "移除 macOS 开机自启配置失败（{}）: {err}",
+                    "Failed to remove macOS LaunchAgent ({}): {err}",
                     plist_path.display()
                 )));
             }
@@ -126,7 +132,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
     if let Some(parent) = plist_path.parent() {
         std::fs::create_dir_all(parent).map_err(|err| {
             AppError::Message(format!(
-                "创建 LaunchAgents 目录失败（{}）: {err}",
+                "Failed to create LaunchAgents directory ({}): {err}",
                 parent.display()
             ))
         })?;
@@ -135,7 +141,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
     let content = render_macos_launch_agent_plist(&exe);
     crate::util::fs::atomic_write_bytes(&plist_path, content.as_bytes()).map_err(|err| {
         AppError::Message(format!(
-            "保存 macOS 开机自启配置失败（{}）: {err}",
+            "Failed to save macOS LaunchAgent ({}): {err}",
             plist_path.display()
         ))
     })
@@ -165,11 +171,13 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
                 "/f",
             ])
             .output()
-            .map_err(|err| AppError::Message(format!("移除 Windows 开机自启项失败: {err}")))?;
+            .map_err(|err| {
+                AppError::Message(format!("Failed to remove Windows startup entry: {err}"))
+            })?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(AppError::Message(format!(
-                "移除 Windows 开机自启项失败: {}",
+                "Failed to remove Windows startup entry: {}",
                 stderr.trim()
             )));
         }
@@ -191,11 +199,13 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
             "/f",
         ])
         .output()
-        .map_err(|err| AppError::Message(format!("写入 Windows 开机自启项失败: {err}")))?;
+        .map_err(|err| {
+            AppError::Message(format!("Failed to write Windows startup entry: {err}"))
+        })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(AppError::Message(format!(
-            "写入 Windows 开机自启项失败: {}",
+            "Failed to write Windows startup entry: {}",
             stderr.trim()
         )));
     }
@@ -218,7 +228,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(err) => {
                 return Err(AppError::Message(format!(
-                    "移除 Linux 开机自启文件失败（{}）: {err}",
+                    "Failed to remove Linux autostart file ({}): {err}",
                     entry_path.display()
                 )));
             }
@@ -228,7 +238,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
     if let Some(parent) = entry_path.parent() {
         std::fs::create_dir_all(parent).map_err(|err| {
             AppError::Message(format!(
-                "创建 autostart 目录失败（{}）: {err}",
+                "Failed to create autostart directory ({}): {err}",
                 parent.display()
             ))
         })?;
@@ -237,7 +247,7 @@ pub fn set_enabled(enabled: bool) -> AppResult<()> {
     let content = render_linux_desktop_entry(&exe);
     std::fs::write(&entry_path, content).map_err(|err| {
         AppError::Message(format!(
-            "写入 Linux 开机自启文件失败（{}）: {err}",
+            "Failed to write Linux autostart file ({}): {err}",
             entry_path.display()
         ))
     })
@@ -251,7 +261,9 @@ pub fn is_enabled() -> bool {
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn set_enabled(enabled: bool) -> AppResult<()> {
     if enabled {
-        Err(AppError::Message("当前操作系统暂不支持开机自动启动".into()))
+        Err(AppError::Message(
+            "Launch at login is not supported on this operating system".into(),
+        ))
     } else {
         Ok(())
     }

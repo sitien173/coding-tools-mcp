@@ -70,7 +70,6 @@ test("Linux one-click installer script passes syntax checks and matches release 
   const installer = await source("scripts/install-linux.sh");
   const linuxDoc = await source("docs/linux-headless.md");
   const readme = await source("README.md");
-  const readmeEn = await source("README.en.md");
 
   assert.match(installer, /-linux-\$\{ARCH\}-headless\.tar\.gz/);
   assert.match(installer, /--from-source/);
@@ -81,8 +80,6 @@ test("Linux one-click installer script passes syntax checks and matches release 
   assert.match(linuxDoc, /scripts\/install-linux\.sh/);
   assert.match(readme, /scripts\/install-linux\.sh/);
   assert.match(readme, /docs\/linux-headless\.md/);
-  assert.match(readmeEn, /scripts\/install-linux\.sh/);
-  assert.match(readmeEn, /docs\/linux-headless\.md/);
 
   if (process.platform !== "win32") {
     execFileSync("bash", ["-n", installerPath], { stdio: "pipe" });

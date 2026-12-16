@@ -3,14 +3,14 @@
 <plist version="1.0">
 <dict>
   <key>NSDocumentsFolderUsageDescription</key>
-  <string>当你把工作区放在「文稿」中时，Coding Tools MCP 需要访问该文件夹以读写项目文件。允许一次后即可继续使用，无需反复授权。</string>
+  <string>Coding Tools MCP needs access to your Documents folder to read and write project files when a workspace is located there.</string>
   <key>NSDesktopFolderUsageDescription</key>
-  <string>当你把工作区放在桌面时，Coding Tools MCP 需要访问桌面文件夹以读写项目文件。</string>
+  <string>Coding Tools MCP needs access to your Desktop folder to read and write project files when a workspace is located there.</string>
   <key>NSDownloadsFolderUsageDescription</key>
-  <string>当你把工作区放在下载文件夹时，Coding Tools MCP 需要访问该文件夹以读写项目文件。</string>
+  <string>Coding Tools MCP needs access to your Downloads folder to read and write project files when a workspace is located there.</string>
   <key>NSRemovableVolumesUsageDescription</key>
-  <string>当你选择外置磁盘上的工作区时，Coding Tools MCP 需要访问该卷以读写项目文件。</string>
+  <string>Coding Tools MCP needs access to removable volumes to read and write project files when a workspace is located there.</string>
   <key>NSNetworkVolumesUsageDescription</key>
-  <string>当你选择网络卷上的工作区时，Coding Tools MCP 需要访问该卷以读写项目文件。</string>
+  <string>Coding Tools MCP needs access to network volumes to read and write project files when a workspace is located there.</string>
 </dict>
 </plist>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import BaseButton from "./BaseButton.vue";
-import { t } from "$lib/i18n";
 
 defineProps<{
   dirty: boolean;
@@ -25,8 +24,8 @@ defineEmits<{ save: [] }>();
         "
         aria-hidden="true"
       />
-      <span>{{ error || (busy ? t("saveBar.saving") : dirty ? t("saveBar.dirty") : t("saveBar.saved")) }}</span>
+      <span>{{ error || (busy ? 'Saving…' : dirty ? 'You have unsaved changes' : 'All changes saved') }}</span>
     </span>
-    <BaseButton size="sm" :busy="busy" :disabled="!dirty" @click="$emit('save')">{{ label ?? t("common.saveChanges") }}</BaseButton>
+    <BaseButton size="sm" :busy="busy" :disabled="!dirty" @click="$emit('save')">{{ label ?? 'Save Changes' }}</BaseButton>
   </div>
 </template>

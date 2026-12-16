@@ -4,7 +4,6 @@ import { ChevronDown, ChevronRight, Pin, Search } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import ModalDialog from "$src/components/ui/ModalDialog.vue";
 import type { UpstreamServerOverviewDto } from "$lib/api/upstream-mcp";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{
   server: UpstreamServerOverviewDto | null;
@@ -133,11 +132,11 @@ function handleSave() {
 <template>
   <ModalDialog
     :open="Boolean(server)"
-    :title="server ? (isProxyMode ? t('upstream.tools.titleProxy', { name: server.config.name }) : t('upstream.tools.title', { name: server.config.name })) : t('upstream.tools.titleFallback')"
+    :title="server ? (isProxyMode ? `${server.config.name} · Tool Filter & Pinned Direct` : `${server.config.name} · Tool Filter`) : 'Tool Filter'"
     :description="
       isProxyMode
-        ? t('upstream.tools.descProxy')
-        : t('upstream.tools.descDirect')
+        ? 'Unchecked tools are completely disabled. Click the pin icon to pin high-frequency tools directly into tools/list; other enabled tools remain accessible on demand via the dedicated facade and proxy.'
+        : 'Unchecked tools will not be exposed to AI clients. To expose only a few high-frequency tools directly and proxy the rest, switch to Proxy mode first and pin them.'
     "
     :dismissible="!saving"
     @close="emit('close')"
@@ -152,7 +151,7 @@ function handleSave() {
           <input
             v-model="searchQuery"
             type="text"
-            :placeholder="t('upstream.tools.searchPlaceholder')"
+            placeholder="Filter tool name or description…"
             class="h-8 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] pl-8 pr-3 text-xs text-[var(--ui-text)] outline-none focus:border-[var(--ui-accent)]"
           />
         </div>
@@ -163,7 +162,7 @@ function handleSave() {
           @click="onlyPinned = !onlyPinned"
         >
           <Pin :size="12" />
-          {{ t("upstream.tools.onlyPinned", { count: pinnedCount }) }}
+          {{ `Pinned Only (${pinnedCount})` }}
         </BaseButton>
         <BaseButton
           v-if="isProxyMode && pinnedCount > 0"
@@ -171,10 +170,10 @@ function handleSave() {
           size="sm"
           @click="clearAllPins"
         >
-          {{ t("upstream.tools.clearPins") }}
+          Clear Pins
         </BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="enableAllFiltered">{{ t("upstream.tools.selectAll") }}</BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="disableAllFiltered">{{ t("upstream.tools.disableAll") }}</BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="enableAllFiltered">Select All</BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="disableAllFiltered">Disable All</BaseButton>
       </div>
 
       <div class="max-h-[48vh] divide-y divide-[var(--ui-line)] overflow-y-auto rounded-[var(--ui-radius-control)] border border-[var(--ui-line)]">
@@ -208,13 +207,13 @@ function handleSave() {
                   "
                   class="font-mono text-[10px] text-[var(--ui-text-muted)]"
                 >
-                  {{ t("upstream.tools.originalName", { name: tool.originalName }) }}
+                  {{ `(original: ${tool.originalName})` }}
                 </span>
                 <span
                   v-if="isProxyMode && pinnedSet.has(tool.originalName)"
                   class="rounded-full bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ui-accent)]"
                 >
-                  {{ t("upstream.tools.pinnedBadge") }}
+                  Pinned Direct
                 </span>
               </div>
               <p v-if="tool.description" class="mt-0.5 text-xs text-[var(--ui-text-secondary)]">
@@ -230,8 +229,8 @@ function handleSave() {
                   ? 'border-[var(--ui-accent)]/40 bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]'
                   : 'border-transparent text-[var(--ui-text-muted)] hover:border-[var(--ui-line)] hover:text-[var(--ui-text)]'
               "
-              :title="pinnedSet.has(tool.originalName) ? t('upstream.tools.unpinTitle') : t('upstream.tools.pinTitle')"
-              :aria-label="pinnedSet.has(tool.originalName) ? t('upstream.tools.unpinAria') : t('upstream.tools.pinAria')"
+              :title="pinnedSet.has(tool.originalName) ? 'Unpin direct exposure (proxy only)' : 'Pin directly to tools/list'"
+              :aria-label="pinnedSet.has(tool.originalName) ? 'Unpin direct exposure' : 'Pin direct exposure'"
               @click="togglePin(tool.originalName)"
             >
               <Pin :size="13" />
@@ -239,7 +238,7 @@ function handleSave() {
             <button
               type="button"
               class="shrink-0 rounded p-1 text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]"
-              :aria-label="t('upstream.tools.toggleSchemaAria')"
+              aria-label="Expand or collapse schema"
               @click="expandedTool = expandedTool === tool.originalName ? null : tool.originalName"
             >
               <ChevronDown v-if="expandedTool === tool.originalName" :size="14" />
@@ -254,20 +253,20 @@ function handleSave() {
         </div>
 
         <p v-if="!filteredTools.length" class="p-6 text-center text-xs text-[var(--ui-text-muted)]">
-          {{ t("upstream.tools.empty") }}
+          No matching tools
         </p>
       </div>
 
       <div class="flex items-center justify-between border-t border-[var(--ui-line)] pt-3">
         <span class="text-xs text-[var(--ui-text-muted)]">
-          {{ t("upstream.tools.summary", { enabled: enabledCount, total: server.tools.length }) }}
+          {{ `Enabled ${enabledCount} / ${server.tools.length} tools` }}
           <template v-if="isProxyMode">
-            {{ t("upstream.tools.pinnedSummaryBefore") }}<strong class="font-mono text-[var(--ui-accent)]">{{ pinnedCount }}</strong>{{ t("upstream.tools.pinnedSummaryAfter", { proxyCount: Math.max(0, enabledCount - pinnedCount) }) }}
+            {{ ' · Pinned direct ' }}<strong class="font-mono text-[var(--ui-accent)]">{{ pinnedCount }}</strong>{{ ` (${Math.max(0, enabledCount - pinnedCount)} via proxy)` }}
           </template>
         </span>
         <div class="flex items-center gap-2">
-          <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">{{ t("common.cancel") }}</BaseButton>
-          <BaseButton variant="primary" :busy="saving" @click="handleSave">{{ t("upstream.tools.save") }}</BaseButton>
+          <BaseButton variant="secondary" :disabled="saving" @click="emit('close')">Cancel</BaseButton>
+          <BaseButton variant="primary" :busy="saving" @click="handleSave">Save Settings</BaseButton>
         </div>
       </div>
     </div>

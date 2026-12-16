@@ -1,47 +1,47 @@
-# 如何开发
+# How to Develop
 
-> 本文档描述当前 Coding Tools MCP 的开发流程。开发前置条件遵循当前 AGENTS、MCP Probe Kit Skill、实际 Planning Mode 与仓库 Policy。
+> This document describes the development workflow for Coding Tools MCP. Prerequisites follow `AGENTS.md`, the MCP Probe Kit Skill, the active Planning Mode, and repository policies.
 
-## 开发入口
+## Entry Points
 
-桌面端运行：
+Run the desktop app:
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm run desktop
 ```
 
-只开发前端时可以使用 `pnpm run dev`，但它不能验证 Tauri IPC、系统托盘、Runtime、Keyring 等桌面能力，因此功能验收仍应回到 `pnpm run desktop`。
+For frontend-only work you can run `pnpm run dev`, but it cannot verify Tauri IPC, tray behavior, runtime, or keyring integration, so feature acceptance should still run under `pnpm run desktop`.
 
 ## Planning Mode
 
-Planning Mode 由桌面端控制：
+Planning Mode is controlled by the desktop app:
 
-- **Direct**：普通开发工具可以直接执行；
-- **Plan**：项目写入与命令执行被服务端阻止，只允许分析和规划；
-- **Goal**：写操作必须存在 Active focused Goal；若同时 focused Plan，则 Plan 必须属于该 Goal 且可执行。
+- **Direct**: normal development tools run directly;
+- **Plan**: workspace writes and command execution are blocked server-side; only analysis and planning are allowed;
+- **Goal**: write operations require an active focused Goal; if a Plan is also focused, it must belong to that Goal and be executable.
 
-Agent 不应通过聊天绕过模式。适合长期跟踪的工作可以创建 Goal / Plan，并在完成后请求人工验收。
+Agents must not bypass mode gates via chat. Long-running work can create a Goal / Plan and request human review when finished.
 
-## 推荐开发流程
+## Recommended Workflow
 
 ```text
-理解 Workspace / git status
-→ 阅读相关代码和当前 project-context
-→ 明确 Goal / Plan（需要时）
-→ 小批次修改
-→ 运行定向测试
-→ 检查 diff
-→ 运行质量门
-→ 分批 commit
-→ 请求 Goal / Plan review
+Inspect workspace / git status
+-> Read relevant code and current project-context
+-> Define Goal / Plan (when needed)
+-> Make small, focused edits
+-> Run targeted tests
+-> Inspect diff
+-> Run quality gates
+-> Commit in logical batches
+-> Request Goal / Plan review
 ```
 
-不要求为了修改普通代码先创建 Harness Task。Harness Task 适合需要额外基线、事件流或恢复能力的长任务。
+A Harness Task is not required for ordinary code edits; use Harness Tasks for long-running work that needs extra baselines, event streams, or recovery.
 
-## Tool API 开发规则
+## Tool API Rules
 
-默认 `compact` profile 使用 Stable Tool API v2。新增 Goal、Plan、Task、History 生命周期行为时，优先在以下聚合入口增加 `action`：
+The default `compact` profile uses Stable Tool API v2. When adding Goal, Plan, Task, or History lifecycle actions, prefer adding an `action` to these aggregate entry points:
 
 ```text
 history_manage
@@ -49,72 +49,72 @@ planning_manage
 task_manage
 ```
 
-不要无必要增加新的顶层 Tool。旧生命周期 Tool 只作为兼容层继续维护。
+Avoid adding unnecessary top-level tools. Legacy lifecycle tools remain only as a compatibility layer.
 
-所有 MCP 工具执行必须收口到：
+All MCP tool execution must go through:
 
 ```rust
 tools::dispatch::call_tool
 ```
 
-Transport 层不得复制 Policy、Planning Gate 或工具业务逻辑。
+Transport layers must not duplicate policy checks, planning gates, or tool business logic.
 
-## OAuth 开发规则
+## OAuth Rules
 
-MCP OAuth 使用 `auth/oauth_flow.rs`。修改 OAuth 时至少保持：
+MCP OAuth lives in `auth/oauth_flow.rs`. When editing OAuth, preserve at minimum:
 
-- PKCE 仅接受 `S256`；
-- 动态 Client 只能使用已注册 redirect URI；
-- Access Token 与 Refresh Token 类型不可混用；
-- 静态 Client 兼容流程不得被破坏；
-- metadata 与真实 endpoint/grant 保持一致。
+- PKCE accepts `S256` only;
+- Dynamic clients may only use registered redirect URIs;
+- Access tokens and refresh tokens are never interchangeable;
+- Static client compatibility remains intact;
+- Metadata matches actual endpoints and grants.
 
-## Planning / Execution 状态规则
+## Planning / Execution State Rules
 
-职责边界：
+Ownership boundaries:
 
-- Planning 保存 Goal / Plan 与人工验收；
-- Harness 保存 Task / operation / event；
-- History 保存长期对话事实；
-- Execution Ledger 只保存当前执行投影并关联三者。
+- Planning stores Goals / Plans and human acceptance;
+- Harness stores Tasks / operations / events;
+- History stores long-term conversation records;
+- Execution Ledger stores only the current execution projection linking all three.
 
-不要再创建第四套重复的“当前任务状态”。
+Do not introduce a fourth duplicate "current task state."
 
-## 版本与发布
+## Versioning & Releases
 
-产生安装包的功能/修复发布必须先同步升级：
+Feature or bugfix releases that produce installers must bump versions together in:
 
-1. `package.json`；
-2. `package-lock.json` 根版本；
-3. `src-tauri/Cargo.toml`；
-4. `src-tauri/Cargo.lock` 中本项目版本；
-5. `src-tauri/tauri.conf.json`。
+1. `package.json`;
+2. `package-lock.json` root version (if present);
+3. `src-tauri/Cargo.toml`;
+4. This package's version in `src-tauri/Cargo.lock`;
+5. `src-tauri/tauri.conf.json`.
 
-只做代码开发、测试或文档修改且本轮不构建交付安装包时，不强制提前升版本。
+Code, test, or doc changes that do not ship a release bundle do not require an early version bump.
 
-## 提交前质量门
+## Pre-Commit Quality Gate
 
-统一执行单个入口即可覆盖全部前端、脚本与 Rust（桌面 + Linux 无头）质量门：
+Run the single unified entry point to cover all frontend, script, and Rust (desktop + Linux headless) checks:
 
 ```bash
 pnpm run verify
 ```
 
-可选启用仓库内置原生 Git `pre-push` 钩子：
+Optionally enable the repository's native Git `pre-push` hook:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-也可按需单独运行：`pnpm run check:fe`、`pnpm run lint`、`pnpm run check:dead`、`pnpm run check:rust:fmt`、`pnpm run check:rust:clippy`、`pnpm run check:rust:test`。
+Individual checks are also available: `pnpm run check:fe`, `pnpm run lint`, `pnpm run check:dead`, `pnpm run check:rust:fmt`, `pnpm run check:rust:clippy`, `pnpm run check:rust:test`.
 
-本机缺少 rustfmt/clippy component 时不要静默跳过；记录环境限制，并保证 CI 的 stable toolchain 安装对应 component。
+If `rustfmt` or `clippy` is missing locally, do not silently skip it; note the environment limitation and ensure CI's stable toolchain installs those components.
 
 ---
-*返回索引: [../project-context.md](../project-context.md)*
+*Back to index: [../project-context.md](../project-context.md)*
 
-## UI 开发
+## UI Development
 
-公共视觉使用 `design-system.css` 的语义变量；页面样式只安排布局。新增公共组件需有稳定消费者并同步 `docs/ui/component-catalog.json`。开发页 `/dev/ui` 用于检查主题、品牌色、控件和键盘状态，生产构建不注册该入口。
+Shared visuals use semantic variables from `design-system.css`; page styles handle layout only. New shared components must have real consumers and update `docs/ui/component-catalog.json`. The dev route `/dev/ui` inspects themes, brand colors, controls, and keyboard states, and is not registered in production builds.
 
-不要在页面中另建任务焦点或独立状态轮询：使用 `ui-model.ts` 和共享资源；设置保存通过模块级队列读取并合并自身字段。
+Do not create separate task-focus state or independent status polling in pages: use `ui-model.ts` and shared stores; settings saves read and merge their own fields through the module-level queue.

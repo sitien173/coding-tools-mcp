@@ -3,7 +3,6 @@ import { computed } from "vue";
 import { Folder } from "@lucide/vue";
 import type { WorkspaceProfile } from "$lib/types";
 import { peekCachedWorkspaceGitSummary } from "$lib/workspace-status-cache";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{
   workspace: WorkspaceProfile;
@@ -20,7 +19,7 @@ const gitMeta = computed(() => {
     const branch = git.value.branch || "HEAD";
     return git.value.changedFiles > 0 ? `${branch} · ${git.value.changedFiles}` : branch;
   }
-  if (git.value.subRepositories.length) return t("workspaceNav.subRepos", { n: git.value.subRepositories.length });
+  if (git.value.subRepositories.length) return `${git.value.subRepositories.length} sub-repos`;
   return null;
 });
 const subtitle = computed(() => {

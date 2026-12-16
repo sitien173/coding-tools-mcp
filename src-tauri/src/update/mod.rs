@@ -65,24 +65,25 @@ fn parse_version_tuple(version: &str) -> Option<(u64, u64, u64)> {
 }
 
 pub fn parse_latest_release(body: &str, current_version: &str) -> AppResult<UpdateCheckResult> {
-    let release: GithubReleaseLatest = serde_json::from_str(body)
-        .map_err(|err| AppError::Message(format!("无法解析 GitHub Release 响应: {err}")))?;
+    let release: GithubReleaseLatest = serde_json::from_str(body).map_err(|err| {
+        AppError::Message(format!("Failed to parse GitHub Release response: {err}"))
+    })?;
     if release.tag_name.trim().is_empty() {
         return Err(AppError::Message(
-            "GitHub Release 响应缺少 tag_name。".into(),
+            "GitHub Release response is missing tag_name.".into(),
         ));
     }
     let latest_tag = release.tag_name.trim().to_string();
     let latest_version = normalize_tag(&latest_tag);
     if compare_versions(&latest_version, "0.0.0").is_none() {
         return Err(AppError::Message(format!(
-            "无法解析最新版本号: {latest_tag}"
+            "Failed to parse latest version: {latest_tag}"
         )));
     }
     let current = normalize_tag(current_version);
     let ordering = compare_versions(&latest_version, &current).ok_or_else(|| {
         AppError::Message(format!(
-            "无法比较版本: 当前={current} 最新={latest_version}"
+            "Failed to compare versions: current={current} latest={latest_version}"
         ))
     })?;
     let release_url = release
@@ -115,17 +116,17 @@ pub async fn check_app_update(settings: &AppSettings) -> AppResult<UpdateCheckRe
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-        .map_err(|err| AppError::Message(format!("检查更新失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Update check failed: {err}")))?;
 
     let status = response.status();
     let body = response
         .text()
         .await
-        .map_err(|err| AppError::Message(format!("读取更新响应失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to read update response: {err}")))?;
 
     if !status.is_success() {
         return Err(AppError::Message(format!(
-            "检查更新失败（HTTP {status}）。可稍后重试，或手动打开 Releases 页面。"
+            "Update check failed (HTTP {status}). Retry later or open the Releases page manually."
         )));
     }
 

@@ -335,7 +335,7 @@ pub fn build_state(
             current_document
                 .map(|document| markdown::document_title(&document.content, document.number))
         })
-        .unwrap_or_else(|| "尚未记录当前焦点".to_string());
+        .unwrap_or_else(|| "Current focus not recorded yet".to_string());
     let mut recent_changes = Vec::new();
     let mut open_items = Vec::new();
     for document in report.documents.iter().rev() {
@@ -368,7 +368,7 @@ pub fn build_state(
         .map(|entry| MemoryReference {
             number: entry.number,
             path: entry.path.clone(),
-            reason: "最近历史档案；可按需读取原文".into(),
+            reason: "Recent history archive; read full text on demand".into(),
         })
         .collect();
     MemoryState {
@@ -384,7 +384,7 @@ pub fn build_state(
                 .map(|entry| MemoryReference {
                     number: entry.number,
                     path: entry.path.clone(),
-                    reason: "当前 ChatGPT 会话档案".into(),
+                    reason: "Current ChatGPT session archive".into(),
                 })
         }),
         current_focus: truncate_text(&current_focus, STATE_FOCUS_LIMIT),

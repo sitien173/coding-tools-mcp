@@ -87,7 +87,7 @@ impl UpstreamExposeMode {
             "direct" => Ok(Self::Direct),
             "proxy" => Ok(Self::Proxy),
             other => Err(format!(
-                "不支持的暴露模式 `{other}`（可选 direct 或 proxy）"
+                "Unsupported expose mode `{other}` (expected direct or proxy)"
             )),
         }
     }
@@ -346,7 +346,7 @@ pub fn detect_self_loop(
                 });
                 if references_own_port || args.len() <= 1 {
                     return Some(format!(
-                        "禁止自环聚合：该 Stdio 命令指向当前 Coding Tools MCP 自身桥接入口（端口 {}）",
+                        "Self-loop aggregation blocked: this Stdio command points to this Coding Tools MCP bridge entry (port {})",
                         ctx.local_port
                     ));
                 }
@@ -357,14 +357,14 @@ pub fn detect_self_loop(
         | UpstreamTransportConfig::Sse { url, .. } => {
             if url_targets_loopback_port(url, ctx.local_port) {
                 return Some(format!(
-                    "禁止自环聚合：URL `{}` 指向当前本机 Global MCP 监听端口 {}",
+                    "Self-loop aggregation blocked: URL `{}` points to this local Global MCP listening port {}",
                     url.trim(),
                     ctx.local_port
                 ));
             }
             if url_matches_public_base(url, &ctx.public_url) {
                 return Some(format!(
-                    "禁止自环聚合：URL `{}` 指向当前 Global MCP 自身的公网入口",
+                    "Self-loop aggregation blocked: URL `{}` points to this Global MCP's own public endpoint",
                     url.trim()
                 ));
             }
@@ -417,18 +417,18 @@ fn url_matches_public_base(raw_url: &str, public_base: &str) -> bool {
 pub fn validate_http_url(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("MCP 服务 URL 不能为空".into());
+        return Err("MCP server URL cannot be empty".into());
     }
     let parsed =
-        reqwest::Url::parse(trimmed).map_err(|err| format!("无效的 URL `{trimmed}`: {err}"))?;
+        reqwest::Url::parse(trimmed).map_err(|err| format!("Invalid URL `{trimmed}`: {err}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(format!(
-            "仅支持 http:// 或 https:// 协议，当前为 `{}`",
+            "Only http:// or https:// protocols are supported, got `{}`",
             parsed.scheme()
         ));
     }
     if parsed.host_str().is_none() {
-        return Err(format!("URL 缺少主机名: `{trimmed}`"));
+        return Err(format!("URL is missing a host: `{trimmed}`"));
     }
     Ok(trimmed.to_string())
 }

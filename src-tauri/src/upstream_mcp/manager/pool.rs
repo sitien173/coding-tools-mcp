@@ -274,7 +274,7 @@ impl UpstreamHub {
             .servers
             .iter()
             .find(|s| s.id == server_id || s.alias.eq_ignore_ascii_case(server_id))
-            .ok_or_else(|| format!("未找到上游 MCP 服务 `{server_id}`"))?
+            .ok_or_else(|| format!("Upstream MCP server `{server_id}` not found"))?
             .clone();
 
         let client = self.get_or_connect(&settings, &server, false).await?;
@@ -317,7 +317,9 @@ impl UpstreamHub {
                 server_name: String::new(),
                 server_version: String::new(),
                 tool_count: 0,
-                error: Some(format!("未找到上游 MCP 服务 `{server_id_or_alias}`")),
+                error: Some(format!(
+                    "Upstream MCP server `{server_id_or_alias}` not found"
+                )),
                 stderr_tail: Vec::new(),
             };
         };

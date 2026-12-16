@@ -42,7 +42,7 @@ fn frpc_status() -> SoftwareStatus {
     };
     SoftwareStatus {
         kind: "frpc".into(),
-        name: "frp 客户端 (frpc)".into(),
+        name: "frp client (frpc)".into(),
         installed,
         path: path.to_string_lossy().to_string(),
         managed,
@@ -82,7 +82,7 @@ pub async fn install_software(kind: &str) -> AppResult<SoftwareStatus> {
             download_cloudflared_to_cache().await?;
             Ok(cloudflared_status())
         }
-        other => Err(AppError::Message(format!("未知软件: {other}"))),
+        other => Err(AppError::Message(format!("Unknown software: {other}"))),
     }
 }
 
@@ -92,18 +92,20 @@ pub fn uninstall_software(kind: &str) -> AppResult<SoftwareStatus> {
     let cache_path = match kind {
         "frpc" => cached_frpc_path(),
         "cloudflared" => cached_cloudflared_path(),
-        other => return Err(AppError::Message(format!("未知软件: {other}"))),
+        other => return Err(AppError::Message(format!("Unknown software: {other}"))),
     };
 
     let Some(path) = cache_path else {
-        return Err(AppError::Message("无法解析缓存目录。".into()));
+        return Err(AppError::Message(
+            "Unable to resolve cache directory.".into(),
+        ));
     };
 
     if path.is_file() {
         std::fs::remove_file(&path)?;
     } else {
         return Err(AppError::Message(
-            "该软件不是由本应用安装的，无法在此卸载。".into(),
+            "This software was not installed by this app and cannot be uninstalled here.".into(),
         ));
     }
 

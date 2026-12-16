@@ -16,7 +16,6 @@ import {
   useWorkspaceStatus,
 } from "$lib/workspace-status-cache";
 import { openWorkspaceInIde, type DetectedIdeDto } from "$lib/api/workspaces";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { statusPresentation } from "$lib/ui-model";
 import type { WorkspaceProfile } from "$lib/types";
@@ -54,7 +53,7 @@ const changes = computed(() =>
   git.value ? (git.value.available ? git.value.changedFiles : 0) + git.value.subRepositories.reduce((n, r) => n + r.changedFiles, 0) : null,
 );
 const { copyText } = useClipboard(1600);
-const projectPrompt = computed(() => t("workspace.overview.projectPrompt", { name: props.profile.name, id: props.workspaceId }));
+const projectPrompt = computed(() => `Please enter workspace ${props.profile.name} (workspace_id: ${props.workspaceId}) via Coding Tools MCP, inspect the project structure and Git status first without modifying files, and wait for my next task.`);
 
 async function openIde(id: string) {
   try {
@@ -83,19 +82,19 @@ onMounted(() => {
 <template>
   <div class="ui-stack">
     <div v-if="gitQuery.error" class="ui-banner ui-banner--warning" role="status">
-      <span>{{ t("workspace.overview.summaryFailed", { error: gitQuery.error }) }}</span>
-      <BaseButton variant="secondary" size="sm" @click="refresh">{{ t("common.retry") }}</BaseButton>
+      <span>{{ `Summary update failed—showing previous data. ${gitQuery.error}` }}</span>
+      <BaseButton variant="secondary" size="sm" @click="refresh">Retry</BaseButton>
     </div>
 
     <GlassCard>
       <div class="ui-section-heading">
-        <div><h2>{{ t("workspace.overview.startDevTitle") }}</h2><p>{{ t("workspace.overview.startDevDesc") }}</p></div>
+        <div><h2>Start Developing</h2><p>Select this project in a connected AI client and describe what you want to build.</p></div>
       </div>
-      <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("workspace.overview.currentPermission", { perm: effectivePermission === "trusted" ? t("workspace.overview.permTrusted") : effectivePermission === "dangerous" ? t("workspace.overview.permDangerous") : effectivePermission === "safe" ? t("workspace.overview.permSafe") : t("workspace.overview.permPending") }) }}</p>
+      <p class="text-xs text-[var(--ui-text-secondary)]">{{ `Current permission: ${effectivePermission === "trusted" ? 'Trusted Commands' : effectivePermission === "dangerous" ? 'Full Command Access (Workspace)' : effectivePermission === "safe" ? 'Restricted Safe' : 'Pending'} · Native process execution` }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
-        <BaseButton size="sm" @click="copyText(projectPrompt, { key: 'project-prompt', label: t('workspace.overview.projectPromptLabel') })">{{ t("workspace.overview.copyProjectPrompt") }}</BaseButton>
-        <BaseButton size="sm" variant="secondary" @click="router.push('/settings/connection')">{{ t("workspace.overview.connectClients") }}</BaseButton>
-        <BaseButton size="sm" variant="secondary" @click="emit('navigate', 'changes')">{{ t("workspace.overview.viewChanges") }}</BaseButton>
+        <BaseButton size="sm" @click="copyText(projectPrompt, { key: 'project-prompt', label: 'Project access prompt' })">Copy Project Prompt</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="router.push('/settings/connection')">Connect AI Clients</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="emit('navigate', 'changes')">View Code Changes</BaseButton>
       </div>
     </GlassCard>
 
@@ -103,11 +102,11 @@ onMounted(() => {
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>{{ t("workspace.overview.codeAndSessionsTitle") }}</h2>
-            <p>{{ t("workspace.overview.codeAndSessionsDesc") }}</p>
+            <h2>{{ 'Code & Active Sessions' }}</h2>
+            <p>Git working tree status and MCP sessions currently bound to this workspace.</p>
           </div>
           <BaseButton variant="ghost" size="sm" @click="refresh">
-            <RefreshCw :size="13" /> {{ t("common.refresh") }}
+            <RefreshCw :size="13" /> Refresh
           </BaseButton>
         </div>
 
@@ -117,12 +116,12 @@ onMounted(() => {
               <GitBranch :size="14" />
             </span>
             <div class="min-w-0">
-              <span class="block text-[11px] text-[var(--ui-text-muted)]">{{ t("workspace.overview.currentBranch") }}</span>
+              <span class="block text-[11px] text-[var(--ui-text-muted)]">Current Branch</span>
               <strong
                 class="block truncate font-mono text-sm font-semibold text-[var(--ui-text)]"
-                :title="git?.available ? git.branch || t('workspace.overview.detachedHead') : undefined"
+                :title="git?.available ? git.branch || 'Detached HEAD' : undefined"
               >
-                {{ git?.available ? git.branch || t("workspace.overview.detachedHead") : git?.subRepositories.length ? t("workspace.overview.subReposCount", { n: git.subRepositories.length }) : t("workspace.overview.notGitRepo") }}
+                {{ git?.available ? git.branch || 'Detached HEAD' : git?.subRepositories.length ? `${git.subRepositories.length} sub-repos` : 'Not a Git repo' }}
               </strong>
             </div>
           </div>
@@ -136,31 +135,31 @@ onMounted(() => {
 
         <div class="grid grid-cols-2 gap-3">
           <button class="ui-metric-action" @click="emit('navigate', 'changes')">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.changedFiles") }}</span>
+            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">Changed Files</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ changes ?? "—" }}</strong>
           </button>
           <div class="ui-inset px-4 py-3.5">
-            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">{{ t("workspace.overview.activeSessions") }}</span>
+            <span class="block whitespace-nowrap text-xs text-[var(--ui-text-muted)]">Active Sessions</span>
             <strong class="mt-1.5 block text-2xl font-semibold tabular-nums leading-tight">{{ mcp?.sessions.filter((s) => s.workspaceId === workspaceId).length ?? "—" }}</strong>
           </div>
         </div>
 
         <p v-if="git?.lastCommit" class="ui-inset mt-3.5 truncate px-3.5 py-2.5 font-mono text-xs text-[var(--ui-text-secondary)]" :title="git.lastCommit">
-          {{ t("workspace.overview.lastCommit", { commit: git.lastCommit }) }}
+          {{ `Latest commit · ${git.lastCommit}` }}
         </p>
 
         <div v-if="ides.length" class="ui-actions mt-4">
           <BaseButton v-for="ide in ides" :key="ide.id" variant="secondary" size="sm" @click="openIde(ide.id)">
-            <Code2 :size="13" /> {{ t("workspace.overview.openInIde", { name: ide.name }) }}
+            <Code2 :size="13" /> {{ `Open in ${ide.name}` }}
           </BaseButton>
         </div>
 
         <details v-if="git?.subRepositories.length" class="ui-disclosure mt-4">
-          <summary>{{ t("workspace.overview.subRepoStatus", { n: git.subRepositories.length }) }}</summary>
+          <summary>{{ `Sub-repositories · ${git.subRepositories.length}` }}</summary>
           <div class="ui-disclosure-body">
             <div v-for="repo in git.subRepositories" :key="repo.path" class="ui-data-row text-xs">
-              <span>{{ repo.name }} · {{ repo.branch || t("workspace.overview.detachedHead") }}</span>
-              <span class="font-mono">{{ t("workspace.overview.subRepoChanges", { n: repo.changedFiles }) }} · ↑{{ repo.ahead }} ↓{{ repo.behind }}</span>
+              <span>{{ repo.name }} · {{ repo.branch || 'Detached HEAD' }}</span>
+              <span class="font-mono">{{ `${repo.changedFiles} changes` }} · ↑{{ repo.ahead }} ↓{{ repo.behind }}</span>
             </div>
           </div>
         </details>
@@ -169,34 +168,34 @@ onMounted(() => {
       <GlassCard>
         <div class="ui-section-heading">
           <div>
-            <h2>{{ t("workspace.overview.policyOverviewTitle") }}</h2>
-            <p>{{ t("workspace.overview.policyOverviewDesc") }}</p>
+            <h2>Execution Policy Overview</h2>
+            <p>Active permission and recording mode.</p>
           </div>
-          <BaseButton variant="secondary" size="sm" @click="router.push({ path: `/workspace/${workspaceId}/settings`, query: { panel: 'policy' } })">{{ t("workspace.overview.adjustConfig") }}</BaseButton>
+          <BaseButton variant="secondary" size="sm" @click="router.push({ path: `/workspace/${workspaceId}/settings`, query: { panel: 'policy' } })">Adjust Config</BaseButton>
         </div>
-        <p v-if="globalQuery.error || globalQuery.stale" class="ui-muted mb-2">{{ t("workspace.overview.globalSummaryStale") }}</p>
+        <p v-if="globalQuery.error || globalQuery.stale" class="ui-muted mb-2">Global runtime summary needs refresh.</p>
         <details class="ui-disclosure">
-          <summary>{{ t("workspace.overview.viewPolicyDetails") }}</summary>
+          <summary>View detailed execution policy</summary>
           <div class="ui-disclosure-body policy-overview-grid">
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.globalMcpService") }}</span>
+            <span class="text-[var(--ui-text-secondary)]">Global MCP Service</span>
             <StatusPill :status="globalQuery.error || globalQuery.stale ? 'unknown' : mcp?.state" />
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.toolProfile") }}</span>
+            <span class="text-[var(--ui-text-secondary)]">Tool Profile</span>
             <strong class="font-medium">{{ statusPresentation(profile.runtime.tool_profile).label }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.permissionSource") }}</span>
-            <strong class="font-medium">{{ profile.runtime.inherit_global_execution_policy ? t("workspace.overview.sourceInherit") : t("workspace.overview.sourceOverride") }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">Permission Source</span>
+            <strong class="font-medium">{{ profile.runtime.inherit_global_execution_policy ? 'Inherit Global' : 'Workspace Override' }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.effectiveCmdPerm") }}</span>
-            <strong class="font-medium">{{ effectivePermission === "dangerous" ? t("workspace.overview.fullCmdPerm") : effectivePermission ? statusPresentation(effectivePermission).label : t("workspace.overview.permPending") }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">Effective Command Permission</span>
+            <strong class="font-medium">{{ effectivePermission === "dangerous" ? 'Full Command Access' : effectivePermission ? statusPresentation(effectivePermission).label : 'Pending' }}</strong>
           </div>
           <div class="ui-data-row text-sm">
-            <span class="text-[var(--ui-text-secondary)]">{{ t("workspace.overview.devHistoryRecording") }}</span>
-            <strong class="font-medium">{{ profile.runtime.history_recording === false ? t("workspace.overview.recordingOff") : t("workspace.overview.recordingOn") }}</strong>
+            <span class="text-[var(--ui-text-secondary)]">Dev History Recording</span>
+            <strong class="font-medium">{{ profile.runtime.history_recording === false ? 'Off' : 'On' }}</strong>
           </div>
           </div>
         </details>
@@ -204,28 +203,28 @@ onMounted(() => {
     </div>
 
     <details class="ui-disclosure" @toggle="($event.target as HTMLDetailsElement).open && loadActivity()">
-      <summary>{{ t("workspace.overview.activityStatsTitle") }} <span class="ui-muted">{{ t("workspace.overview.onDemandRead") }}</span></summary>
+      <summary>Cumulative Change Activity <span class="ui-muted">Loaded on demand</span></summary>
       <div class="ui-disclosure-body">
-        <p v-if="activityError" class="ui-danger text-xs" role="alert">{{ t("workspace.overview.activityUpdateFailed", { error: activityError }) }}</p>
+        <p v-if="activityError" class="ui-danger text-xs" role="alert">{{ `Update failed: ${activityError}` }}</p>
         <div v-if="activity" class="ui-metric-grid">
           <div>
-            <span>{{ t("workspace.overview.recordedOps") }}</span>
+            <span>Recorded Operations</span>
             <strong>{{ activity.totalOperations }}</strong>
           </div>
           <div>
-            <span>{{ t("workspace.overview.filesTouched") }}</span>
+            <span>Files Touched</span>
             <strong>{{ activity.totalFiles }}</strong>
           </div>
           <div>
-            <span>{{ t("workspace.overview.totalAdditions") }}</span>
+            <span>Total Lines Added</span>
             <strong class="text-[var(--ui-success)]">+{{ activity.totalAdditions }}</strong>
           </div>
           <div>
-            <span>{{ t("workspace.overview.totalDeletions") }}</span>
+            <span>Total Lines Deleted</span>
             <strong class="text-[var(--ui-danger)]">−{{ activity.totalDeletions }}</strong>
           </div>
         </div>
-        <EmptyState v-else :title="t('workspace.overview.noActivityTitle')" :description="t('workspace.overview.noActivityDesc')" />
+        <EmptyState v-else title="No activity stats yet" description="AI edit operations recorded while history recording is enabled will be summarized here." />
       </div>
     </details>
   </div>

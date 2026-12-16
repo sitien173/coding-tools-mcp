@@ -134,7 +134,7 @@ pub(crate) fn sample_webview_memory() -> AppResult<WebviewMemorySample> {
 pub async fn get_webview_memory_sample() -> AppResult<WebviewMemorySample> {
     tauri::async_runtime::spawn_blocking(sample_webview_memory)
         .await
-        .map_err(|err| AppError::Message(format!("内存采样任务失败: {err}")))?
+        .map_err(|err| AppError::Message(format!("Failed to sample UI memory: {err}")))?
 }
 
 /// Destroy and recreate the main WebView window so Edge WebView2 processes are
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn sample_webview_memory_is_supported_and_reports_main_memory() {
-        let sample = sample_webview_memory().expect("采样界面内存不应失败");
+        let sample = sample_webview_memory().expect("sampling UI memory should not fail");
         assert!(sample.supported);
         assert!(sample.main_mb > 0.0);
     }

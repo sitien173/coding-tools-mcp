@@ -85,7 +85,7 @@ fn check_mcp_surface_scope(
                 Json(json!({
                     "ok": false,
                     "code": "LAN_MCP_DISABLED",
-                    "message": "当前主机未开启局域网直连 /mcp；请在本机通过 127.0.0.1 连接以跨设备访问配对工作区，或在「设置 → 连接」中开启「允许局域网未配对客户端直连 /mcp」。"
+                    "message": "Direct LAN /mcp access is disabled on this host. Connect via 127.0.0.1 locally to access paired workspaces across devices, or enable Allow Unpaired LAN Clients Direct /mcp in Settings -> Connections."
                 })),
             )
                 .into_response(),
@@ -103,7 +103,7 @@ fn check_mcp_surface_scope(
                 Json(json!({
                     "ok": false,
                     "code": "NOAUTH_LOOPBACK_ONLY",
-                    "message": "无认证模式仅允许本机 127.0.0.1 非浏览器客户端直接访问，禁止通过局域网、组网网卡或公网隧道无认证调用。"
+                    "message": "No-auth mode only allows local 127.0.0.1 non-browser clients; unauthenticated calls over LAN, VPN interfaces, or public tunnels are blocked."
                 })),
             )
                 .into_response(),
@@ -387,12 +387,12 @@ async fn port_preview(State(state): State<ListenerState>, request: Request) -> R
 fn bind_listener(port: u16, allow_lan_access: bool) -> Result<tokio::net::TcpListener, String> {
     let addr = local_network::bind_addr(port, allow_lan_access);
     let listener = std::net::TcpListener::bind(addr)
-        .map_err(|err| format!("MCP 本地端口 {port} 绑定失败: {err}"))?;
+        .map_err(|err| format!("Failed to bind local MCP port {port}: {err}"))?;
     listener
         .set_nonblocking(true)
-        .map_err(|err| format!("MCP 本地端口 {port} 设置非阻塞失败: {err}"))?;
+        .map_err(|err| format!("Failed to set local MCP port {port} non-blocking: {err}"))?;
     tokio::net::TcpListener::from_std(listener)
-        .map_err(|err| format!("MCP 本地监听器初始化失败: {err}"))
+        .map_err(|err| format!("Failed to initialize local MCP listener: {err}"))
 }
 
 struct ChannelSseStream {
@@ -450,7 +450,7 @@ async fn mcp_get(
                 Json(json!({
                     "ok": false,
                     "code": "MCP_SESSION_INVALID",
-                    "message": "MCP session 不存在或已过期。"
+                    "message": "MCP session does not exist or has expired."
                 })),
             )
                 .into_response();
@@ -544,7 +544,7 @@ fn reject_upstream_self_loop(headers: &HeaderMap, body: &Value) -> Option<Respon
                 "id": body.get("id").cloned().unwrap_or(Value::Null),
                 "error": {
                     "code": -32602,
-                    "message": "UPSTREAM_SELF_LOOP_BLOCKED: 检测到上游 MCP 聚合自环调用当前 Coding Tools MCP 实例，已强制拦截。",
+                    "message": "UPSTREAM_SELF_LOOP_BLOCKED: Detected an upstream MCP aggregation self-loop calling this Coding Tools MCP instance; blocked.",
                     "data": { "reason": "UPSTREAM_SELF_LOOP_BLOCKED", "retryable": false }
                 }
             })),
@@ -623,34 +623,33 @@ async fn mcp_post(
     // Validate and pin the explicit transport session before any tool-specific
     // dispatch (including port previews). An expired session
     // must never reach a side effect or be silently replaced by a new session.
-    let _transport_lease = if let Some(header) = headers.get(MCP_SESSION_HEADER) {
-        let lease = header
-            .to_str()
-            .ok()
-            .map(str::trim)
-            .filter(|id| !id.is_empty())
-            .and_then(|id| state.gateway.sessions.begin_request(id));
-        match lease {
-            Some(lease) => Some(lease),
-            None => {
-                return (
+    let _transport_lease =
+        if let Some(header) = headers.get(MCP_SESSION_HEADER) {
+            let lease = header
+                .to_str()
+                .ok()
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .and_then(|id| state.gateway.sessions.begin_request(id));
+            match lease {
+                Some(lease) => Some(lease),
+                None => return (
                     StatusCode::NOT_FOUND,
                     Json(json!({
                         "jsonrpc": "2.0",
                         "id": body.get("id").cloned().unwrap_or(Value::Null),
                         "error": {
                             "code": -32602,
-                            "message": "MCP session 不存在或已过期。请重新建立 MCP 连接。",
+                            "message": "MCP session does not exist or has expired. Reconnect MCP.",
                             "data": { "reason": "MCP_SESSION_INVALID", "retryable": false }
                         }
                     })),
                 )
-                    .into_response()
+                    .into_response(),
             }
-        }
-    } else {
-        None
-    };
+        } else {
+            None
+        };
 
     let meta = RpcRequestMeta::from_body_with_len(&body, request_bytes);
     // Only the verified HTTP ingress may manage preview capabilities. Raw
@@ -978,7 +977,7 @@ async fn handle_worker_failure(
                 "stage": "rpc_worker",
                 "reason": "worker_failed",
                 "retryable": true,
-                "suggestion": "重试请求或重启 MCP 运行时"
+                "suggestion": "Retry the request or restart the MCP runtime"
             }
         }
     });

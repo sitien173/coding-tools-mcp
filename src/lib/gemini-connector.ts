@@ -1,4 +1,3 @@
-import { t } from "./i18n";
 
 /** Gemini Apps only accepts a publicly reachable HTTPS Streamable HTTP MCP URL. */
 export const GEMINI_APP_URL = "https://gemini.google.com/";
@@ -46,13 +45,13 @@ export function assessGeminiLocalConnection(input: GeminiLocalConnectionInput) {
   const authSupported = input.authType === "oauth" || input.authType === "noauth";
   const bridgePrepared = input.binaryReady !== false && input.credentialsReady !== false;
   const issues: string[] = [];
-  if (!command) issues.push(t("gemini.local.issueInvalidEndpoint"));
-  if (!input.mcpRunning) issues.push(t("gemini.local.issueMcpStopped"));
-  if (input.authType === "bearer") issues.push(t("gemini.local.issueBearerUnsupported"));
-  if (!input.authType) issues.push(t("gemini.local.issueAuthUnknown"));
-  if (input.authType === "noauth") issues.push(t("gemini.local.issueNoauthWarning"));
+  if (!command) issues.push("Local MCP address must be an HTTP /mcp endpoint on 127.0.0.1 or localhost (with port).");
+  if (!input.mcpRunning) issues.push("Start the Global MCP service first; the local bridge does not launch the desktop app by itself.");
+  if (input.authType === "bearer") issues.push("Bearer mode is active; to avoid exposing secrets in the command, no config with a token is auto-generated. Use OAuth or configure a secure credentials file manually.");
+  if (!input.authType) issues.push("Global MCP authentication mode has not loaded yet; refresh the connection status first.");
+  if (input.authType === "noauth") issues.push("No-auth mode is active and only suitable for trusted local environments; OAuth is recommended.");
   if (authSupported && !bridgePrepared) {
-    issues.push(input.bridgeIssue?.trim() || t("gemini.local.issueBridgeUnprepared"));
+    issues.push(input.bridgeIssue?.trim() || "Local bridge entry or OAuth credentials are not prepared yet; click \"Generate Credentials & Copy\".");
   }
   return {
     command,
@@ -99,13 +98,13 @@ export function validGeminiMcpEndpoint(input: string): boolean {
 export function assessGeminiConnection(input: GeminiConnectionInput) {
   const validEndpoint = validGeminiMcpEndpoint(input.endpoint);
   const issues: string[] = [];
-  if (!input.publicEnabled) issues.push(t("gemini.cloud.issuePublicDisabled"));
-  if (!validEndpoint) issues.push(t("gemini.cloud.issueInvalidEndpoint"));
-  if (!input.mcpRunning) issues.push(t("gemini.cloud.issueMcpStopped"));
-  if (input.authType !== "oauth") issues.push(t("gemini.cloud.issueRequireOauth"));
-  if (input.configDirty) issues.push(t("gemini.cloud.issueConfigDirty"));
-  if (input.publicHealth === "failed") issues.push(t("gemini.cloud.issueHealthFailed"));
-  if (input.publicHealth === "unchecked") issues.push(t("gemini.cloud.issueHealthUnchecked"));
+  if (!input.publicEnabled) issues.push("Enable Public Connection first and configure Cloudflare, FRP, or your own HTTPS reverse proxy.");
+  if (!validEndpoint) issues.push("A publicly reachable HTTPS /mcp URL is required; local or private network addresses cannot be used.");
+  if (!input.mcpRunning) issues.push("Start the Global MCP service first.");
+  if (input.authType !== "oauth") issues.push("Select OAuth under App Settings → Connection → Auth & Access Scope (hot-reloads automatically on save). Gemini custom apps prefer OAuth/DCR.");
+  if (input.configDirty) issues.push("Public settings have unsaved changes; save and apply before copying the URL.");
+  if (input.publicHealth === "failed") issues.push("Public health check failed; resolve the issue before connecting Gemini.");
+  if (input.publicHealth === "unchecked") issues.push("Public endpoint not verified yet; run a health check in Connection Health first.");
   return {
     validEndpoint,
     canCopy: input.publicEnabled && validEndpoint && !input.configDirty,

@@ -357,7 +357,7 @@ impl UpstreamClient {
                         .await
                         .map_err(RpcTransportError::into_message)
                 } else {
-                    Err("上游 MCP 会话已过期".into())
+                    Err("Upstream MCP session expired".into())
                 }
             }
             Err(err) => Err(err.into_message()),
@@ -396,9 +396,11 @@ fn extract_rpc_result(raw: &Value, method: &str) -> Result<Value, String> {
             .get("message")
             .and_then(Value::as_str)
             .unwrap_or("unknown upstream error");
-        return Err(format!("上游 MCP `{method}` 返回错误 ({code}): {msg}"));
+        return Err(format!(
+            "Upstream MCP `{method}` returned error ({code}): {msg}"
+        ));
     }
     raw.get("result")
         .cloned()
-        .ok_or_else(|| format!("上游 MCP `{method}` 响应缺少 result 字段"))
+        .ok_or_else(|| format!("Upstream MCP `{method}` response is missing the result field"))
 }

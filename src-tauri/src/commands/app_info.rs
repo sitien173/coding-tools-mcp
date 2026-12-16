@@ -9,7 +9,7 @@ use crate::update::{check_app_update as check_update, UpdateCheckResult};
 pub async fn open_url(url: String) -> AppResult<()> {
     tauri::async_runtime::spawn_blocking(move || platform_open_url(&url))
         .await
-        .map_err(|err| AppError::Message(format!("打开链接任务失败: {err}")))?
+        .map_err(|err| AppError::Message(format!("Failed to open link: {err}")))?
 }
 
 #[tauri::command]

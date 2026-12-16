@@ -155,8 +155,9 @@ pub async fn force_stop_child(mut child: Child, pid: Option<u32>, label: &str) -
     }
     time::timeout(Duration::from_secs(3), child.wait())
         .await
-        .map_err(|_| AppError::Message(format!("等待 {label} 退出超时。")))??;
-    process_tree_result
-        .map_err(|error| AppError::Message(format!("终止 {label} 进程树失败：{error}")))?;
+        .map_err(|_| AppError::Message(format!("Timed out waiting for {label} to exit.")))??;
+    process_tree_result.map_err(|error| {
+        AppError::Message(format!("Failed to terminate {label} process tree: {error}"))
+    })?;
     Ok(())
 }

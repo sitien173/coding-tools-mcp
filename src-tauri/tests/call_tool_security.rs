@@ -81,7 +81,7 @@ fn high_risk_github_patch_is_allowed_when_workspace_setting_is_enabled() {
     );
     assert_ok(&out);
     assert_eq!(
-        fs::read_to_string(fx.root.join(".github/workflows/ci.yml")).expect("读取 workflow"),
+        fs::read_to_string(fx.root.join(".github/workflows/ci.yml")).expect("read workflow"),
         "name: CI\n"
     );
 }
@@ -114,7 +114,7 @@ fn high_risk_manifest_patch_is_allowed_when_workspace_setting_is_enabled() {
     );
     assert_ok(&out);
     assert!(fs::read_to_string(fx.root.join("package.json"))
-        .expect("读取 package.json")
+        .expect("read package.json")
         .contains("\"version\": \"0.0.1\""));
 }
 
@@ -122,8 +122,8 @@ fn high_risk_manifest_patch_is_allowed_when_workspace_setting_is_enabled() {
 fn deleting_high_risk_file_still_requires_confirmation_when_enabled() {
     let fx = tiny_js_fixture();
     let workflow_dir = fx.root.join(".github/workflows");
-    fs::create_dir_all(&workflow_dir).expect("创建 workflow 目录");
-    fs::write(workflow_dir.join("ci.yml"), "name: CI\n").expect("创建 workflow");
+    fs::create_dir_all(&workflow_dir).expect("create workflow dir");
+    fs::write(workflow_dir.join("ci.yml"), "name: CI\n").expect("create workflow");
     let mut ctx = ctx_for(&fx.root);
     ctx.policy.allow_high_risk_writes = true;
 
@@ -174,7 +174,7 @@ fn read_file_rejects_explicit_external_path() {
 fn external_read_tools_reject_directory_listing_and_search() {
     let fx = malicious_fixture();
     let ctx = ctx_for(&fx.root);
-    let parent = fx.outside_secret.parent().expect("外部目录");
+    let parent = fx.outside_secret.parent().expect("outside dir");
     let parent_text = parent.to_string_lossy().to_string();
 
     let listed_result = invoke(&ctx, "list_dir", json!({"path": parent_text}));
@@ -201,14 +201,14 @@ fn view_image_rejects_explicit_external_path() {
     let image_path = fx
         .outside_secret
         .parent()
-        .expect("外部目录")
+        .expect("outside dir")
         .join("outside-probe.png");
     let png_1x1: &[u8] = &[
         137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
         0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 240,
         31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
     ];
-    fs::write(&image_path, png_1x1).expect("写入测试图片");
+    fs::write(&image_path, png_1x1).expect("write test image");
     let result = invoke(
         &ctx_for(&fx.root),
         "view_image",
@@ -315,8 +315,8 @@ fn deleting_readme_requires_explicit_confirmation() {
 fn deleting_git_assets_is_always_rejected() {
     let fx = tiny_js_fixture();
     let git_dir = fx.root.join(".git");
-    fs::create_dir_all(&git_dir).expect("创建 git 目录");
-    fs::write(git_dir.join("config"), "[core]\n").expect("创建 git 配置");
+    fs::create_dir_all(&git_dir).expect("create git dir");
+    fs::write(git_dir.join("config"), "[core]\n").expect("create git config");
     let ctx = ctx_for(&fx.root);
     let out = invoke(
         &ctx,
@@ -354,7 +354,7 @@ fn destructive_command_targeting_git_is_always_rejected() {
         &json!({"cmd": "rm -rf .git", "confirm": true}),
         &policy,
     )
-    .expect_err("删除 .git 必须拒绝");
+    .expect_err("deleting .git must be rejected");
     assert!(matches!(
         error,
         coding_tools_mcp_desktop_lib::tools::policy::PolicyError::ProtectedRepositoryAsset(_)
@@ -373,7 +373,7 @@ fn interpreter_command_cannot_delete_git_assets() {
         }),
         &policy,
     )
-    .expect_err("解释器删除 .git 必须拒绝");
+    .expect_err("interpreter deleting .git must be rejected");
     assert!(matches!(
         error,
         coding_tools_mcp_desktop_lib::tools::policy::PolicyError::ProtectedRepositoryAsset(_)
@@ -392,7 +392,7 @@ fn interpreter_command_cannot_delete_github_assets() {
         }),
         &policy,
     )
-    .expect_err("解释器删除 .github 必须拒绝");
+    .expect_err("interpreter deleting .github must be rejected");
     assert!(matches!(
         error,
         coding_tools_mcp_desktop_lib::tools::policy::PolicyError::ProtectedRepositoryAsset(_)
@@ -411,7 +411,7 @@ fn interpreter_command_cannot_write_outside_workspace_scope() {
         }),
         &policy,
     )
-    .expect_err("workspace scope 不得写入外部路径");
+    .expect_err("workspace scope must not write outside paths");
     assert!(error.to_string().contains("WORKSPACE_PATH_PROTECTED"));
 }
 
@@ -426,7 +426,7 @@ fn interpreter_command_cannot_write_git_files() {
         }),
         &policy,
     )
-    .expect_err("普通解释器不得写入 .git");
+    .expect_err("normal interpreter must not write .git");
     assert!(matches!(
         error,
         coding_tools_mcp_desktop_lib::tools::policy::PolicyError::ProtectedRepositoryAsset(_)
@@ -438,7 +438,7 @@ fn interpreter_command_cannot_write_git_files() {
 fn apply_patch_allows_modifying_a_normal_file() {
     let fx = tiny_js_fixture();
     let target = fx.root.join("src/normal.txt");
-    fs::write(&target, "before\n").expect("创建待修改文件");
+    fs::write(&target, "before\n").expect("create file to modify");
     let ctx = ctx_for(&fx.root);
     let out = invoke(
         &ctx,
@@ -449,7 +449,7 @@ fn apply_patch_allows_modifying_a_normal_file() {
     );
     assert_ok(&out);
     assert!(fs::read_to_string(target)
-        .expect("读取修改后的文件")
+        .expect("read modified file")
         .contains("after"));
 }
 
@@ -457,7 +457,7 @@ fn apply_patch_allows_modifying_a_normal_file() {
 fn apply_patch_allows_deleting_a_normal_file() {
     let fx = tiny_js_fixture();
     let target = fx.root.join("src/delete-me.js");
-    fs::write(&target, "delete me\n").expect("创建待删除文件");
+    fs::write(&target, "delete me\n").expect("create file to delete");
     let ctx = ctx_for(&fx.root);
     let out = invoke(
         &ctx,

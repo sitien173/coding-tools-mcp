@@ -45,7 +45,7 @@ pub(super) fn run_native_diagnostic(
             "status": "exited",
             "termination_reason": "exited",
             "recoverable": false,
-            "suggestion": "命令已完成",
+            "suggestion": "Command completed",
             "exit_code": 0,
             "stdout": stdout,
             "stderr": "",

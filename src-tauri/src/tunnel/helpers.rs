@@ -26,12 +26,16 @@ pub(crate) fn set_executable_permissions(path: &Path, label: &str) -> AppResult<
     {
         use std::os::unix::fs::PermissionsExt;
 
-        let meta = std::fs::metadata(path)
-            .map_err(|err| AppError::Message(format!("读取 {label} 权限失败: {err}")))?;
+        let meta = std::fs::metadata(path).map_err(|err| {
+            AppError::Message(format!("Failed to read {label} permissions: {err}"))
+        })?;
         let mut perms = meta.permissions();
         perms.set_mode(0o755);
-        std::fs::set_permissions(path, perms)
-            .map_err(|err| AppError::Message(format!("设置 {label} 可执行权限失败: {err}")))?;
+        std::fs::set_permissions(path, perms).map_err(|err| {
+            AppError::Message(format!(
+                "Failed to set executable permissions on {label}: {err}"
+            ))
+        })?;
     }
     #[cfg(not(unix))]
     {
@@ -52,10 +56,10 @@ pub(crate) fn extract_binary_from_tar_gz(
     let mut archive = tar::Archive::new(decoder);
     for entry in archive
         .entries()
-        .map_err(|err| AppError::Message(format!("解压 {label} 安装包失败: {err}")))?
+        .map_err(|err| AppError::Message(format!("Failed to extract {label} archive: {err}")))?
     {
-        let mut entry =
-            entry.map_err(|err| AppError::Message(format!("读取 {label} 安装包失败: {err}")))?;
+        let mut entry = entry
+            .map_err(|err| AppError::Message(format!("Failed to read {label} archive: {err}")))?;
         let path = entry
             .path()
             .map_err(|err| AppError::Message(err.to_string()))?
@@ -68,6 +72,6 @@ pub(crate) fn extract_binary_from_tar_gz(
         }
     }
     Err(AppError::Message(format!(
-        "{label} 安装包中未找到可执行文件。"
+        "No executable found in {label} archive."
     )))
 }

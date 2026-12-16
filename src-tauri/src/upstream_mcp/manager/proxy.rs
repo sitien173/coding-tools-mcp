@@ -27,7 +27,7 @@ impl UpstreamHub {
         if !settings.upstream_mcp.enabled {
             return Err(GatewayError::invalid(
                 "UPSTREAM_MCP_DISABLED",
-                "MCP 聚合功能当前已在设置中关闭。",
+                "MCP aggregation is currently disabled in settings.",
             )
             .to_rpc_error());
         }
@@ -48,7 +48,7 @@ impl UpstreamHub {
                     .ok_or_else(|| {
                         GatewayError::not_found(
                             "UPSTREAM_TOOL_NOT_FOUND",
-                            format!("未找到聚合工具 `{tool_name}`，可能对应上游 MCP 已禁用或工具已隐藏。"),
+                            format!("Aggregated tool `{tool_name}` not found; its upstream MCP may be disabled or hidden."),
                         )
                         .to_rpc_error()
                     })?;
@@ -60,7 +60,10 @@ impl UpstreamHub {
                     .ok_or_else(|| {
                         GatewayError::not_found(
                             "UPSTREAM_SERVER_UNAVAILABLE",
-                            format!("上游 MCP `{}` 未启用或不存在。", route.alias),
+                            format!(
+                                "Upstream MCP `{}` is disabled or does not exist.",
+                                route.alias
+                            ),
                         )
                         .to_rpc_error()
                     })?;
@@ -93,14 +96,14 @@ impl UpstreamHub {
             "" => Err(GatewayError::invalid(
                 "INVALID_ARGUMENT",
                 format!(
-                    "缺少必填参数 `action`（可选 `search` 或 `call`）。请先调用 `{}`(action=\"search\") 查看工具与 schema，再用 action=\"call\" 执行。",
+                    "Missing required argument `action` (`search` or `call`). Call `{}`(action=\"search\") first to inspect tools and schemas, then execute with action=\"call\".",
                     facade.facade_name
                 ),
             )
             .to_rpc_error()),
             other => Err(GatewayError::invalid(
                 "INVALID_ARGUMENT",
-                format!("不支持的 action `{other}`（仅支持 `search` 或 `call`）"),
+                format!("Unsupported action `{other}` (only `search` or `call` are supported)"),
             )
             .to_rpc_error()),
         }
@@ -227,7 +230,7 @@ impl UpstreamHub {
             if target_servers.is_empty() {
                 return Err(GatewayError::not_found(
                     "UPSTREAM_SERVER_NOT_FOUND",
-                    format!("未找到已启用的上游 MCP 服务 `{filter}`；请先调用 mcp_upstream_list 查看可用别名。"),
+                    format!("Enabled upstream MCP server `{filter}` not found; call mcp_upstream_list to view available aliases."),
                 )
                 .to_rpc_error());
             }
@@ -322,7 +325,7 @@ impl UpstreamHub {
             .ok_or_else(|| {
                 GatewayError::invalid(
                     "INVALID_ARGUMENT",
-                    "缺少必填参数 `server`（上游 MCP 别名或 ID）",
+                    "Missing required argument `server` (upstream MCP alias or ID)",
                 )
                 .to_rpc_error()
             })?;
@@ -332,8 +335,11 @@ impl UpstreamHub {
             .map(str::trim)
             .filter(|v| !v.is_empty())
             .ok_or_else(|| {
-                GatewayError::invalid("INVALID_ARGUMENT", "缺少必填参数 `tool`（上游原始工具名）")
-                    .to_rpc_error()
+                GatewayError::invalid(
+                    "INVALID_ARGUMENT",
+                    "Missing required argument `tool` (original upstream tool name)",
+                )
+                .to_rpc_error()
             })?;
         let nested_args = args
             .get("arguments")
@@ -349,7 +355,7 @@ impl UpstreamHub {
             .ok_or_else(|| {
                 GatewayError::not_found(
                     "UPSTREAM_SERVER_NOT_FOUND",
-                    format!("未找到已启用的上游 MCP 服务 `{server_key}`。请先调用 mcp_upstream_list 核对。"),
+                    format!("Enabled upstream MCP server `{server_key}` not found. Call mcp_upstream_list to verify."),
                 )
                 .to_rpc_error()
             })?;
@@ -358,7 +364,7 @@ impl UpstreamHub {
             return Err(GatewayError::invalid(
                 "UPSTREAM_TOOL_DISABLED",
                 format!(
-                    "上游 MCP `{}` 的工具 `{tool_name}` 已在管理界面中禁用。",
+                    "Tool `{tool_name}` on upstream MCP `{}` is disabled in settings.",
                     server.alias
                 ),
             )
@@ -382,7 +388,10 @@ impl UpstreamHub {
             .map_err(|err| {
                 GatewayError::internal(
                     "UPSTREAM_CONNECT_FAILED",
-                    format!("连接上游 MCP `{}` 失败: {err}", server.alias),
+                    format!(
+                        "Failed to connect to upstream MCP `{}`: {err}",
+                        server.alias
+                    ),
                 )
                 .to_rpc_error()
             })?;
@@ -432,7 +441,7 @@ impl UpstreamHub {
                 Err(GatewayError::internal(
                     "UPSTREAM_TOOL_CALL_FAILED",
                     format!(
-                        "调用上游 MCP `{}` 工具 `{original_tool_name}` 失败: {err}",
+                        "Failed to call tool `{original_tool_name}` on upstream MCP `{}`: {err}",
                         server.alias
                     ),
                 )

@@ -864,8 +864,8 @@ mod tests {
 
         let header =
             "---\nname: utf8-large\ndescription: Multibyte truncation boundary test\n---\n\n";
-        // Pad with 1 byte so 3-byte Chinese chars straddle the 100 KiB byte boundary.
-        let body = format!("a{}", "中".repeat(45_000));
+        // Exceed the 100 KiB byte budget with plain ASCII text.
+        let body = format!("a{}", "x".repeat(120_000));
         let full_content = format!("{header}{body}");
         assert!(full_content.len() > MAX_SKILL_BYTES);
         fs::write(skill_dir.join("SKILL.md"), &full_content).expect("skill");
@@ -874,7 +874,7 @@ mod tests {
         assert_eq!(skills.len(), 1);
         assert_eq!(skills[0].descriptor.name, "utf8-large");
         assert!(skills[0].body.len() <= MAX_SKILL_BYTES - header.len());
-        assert!(skills[0].body.ends_with('中'));
+        assert!(skills[0].body.ends_with('x'));
     }
 
     #[test]

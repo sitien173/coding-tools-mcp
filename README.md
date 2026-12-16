@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128.png" width="96" alt="Coding Tools MCP 图标">
+  <img src="src-tauri/icons/128x128.png" width="96" alt="Coding Tools MCP icon">
 </p>
 
 <h1 align="center">Coding Tools MCP</h1>
 
 <p align="center">
-  一个 MCP，连接你的 AI、所有项目和开发工具。
+  One MCP gateway for your AI clients, projects and development tools.
 </p>
 
 <p align="center">
@@ -17,169 +17,167 @@
 </p>
 
 <p align="center">
-  <a href="README.md">中文</a> · <a href="README.en.md">English</a> · <a href="https://github.com/lengsukq/coding-tools-mcp/releases/latest">下载最新版</a>
+  <a href="https://github.com/lengsukq/coding-tools-mcp/releases/latest">Download latest</a>
 </p>
 
-Coding Tools MCP 是面向开发者的 **多工作区 AI 开发工作台与统一 MCP 网关**。
+Coding Tools MCP is a **multi-workspace AI development workbench and unified MCP gateway** for developers.
 
-你不需要换掉正在使用的 AI，也不需要为每台电脑重新配置一套开发助手。把 ChatGPT、Codex、Claude Code、Cursor、Gemini 等兼容 MCP 的客户端连接到同一个入口，就能让 AI 在你授权的项目中读取文件、修改代码、运行测试、查看 Git，并继续上一次开发任务。
+Keep the AI clients you already use. Instead of configuring a coding assistant on every machine, connect compatible clients such as ChatGPT, Codex, Claude Code, Cursor or Gemini to one gateway. They can read authorized projects, edit code, run tests, inspect Git changes and resume previous development work.
 
-**用你喜欢的 AI，开发你所有的项目。**
+**Use the AI you prefer. Develop all of your projects.**
 
-本项目源自 [xyTom 的 Coding Tools MCP](https://github.com/xyTom/coding-tools-mcp)，基于 [mybolide 的 Rust/Tauri 桌面版](https://github.com/mybolide/coding-tools-mcp) 继续开发，是社区维护的下游版本，非官方发行版。感谢两位上游作者及所有贡献者；参见 [上游文档](https://coding-tools-mcp.github.io/docs/)、[LICENSE](LICENSE) 和 [NOTICE](NOTICE)。
+This community-maintained downstream originates from [Coding Tools MCP by xyTom](https://github.com/xyTom/coding-tools-mcp) and builds on [mybolide's Rust/Tauri desktop version](https://github.com/mybolide/coding-tools-mcp). It is not an official distribution. Thanks to both upstream authors and all contributors; see [upstream documentation](https://coding-tools-mcp.github.io/docs/), [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-[快速开始](#五分钟开始使用) · [多工作区开发](#一次连接开发所有项目) · [MCP 聚合](#一个入口聚合所有外部-mcp支持一键接管) · [版本对比](#不同版本怎么选) · [Linux 无头部署](docs/linux-headless.md) · [接入指南](docs/harness-connectors.md)
+[Quick start](#get-started-in-five-minutes) · [Multi-workspace development](#connect-once-develop-all-your-projects) · [MCP aggregation](#aggregate-all-external-mcps-behind-one-endpoint) · [Compare versions](#which-version-should-you-choose) · [Linux headless](docs/linux-headless.md) · [Client setup](docs/harness-connectors.md)
 
-## 为什么需要它
+## Why use it
 
-| 你遇到的问题 | Coding Tools MCP 如何解决 |
+| The problem | How Coding Tools MCP helps |
 | --- | --- |
-| 在网页或手机上和 AI 聊代码，AI 却看不到本机仓库、不能运行测试 | 让支持远程 MCP 的 AI 客户端调用真实文件、命令、Git 和测试工具，不再手动复制代码与日志。 |
-| 项目分散在多个目录，每个项目都要单独配置 AI | 一个 MCP 连接访问本机的多个授权工作区。 |
-| 换一个 AI 客户端就要重装或重新配置 GitHub、数据库等 MCP | 外部 MCP 集中配置、统一管理，所有兼容客户端复用同一入口。 |
-| MCP 装得越多，工具列表越长，AI 选工具越来越困难 | 高频工具直接调用，低频工具按需检索；两种方式可以混合使用，减少无关工具占用上下文。 |
-| 对话过长或换模型后，AI 忘记已完成事项和下一步 | 将进度、决策和验证证据保存到项目，按需恢复和搜索，而不是依赖某个聊天平台的历史。 |
-| AI 说“改好了”，但不知道改了什么、测试是否通过 | 通过 Git Diff、Quality Gate 和调用记录检查实际成果。 |
-| 想让网页 AI 或同事临时访问本地开发页面，每次都要手工配置穿透 | 授权后由 AI 自主管理临时 HTTP 预览，复用公网入口，自动到期回收。 |
+| Your web or mobile AI can discuss code but cannot access your local repository or run tests | Compatible remote MCP clients can call real file, command, Git and test tools instead of relying on copied code and logs. |
+| Projects are scattered across many directories, each needing its own AI setup | One MCP connection reaches multiple authorized workspaces on this machine. |
+| Each AI client needs another copy of your GitHub, database or other MCP configuration | Configure external MCP servers centrally and reuse the same gateway across compatible clients. |
+| Too many MCP tools make discovery and context management difficult | Expose frequent tools directly and discover the rest on demand, with hybrid direct and lazy proxy modes. |
+| Long chats or model switches lose decisions and progress | Store checkpoints and evidence in the project, with searchable, on-demand context recovery. |
+| An AI claims a task is done, but you cannot tell what changed or whether tests ran | Inspect real Git diffs, quality-gate evidence and audit records. |
+| Sharing a local development page requires manual tunnel configuration | After approval, AI manages temporary HTTP previews through the existing public gateway, with automatic expiry. |
 
-## 30 秒看懂怎么用
+## Understand the workflow in 30 seconds
 
-1. [下载安装桌面应用](https://github.com/lengsukq/coding-tools-mcp/releases/latest)，跟随首次启动引导选择项目目录。
-2. 打开左侧「连接 AI 客户端」，启动 MCP 服务。
-3. 点击「检测本机客户端」，预览并确认配置。网页 AI 则按需设置 HTTPS 公网入口。
-4. 在 AI 对话中发送「请调用 workspace_list，列出我的项目」，确认后开始开发。
+1. [Install the desktop app](https://github.com/lengsukq/coding-tools-mcp/releases/latest) and select a project in the first-run guide.
+2. Open **Connect AI Clients** and start MCP.
+3. Detect local clients, preview the addition and confirm. Configure public HTTPS only when needed for remote web clients.
+4. Ask the AI to call `workspace_list`, confirm your project and start developing.
 
-本机连接无需公网隧道；高级配置默认折叠。支持检测 **Codex、Claude Code、Claude Desktop、Cursor、Gemini CLI、Antigravity、OpenCode** 的现有配置文件，预览后增量添加连接并自动备份。未检测到配置时可以手动生成配置片段。
+Local connections require no public tunnel. Advanced settings are collapsed by default. Existing configuration files for **Codex, Claude Code, Claude Desktop, Cursor, Gemini CLI, Antigravity and OpenCode** can be detected and incrementally updated after preview and confirmation, with automatic backup. Manual snippets are available when no config is detected.
 
-> 本文介绍 main 分支当前能力；已发布的安装包可能暂未包含最新的接入向导和动态端口功能，请以对应 [Release](https://github.com/lengsukq/coding-tools-mcp/releases) 为准。
+> This README describes the current main branch. Released installers may not yet include the latest onboarding and dynamic port features; check the corresponding [Release](https://github.com/lengsukq/coding-tools-mcp/releases).
 
-[完整安装步骤](#五分钟开始使用) · [ChatGPT 配置](#mcp-connector) · [本机客户端接入](docs/harness-connectors.md)
+[Full setup](#get-started-in-five-minutes) · [ChatGPT configuration](#mcp-connector) · [Local client setup](docs/harness-connectors.md)
 
-## 核心能力
+## Core capabilities
 
-### 一套开发环境，不绑定某个 AI
+### One development environment, independent of your AI
 
-Coding Tools MCP 不内置模型、不要求将项目迁移到某个 IDE，也不是另一个需要单独购买模型额度的 AI 编程客户端。**推理由你现有的 AI 客户端负责，项目、工具、执行环境和开发进度由 Coding Tools MCP 统一组织。**
+Coding Tools MCP does not ship a model, require moving your project into another IDE, or sell a separate AI coding subscription. **Your existing AI client handles reasoning; Coding Tools MCP organizes projects, tools, execution and development progress.**
 
-兼容客户端可通过原生 Rust stdio 桥接或 Streamable HTTP 接入；支持远程 MCP 的网页客户端可使用 HTTPS。具体可用工具、调用限制和订阅额度取决于客户端，项目不会增加或绕过平台额度。
+Compatible clients connect using the native Rust stdio bridge or Streamable HTTP; remote web clients can use HTTPS MCP where supported. Tool availability, usage limits and subscription quotas depend on the client. This project does not increase or bypass platform quotas.
 
-## 一次连接，开发所有项目
+## Connect once. Develop all your projects.
 
-这是与传统单工作区 MCP 的核心区别：**一个 Global MCP 入口，可以路由到多个项目，而不必为每个项目暴露一个独立 MCP 服务。** 每个请求都可以显式指定工作区。
+A key distinction from a single-workspace MCP runtime: **one Global MCP endpoint routes to multiple projects, without a separate MCP service per project.** Each request can explicitly identify the workspace.
 
-Linux 支持独立的 x64 / ARM64 无头二进制、仓库自动发现、systemd 常驻和一键安装，服务器不需要桌面环境。[Linux 部署指南](docs/linux-headless.md)
+Linux supports standalone x64 / ARM64 headless binaries, repository discovery, systemd and one-line installation, without a desktop environment. [Linux deployment guide](docs/linux-headless.md)
 
-## 一个入口，聚合所有外部 MCP（支持一键接管）
-
-<p align="center">
-  <img src="docs/images/mcp-aggregation.svg" alt="统一网关聚合 Stdio、Streamable HTTP 与 Legacy SSE 外部 MCP" width="920">
-</p>
-
-**配置一次 MCP，多个 AI 客户端都能使用。** 不再为每个客户端维护重复的 MCP 配置、环境变量和访问凭据。
-
-- **兼容三种主流传输**：Stdio（npx、uvx、本地二进制）、Streamable HTTP、Legacy SSE。
-- **直出与懒加载混合**：常用工具直接出现在工具列表，低频工具通过专属代理入口按需搜索和调用；也可以在代理模式中置顶常用工具，减少上下文负担。
-- **集中治理**：统一启停、测试、单工具过滤、凭据隔离和调用审计；各上游连接独立，并支持工具列表变更通知。
-
-### 聚合并替换：已有配置也能迁移
+## Aggregate all external MCPs behind one endpoint
 
 <p align="center">
-  <img src="docs/images/mcp-takeover-flow.svg" alt="扫描客户端配置、预览修改、备份与还原" width="920">
+  <img src="docs/images/mcp-aggregation.svg" alt="Unified gateway aggregates Stdio, Streamable HTTP and Legacy SSE MCP servers" width="920">
 </p>
 
-普通一键接入只新增 Coding Tools MCP。若希望进一步把现有外部 MCP 收口，在聚合中心选择「导入已有 MCP → 聚合并替换原客户端配置」：预览 Diff 后只替换选中的条目，自动保存原文件，随时还原。支持上述七类本机客户端；CLI 和详细配置见 [Harness 接入指南](docs/harness-connectors.md)。
+**Configure your MCP servers once and reuse them across AI clients.** Stop duplicating configuration, environment variables and credentials for each client.
 
-## 从需求到交付，跨会话持续开发
+- **Three common transports:** Stdio (npx, uvx and local binaries), Streamable HTTP and Legacy SSE.
+- **Hybrid direct and lazy proxy:** Expose frequent tools directly while searching and calling other tools through a per-server facade. Pin frequently used tools even in proxy mode to reduce context overhead.
+- **Central management:** Start, stop, test, filter individual tools, isolate credentials and audit calls; upstream connections are independent and support tool-list change notifications.
+
+### Aggregate & Replace: migrate existing configurations
 
 <p align="center">
-  <img src="docs/images/mcp-workflow.svg" alt="执行、质量验证和历史归档工作流" width="920">
+  <img src="docs/images/mcp-takeover-flow.svg" alt="Scan client configurations, preview changes, back up and restore" width="920">
 </p>
 
-- **交付可验证**：真实的文件变更、Git Diff、Quality Gate 执行证据，避免把 AI 的完成声明当成实际结果。
-- **进度跟着项目走**：项目内 History 保存检查点、决策和下一步，换模型或新建对话也可恢复；只有 AI 实际调用历史工具时才会保存，不会在后台录制聊天。
+Ordinary one-click connection only adds Coding Tools MCP. To consolidate existing external servers, choose Import Existing MCPs and opt into Aggregate & Replace: preview diffs, replace only selected entries, and back up original files for restoration. It supports the seven local clients listed above. See the [Harness setup guide](docs/harness-connectors.md) for CLI and detailed configuration.
 
-## 从代码到可访问的预览
+## From intent to delivery, across conversations
 
-AI 启动本地开发服务后，可以使用 `port_tunnel` 创建临时 HTTPS 预览链接，不需要再启动额外的穿透进程或逐个填写端口。一次明确授权后，AI 可自行选择开发端口，关闭旧映射并创建新映射。
+<p align="center">
+  <img src="docs/images/mcp-workflow.svg" alt="Execution, verification and history workflow" width="920">
+</p>
 
-同一入口最多 **5 条活动映射**，默认 **10 分钟**，有效期上限可配置至 24 小时；到期自动关闭。保留常见敏感端口保护和访问凭证。链接持有者可访问服务，只用于可信开发环境，具体 SPA/HMR 限制见 [端口穿透指南](docs/port-tunnel.md)。
+- **Verify delivery:** Inspect actual file changes, Git diffs, Quality Gate evidence instead of trusting a completion claim.
+- **Keep progress with the project:** Project-local History stores checkpoints, decisions and next steps for recovery in a new chat or model. History requires actual AI tool calls; it does not record chats in the background.
 
-## 不同版本怎么选
+## From code to a shareable preview
 
-三者有共同的开源基础，但解决问题的侧重点不同，并非简单的版本升级关系。
+When AI starts a local development server, it can use `port_tunnel` to create a temporary HTTPS preview without another tunnel process or manually entering individual ports. After explicit approval, AI chooses development ports, closes old mappings and creates fresh ones.
 
-| 版本 | 最适合 | 主要优势 | 取舍 |
+Each gateway allows **five active mappings**, **ten minutes by default**, with an owner-configured maximum of 24 hours and automatic expiry. Common sensitive-port restrictions and capability links remain in place. Anyone holding a link can access its service, so use trusted development environments only. See the [port preview guide](docs/port-tunnel.md) for SPA/HMR limitations.
+
+## Which version should you choose?
+
+The three projects share an open-source lineage but focus on different problems, rather than forming a simple upgrade sequence.
+
+| Version | Best for | Strengths | Trade-offs |
 | --- | --- | --- | --- |
-| [xyTom 原版](https://github.com/xyTom/coding-tools-mcp/tree/9f37c8313344d7a3e4486dacbd36bb0c3a59b48d) | 单仓库、CLI、容器化或嵌入式运行 | Python MCP 核心、单工作区边界、默认 safe 权限、公开合规与真实任务评测、Docker/云沙箱方案 | 更聚焦执行内核，不以跨设备桌面管理为主要目标。 |
-| [mybolide 桌面版](https://github.com/mybolide/coding-tools-mcp/tree/a90e49ab27a9778773a5f4fa386035507c910548) | 希望用图形界面管理项目、远程接入及历史进度 | Rust/Tauri 桌面端、多工作区管理、项目历史、FRP/Cloudflare、ChatGPT MCP 和 GPT Actions | 公开文档中的连接与公网地址以工作区为中心。 |
-| **[lengsukq 本项目](https://github.com/lengsukq/coding-tools-mcp)** | 多电脑、多项目、多 AI 客户端的日常开发 | 单入口多工作区路由、Linux Headless、外部 MCP 聚合与迁移、动态端口预览、渐进式接入引导 | 功能更多，跨平台维护与授权管理更复杂；尚不提供 GPT Actions 网关或整机 AI 终端授权。 |
+| [xyTom original](https://github.com/xyTom/coding-tools-mcp/tree/9f37c8313344d7a3e4486dacbd36bb0c3a59b48d) | Single repositories, CLI, containers and embedding | Python MCP core, single-workspace boundary, safe mode by default, public compliance and workload evaluations, Docker/cloud sandbox options | Focuses on execution infrastructure rather than cross-device desktop management. |
+| [mybolide desktop](https://github.com/mybolide/coding-tools-mcp/tree/a90e49ab27a9778773a5f4fa386035507c910548) | Graphical project management, remote access and project history | Rust/Tauri desktop, multi-workspace management, project history, FRP/Cloudflare, ChatGPT MCP and GPT Actions | Public documentation centers connections and public addresses on individual workspaces. |
+| **[lengsukq downstream](https://github.com/lengsukq/coding-tools-mcp)** | Daily development across computers, projects and AI clients | Unified workspace routing, Linux Headless, MCP aggregation and migration, dynamic previews, progressive onboarding | Broader feature set entails greater cross-platform and permission-management complexity; no GPT Actions gateway or host-wide AI terminal grant today. |
 
-对比依据为 2026-12-09 查阅的两份上游 main 源码目录与 README（链接固定到所查阅提交），以及本项目当前源码。未进行统一性能、资源占用或安全基准测试，不宣称任何分支全面优于其他分支。原版的执行边界及评测工程、mybolide 的桌面化与项目历史都是值得保留和尊重的基础。
+Comparison based on upstream README files and source trees inspected on December 9, 2026 (links pin the reviewed commits), plus the current downstream source. No shared performance, resource-use or security benchmark has been run; this is not a claim that any branch is universally better. The original project's execution-boundary and evaluation work and mybolide's desktop and history foundations remain valuable contributions.
 
-## 五分钟开始使用
+## Get started in five minutes
 
-### 1. 安装客户端（桌面端或 Linux 无头服务器）
+### 1. Install the client (Desktop or Linux Headless Server)
 
-打开 [Releases](https://github.com/lengsukq/coding-tools-mcp/releases/latest) 并下载对应安装包，或直接在 Linux 服务器上使用一键安装脚本：
+Open [Releases](https://github.com/lengsukq/coding-tools-mcp/releases/latest) and download the package for your platform, or use the one-line installer on Linux servers:
 
-| 系统与形态 | 安装方式 / 安装包 |
+| Platform | Package / Installer |
 | --- | --- |
 | Windows 10/11 x64 | `Coding.Tools.MCP_*_x64-setup.exe` |
-| macOS（Intel + Apple Silicon） | `Coding.Tools.MCP_*_universal.dmg` |
-| Linux 桌面端（x64） | `*.deb` / `*.AppImage` |
-| Linux 无头服务器（x64 / ARM64，零 GTK 依赖） | `coding-tools-mcp-v*-linux-*-headless.tar.gz` 或下方一键脚本 |
+| macOS (Intel + Apple Silicon) | `Coding.Tools.MCP_*_universal.dmg` |
+| Linux Desktop (x64) | `*.deb` / `*.AppImage` |
+| Linux Headless Server (x64 / ARM64, zero GTK) | `coding-tools-mcp-v*-linux-*-headless.tar.gz` or one-line script below |
 
-macOS 安装包目前未签名。如果系统阻止首次打开，请在“系统设置 → 隐私与安全性”中确认打开。
+The macOS build is currently unsigned. If macOS blocks the first launch, allow it from System Settings → Privacy & Security.
 
-#### Linux 服务器一键安装（无头模式）
+#### One-line Linux headless install
 
 ```bash
-# 1) 一键安装无头二进制（自动识别 x86_64 / aarch64）
+# Install the headless binary (auto-detects x86_64 / aarch64)
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | bash
 
-# 2) 一键安装 + systemd 开机常驻 + 自动纳管 ~/code 下全部 .git 仓库
+# Install + enable systemd daemon + auto-discover ~/code repos
 curl -fsSL https://raw.githubusercontent.com/lengsukq/coding-tools-mcp/main/scripts/install-linux.sh | \
   bash -s -- --service --auto-root ~/code
 ```
 
-- 以 `sudo bash -s -- --service ...` 执行时自动安装 **root 系统级 systemd**（`/etc/systemd/system/coding-tools-mcp.service`）；普通用户自动安装 **`systemd --user`**。
-- 国内网络可附加 `--mirror https://gh-proxy.com/`；如需从最新源码直接编译可附加 `--from-source`。
-- 完整 CLI 子命令、systemd 日志与排障说明见：[Linux 无头模式与服务器部署指南](docs/linux-headless.md)。
+Run with `sudo bash -s -- --service ...` for a system-level `systemd` unit (`/etc/systemd/system/coding-tools-mcp.service`), pass `--from-source` to build the zero-GTK binary from `main`, or pass `--mirror <URL>` to use a GitHub download mirror. See [docs/linux-headless.md](docs/linux-headless.md) for the complete CLI and deployment reference.
 
-### 2. 添加项目工作区
+### 2. Add a project workspace
 
-1. 在首次启动向导或左侧「我的项目」点击添加项目。
-2. 选择项目根目录，应用自动创建工作区。
-3. 工作区长期保留在左侧列表中，可在项目设置中调整名称。首次引导可以跳过，后续在工作台继续。
+1. Add a project from the first-run guide or the sidebar's **My Projects** section.
+2. Select the project root directory; the app creates the workspace automatically.
+3. The project remains available in the sidebar. Rename it in project settings. You can skip setup and resume it later from the Dashboard.
 
-### 3. 配置公网隧道或本地连接
+### 3. Configure local bridge or public tunnel
 
-- **本机客户端（推荐）**：打开左侧「连接 AI 客户端」，选择「本机连接」，无需公网隧道。支持本地回环 HTTP 或原生 `mcp-stdio` 桥接。
-- **公网远程访问（ChatGPT / Gemini 网页版 / claude.ai / Grok）**：在「连接 AI 客户端」选择网页与远程连接，再展开高级连接配置：
-  - **零门槛推荐：Cloudflare Quick Tunnel**。选择 Cloudflare 快速模式，无需账号即可生成 `https://<随机>.trycloudflare.com` 公网地址，并支持在面板中一键强制重启隧道；长期使用建议 FRP 固定子域名或外部反向代理。
-  - 在 **「应用设置 → 网络与工具」** 中安装或识别 `frpc` / `cloudflared`。
-  - 在 **「应用设置 → MCP 连接 → FRP 服务器配置」** 中保存服务器、端口和 Token，再回到 Global MCP 连接选择 FRP 并填写唯一子域名。
+- **Local desktop clients (recommended)**: Open **Connect AI Clients** and choose the local connection mode. Use loopback HTTP or the built-in native `mcp-stdio` bridge; no public tunnel is required.
+- **Public remote access (ChatGPT / Gemini web / claude.ai / Grok)**: Choose the web/remote connection mode and expand advanced connection settings:
+  - **Zero-setup default: Cloudflare Quick Tunnel.** Select Cloudflare Quick Tunnel to generate a `https://<random>.trycloudflare.com` public URL without an account (supports one-click forced restart in the UI). For long-term use, prefer FRP with a fixed subdomain or an external reverse proxy.
+  - Install or detect `frpc` / `cloudflared` from **Settings → Network & Tools**.
+  - Save the server, port, and token under **Settings → MCP Connection → FRP Server Configuration**, then select that profile and one subdomain in Global MCP Connection.
 
-如果还没有可用的 FRPS 服务端，可以参考：[FRPS 服务端安装教程（微信公众号）](https://mp.weixin.qq.com/s/kmpQhHsvmHlaLfj4rw3A0Q)。安装完成后，把服务端地址、端口和 Token 填入客户端的“FRP 配置”即可。
+If you do not have an FRPS server yet, follow this [FRPS server installation guide (Chinese, WeChat)](https://mp.weixin.qq.com/s/kmpQhHsvmHlaLfj4rw3A0Q). After deployment, enter the server address, port, and token under **FRP settings** in the desktop client.
 
-### 4. 启动 MCP
+### 4. Start MCP
 
-在「连接 AI 客户端」点击「启动 MCP 服务」。客户端会显示：
+Open **Connect AI Clients** and start the MCP service. The desktop client shows:
 
-- 唯一本地 MCP 地址，例如 `http://127.0.0.1:28765/mcp`；
-- 公网 HTTPS MCP 地址；
-- ChatGPT / Gemini 连接所需的认证与桥接信息；
-- 实时日志和健康检查结果（支持分别检查本地与公网端点、OAuth 元数据和 MCP 受保护资源，并在桌面端直接查看最近的 MCP 请求日志，确认工具列表、历史与检查点调用是否真正到达服务端）。
+- the single local MCP URL such as `http://127.0.0.1:28765/mcp`;
+- the public HTTPS MCP URL;
+- authentication and bridge details for ChatGPT / Gemini;
+- live logs and per-check health results (verifying local and public endpoints, OAuth metadata, and the MCP protected-resource document, with recent MCP request logs viewable directly in the desktop app).
 
-### 5. 连接 AI 客户端
+### 5. Connect an AI client
 
-**本机一键接入：** 支持检测 Codex、Claude Code、Claude Desktop、Cursor、Gemini CLI、Antigravity 和 OpenCode 已有配置文件。点击「检测本机客户端 → 预览并配置 → 确认添加并备份」。不会移除原有 MCP；发现同名冲突、配置异常或预览后文件变化时拒绝写入。未检测到配置文件时，展开「手动接入其他客户端」生成配置片段。备份可在 MCP 聚合中心还原。具体客户端兼容性以实际版本为准。
+**Local one-click setup:** Detect existing configuration files for Codex, Claude Code, Claude Desktop, Cursor, Gemini CLI, Antigravity and OpenCode. Preview the addition and confirm to create an automatic backup before writing. Existing MCP services are preserved; conflicting names, invalid configuration and stale previews are rejected. Generate a manual client-specific snippet when a file is missing. Restore backups in the MCP Aggregation Hub. Compatibility depends on the actual client version.
 
-除 ChatGPT 外，claude.ai、Grok、Gemini 等支持远程 MCP Connector 的网页客户端都可以接入同一工作区：[网页 Chat 客户端接入矩阵](docs/web-chat-connectors.md) 提供逐客户端配置、认证选择和排查表。
+Beyond ChatGPT, any web client with a remote MCP connector can reach the same workspace — claude.ai, Grok, Gemini, and generic connectors included. See the [web chat connector matrix](docs/web-chat-connectors.md) for per-client configuration, authentication choices, and troubleshooting.
 
-支持 MCP 的客户端使用界面中的公网 MCP URL。OAuth 当前支持 Authorization Code + PKCE S256、Dynamic Client Registration（`/register`）和 Refresh Token。支持动态注册的客户端可以直接读取服务端 metadata 并注册自己的 Client；不支持 DCR 的旧客户端仍可继续使用桌面端配置的静态 Client ID / Secret。
+Use the public MCP URL shown by the app. OAuth now supports Authorization Code + PKCE S256, Dynamic Client Registration (`/register`), and Refresh Tokens. Clients with DCR support can register themselves from the server metadata; older clients can continue to use the static Client ID / Secret configured in the desktop app.
 
-首次连接建议先明确选择 Workspace；历史初始化不再是必需步骤：
+For a first connection, explicitly choose a Workspace first; history bootstrap is optional:
 
 ```text
 workspace_list
@@ -188,161 +186,153 @@ server_info
 git_status
 ```
 
-这样 Agent 不需要依赖聊天上下文猜测当前项目。如果客户端不能稳定保留 MCP Session，单次跨 Workspace 操作可以改用 `workspace_invoke(workspace_id=..., tool=..., arguments=...)`，而不是反复切换或猜测目录。需要显式创建或恢复历史目标时，再使用 History 能力。
+This keeps the agent from guessing the project from chat context. If a client cannot reliably preserve MCP Session state, use `workspace_invoke(workspace_id=..., tool=..., arguments=...)` for explicit one-off operations rather than repeatedly selecting or inferring a directory.
 
-## ChatGPT 接入方式
+## Connect ChatGPT
 
 ### MCP Connector
 
-配置前请先确认：
+Before configuring ChatGPT, make sure that:
 
-1. Global MCP 服务和公网隧道均处于运行状态。
-2. “健康检查”中的公网 MCP 检查通过；如果使用 OAuth，再确认 OAuth 受保护资源和授权元数据检查通过。
-3. 从桌面端“GPT 配置”卡片复制“公网 MCP 地址”。使用 OAuth 时需要授权口令；只有客户端不支持动态注册时才需要额外填写静态 Client ID / Secret。
+1. Global MCP and the public tunnel are both running.
+2. The public MCP endpoint passes the desktop health check. If OAuth is enabled, also verify the protected-resource document and authorization metadata.
+3. You have copied the **Public MCP URL** from the desktop **GPT configuration** card. OAuth needs the authorization password; static Client ID / Secret values are only needed when the client does not support dynamic registration.
 
-> ChatGPT 必须使用公网 HTTPS `/mcp` 地址，不能使用 `http://127.0.0.1:28766/mcp` 之类的本地地址。ChatGPT 的菜单名称可能随版本和语言设置略有变化。
+> ChatGPT must use the public HTTPS `/mcp` URL. A local address such as `http://127.0.0.1:28765/mcp` is not reachable from ChatGPT. After connecting, call `workspace_list` and `workspace_select` to choose the project context. Menu names may vary slightly by ChatGPT version and language.
 
-#### 1. 开启 ChatGPT 开发人员模式
+#### 1. Enable ChatGPT developer mode
 
-打开 ChatGPT 设置，进入“账户安全与登录”，开启“开发人员模式”。该开关允许添加未经验证的 MCP 连接器。
+Open ChatGPT settings, go to **Account security and sign-in**, and enable **Developer mode**. This allows unverified MCP connectors to be added.
 
-![在 ChatGPT 中开启开发人员模式](docs/images/gpt-config-1.png)
+![Enable developer mode in ChatGPT](docs/images/gpt-config-1.png)
 
-*开发人员模式具有较高权限，只应连接你自己部署或明确可信的 MCP 服务。*
+*Developer mode grants powerful access. Only connect MCP servers that you operate or explicitly trust.*
 
-#### 2. 创建 MCP 插件
+#### 2. Create the MCP plugin
 
-在 ChatGPT 左侧进入“插件”，点击右上角的 `+` 新建插件，然后选择 MCP（测试版）并填写：
+Open **Plugins** from the ChatGPT sidebar, click the `+` button, select the MCP beta option, and enter:
 
-| ChatGPT 字段 | 填写内容 |
+| ChatGPT field | Value |
 | --- | --- |
-| 名称 | 自定义一个容易识别的名称，例如 `Coding Tools MCP` |
-| 描述 | 简要说明它连接的项目或用途 |
-| 连接 | 粘贴桌面端“GPT 配置”中的公网 MCP 地址，URL 应以 `/mcp` 结尾 |
-| 身份验证 | 与桌面端保持一致；截图以 OAuth 为例 |
+| Name | A recognizable name such as `Coding Tools MCP` |
+| Description | A short description of the connected project or purpose |
+| Connection | The public MCP URL from the desktop **GPT configuration** card; it should end in `/mcp` |
+| Authentication | The same mode configured in the desktop app; the screenshot uses OAuth |
 
-![在 ChatGPT 中新建 MCP 插件并填写连接信息](docs/images/gpt-config-2-detail.png)
+![Create an MCP plugin and enter its connection details](docs/images/gpt-config-2-detail.png)
 
-使用 OAuth 时，优先让支持 Dynamic Client Registration 的客户端根据 metadata 自动注册；若当前客户端只支持静态 OAuth，则继续填写桌面端提供的 Client ID 和 Client Secret。保存或连接后会进入授权页面，输入桌面端“GPT 配置”卡片中的授权口令完成授权。
+For OAuth, prefer Dynamic Client Registration when the client supports it and let the client register from the server metadata. If the client only supports static OAuth credentials, use the Client ID and Client Secret shown by the desktop app. When the authorization page opens, enter the authorization password from the desktop **GPT configuration** card.
 
-> Client Secret、授权口令和 Bearer Token 都属于敏感信息，不要粘贴到对话、Issue 或公开截图中。若桌面端使用 Bearer 或不启用认证，请在 ChatGPT 中选择当前界面提供的对应认证方式。
+> Client Secrets, authorization passwords, and Bearer tokens are sensitive. Never paste them into chats, issues, or public screenshots. If the desktop app uses Bearer or no authentication, select the matching option currently offered by ChatGPT.
 
-#### 3. 验证连接
+#### 3. Verify the connection
 
-创建一个启用了该插件的新对话，并发送：
+Start a new conversation with the plugin enabled and ask:
 
 ```text
-请使用 Coding Tools MCP 先调用 workspace_list，选择 coding-tools-mcp 工作区，
-然后调用 server_info 和 git_status，告诉我当前 Workspace、MCP 状态和 Git 状态。
+Use Coding Tools MCP to call workspace_list, select the coding-tools-mcp Workspace,
+then call server_info and git_status. Tell me the active Workspace, MCP state, and Git status.
 ```
 
-如果能够返回当前项目的信息，说明“桌面端 → 公网隧道 → OAuth → ChatGPT → MCP 工具”链路已经打通。当前会话默认允许记录检查点；旧会话是否注入由工作区的“历史上下文”面板多选控制。
+If ChatGPT returns information from the current project, the desktop app, public tunnel, authentication, ChatGPT, and MCP tool chain are connected end to end. History can be initialized explicitly when a client or workflow needs a dedicated archived session, but it is not a prerequisite for normal development.
 
-如果 ChatGPT 仍显示旧的工具列表，请断开并重新连接插件，或创建一个新对话后再次验证。
+If ChatGPT still shows an old tool list, disconnect and reconnect the plugin or verify again in a new conversation.
 
-#### 常见问题
+#### Troubleshooting
 
-| 现象 | 优先检查 |
+| Symptom | Check first |
 | --- | --- |
-| ChatGPT 无法连接 | 是否使用公网 HTTPS `/mcp` 地址，而不是 `127.0.0.1`；桌面端公网 MCP 健康检查是否通过 |
-| OAuth 授权失败 | Client ID、Client Secret 和授权口令是否来自同一个工作区；OAuth 元数据检查是否通过 |
-| 看不到新增工具 | 断开并重新连接插件，然后创建一个新对话 |
-| 工具调用失败 | 打开桌面端“日志”和“健康检查”，确认请求是否到达 MCP 服务 |
+| ChatGPT cannot connect | Confirm that the URL is the public HTTPS `/mcp` endpoint rather than `127.0.0.1`, and that the public MCP health check passes |
+| OAuth authorization fails | Confirm that the Client ID, Client Secret, and authorization password come from the same workspace, and check the OAuth metadata results |
+| New tools are missing | Disconnect and reconnect the plugin, then start a new conversation |
+| A tool call fails | Open **Logs** and **Health checks** in the desktop app and confirm that the request reached the MCP service |
 
-## 让项目记住每次对话
+## Let the project remember every conversation
 
-普通聊天记录适合回看交流内容，但不适合作为长期开发交接。Coding Tools MCP 将会话进度写入当前项目的 `docs/history-session/`，让上下文跟随项目，而不是困在某一个聊天窗口里。
+Chat transcripts are useful for rereading a discussion, but they are a poor long-term development handoff. Coding Tools MCP stores progress in `docs/history-session/` under the current project, so context follows the repository instead of staying trapped in one chat window.
 
-历史上下文面板提供当前会话记录开关、历史会话多选、预览和清除选择。应用选择后会刷新 MCP 上下文，只注入会话索引、最近检查点、关键文件和精选片段；每个会话最多 3 条片段、每条最多 512 字节。完整 Markdown 历史仍保存在 `docs/history-session/`，需要时再用搜索和分页读取工具恢复。
+The History Context panel controls current-session recording, multi-selects older sessions, previews the selected context, and clears selections. Applying a selection refreshes MCP context with only a bounded session index, recent checkpoints, key files, and selected snippets; the full Markdown archives remain in `docs/history-session/` and are searched/read on demand when exact older context is required.
 
-默认 `compact` profile 通过 Stable Tool API v2 的 `history_manage` 聚合入口访问历史能力；`core` / `advanced` 兼容 profile 仍保留以下五个旧工具名：
+The default `compact` profile exposes history through the Stable Tool API v2 `history_manage` aggregate entry point. The five lifecycle-specific names below remain available in compatibility profiles:
 
-| 工具 | 作用 |
+| Tool | Purpose |
 | --- | --- |
-| `history_session_bootstrap` | 兼容或手动初始化/恢复项目会话；compact 模式只返回有界索引，不返回全量历史 |
-| `history_session_checkpoint` | 当前会话默认按需追加结构化进度；可省略 `session_key` 和 `expected_path`，服务端会懒初始化目标 |
-| `history_session_validate` | 检查历史编号、文件和会话映射；必要时重建派生索引，不删除已有历史 |
-| `history_session_search` | 按确定性关键词搜索长期 Markdown 档案，返回有界的命中位置和短片段 |
-| `history_session_read` | 按编号或搜索结果位置，无损、UTF-8 安全地分页读取一份原始 Markdown 档案；默认每页 `16 KiB`，最多 `64 KiB`，根据 `next_cursor` 继续读取 |
+| `history_session_bootstrap` | Initialize or restore a project session; preserve verbatim `initial_user_input` and return a stable `session_key`, `current_path`, and bounded current state instead of all history |
+| `history_session_checkpoint` | Append structured progress and verbatim `raw_user_input` to the stable target returned by bootstrap; reject mismatched targets instead of writing to another history file |
+| `history_session_validate` | Validate numbering, history files, and session mappings; rebuild derived indexes when needed without deleting existing history |
+| `history_session_search` | Search lossless Markdown archives by deterministic keywords and return a bounded page of locations and snippets |
+| `history_session_read` | Read one original Markdown archive losslessly in UTF-8-safe pages by number or a search result path; pages default to `16 KiB`, are capped at `64 KiB`, and continue with `next_cursor` |
 
-典型效果：
+History uses readable Markdown that can be backed up or committed with the project. `memory/state.json` is a bounded current-state projection, while `memory/manifest.json` stores only archive locations, hashes, and keywords; Markdown remains the lossless source of truth. ChatGPT must pass verbatim first-turn and per-turn text as `initial_user_input` and `raw_user_input`, because the server cannot inspect remote chat text that was not provided as a tool argument. Checkpoints are idempotent, changed content for the same `turn_id` is retained as a revision with supersession evidence, and progress should only be reported as saved after the tool returns `ok=true` with the same session target.
+
+> History persistence is performed when the AI calls the MCP tools; the desktop app does not record chat content in the background. If the client does not invoke a tool, the server cannot infer that a new conversation or task has happened.
+
+## What an agent can do
+
+The default `compact` profile provides a stable, composable development tool set; `core` and `advanced` remain available as legacy-compatible profiles:
+
+| Category | Main tools |
+| --- | --- |
+| File reading | `read_file`, `list_dir`, `list_files`, `search_text`, `grep_text`, `view_image` |
+| File modification | `apply_patch` |
+| Command execution | `exec_command`, `write_stdin`, `read_output`, `kill_session` |
+| Git | `git_status`, `git_diff`, `git_log`, `git_show`, `git_blame` |
+| Workspace routing | `workspace_list`, `workspace_current`, `workspace_select`, `workspace_invoke` |
+| Runtime | `server_info` |
+| State management | `history_manage`, `task_manage`; Stable Tool API v2 continues to provide aggregate lifecycle interfaces |
+| Upstream MCP Hub | Direct `{alias}__{tool}` or lazy proxy meta-tools `mcp_upstream_list`, `mcp_upstream_tools`, `mcp_upstream_call` |
+
+Aggregate tools use an `action` field, for example `history_manage(action=search)` or `task_manage(action=status)`. This keeps the top-level MCP schema stable as lifecycle behavior grows while compatibility profiles can retain legacy tool names.
+
+Long-running commands are owned by the Workspace Runtime rather than one MCP transport connection. `exec_command` returns a stable `command_id`, so reconnecting or using another runtime entry point for the same Workspace can continue with `read_output`, `write_stdin`, or `kill_session`; legacy `session_id` arguments remain supported. stdout and stderr keep a bounded in-memory head and tail for low-latency previews while the complete raw streams are appended to the application cache. A stable `output_ref` therefore remains pageable after a normal synchronous command has completed and its SessionStore entry has been reclaimed. `read_output` also supports bounded `query` / `regex` / `case_sensitive` searches without injecting the entire raw log into model context.
+
+`exec_command(action=quality_gate)` reuses the same Tool Surface to discover existing lint/check/typecheck/test/build/format checks. It supports `dry_run`, `checks` filtering, and `stop_on_failure`; every derived command is revalidated by the normal command policy and returns compact `PASS/WARN/FAIL` evidence, duration, key error/warning counts, and its own `output_ref`. The gate does not install dependencies, deploy, or publish.
+
+`server_info.runtime` exposes a `runtime_id`, start time, application version, build identity, and the active Tool Profile's `tool_schema_version` / `tool_schema_hash`. A client can send `known_schema_hash` and receive `schema_changed` / `reconnect_recommended` when its cached Tool Schema is stale.
+
+A typical development loop is:
 
 ```text
-对话 1：分析项目 → 修改代码 → 运行测试 → 保存检查点
-                                      ↓
-对话 2：读取有界当前状态 → 搜索并精读需要的旧档案 → 从上次进度继续 → 保存新检查点
+Open Workspace
+  → understand project and Git state
+  → search and read code
+  → apply a transactional patch
+  → run commands and tests
+  → inspect the diff and commit
 ```
 
-历史档案使用可读的 Markdown 格式，可以随项目备份或纳入 Git，也方便开发者直接审阅和修订。`memory/state.json` 是有界当前状态投影，`memory/manifest.json` 只保存位置、哈希与关键词，不复制正文；Markdown 才是长期、无损的事实来源。若手动调用 bootstrap，首次输入可作为 `initial_user_input` 传入；每轮检查点使用 `raw_user_input`，服务端无法读取未传入的远程聊天文本。检查点采用幂等追加，同一 `turn_id` 内容变化时保留 revision 与 supersedes 证据，并要求返回成功且会话目标一致后才确认保存成功。
+The advanced profile retains project-state and operation-history Harness capabilities, but normal edits and command execution do not require a Task.
 
-> 历史持久化由 AI 调用 MCP 工具完成，并非桌面端在后台录制聊天内容。若客户端未触发工具调用，服务端无法凭空感知新的对话或任务进度。
+## Permission and recovery model
 
-## Agent 可以做什么
+The global default is trusted commands (`trusted`); new workspaces inherit that policy. Existing custom settings are not reset. Full command permissions (`dangerous`) bypass ordinary allowlists but retain workspace and dangerous-operation checks. Inspect the effective policy with `check_exec_environment` or `server_info`. Currently `filesystem_scope` only supports `workspace`. Open Local Terminal is a user-initiated desktop action, not host-wide AI terminal access, which remains a [design proposal](docs/host-terminal-design.md).
 
-默认 `compact` profile 提供一组稳定、可组合的开发工具；`core` 和 `advanced` 作为 legacy 兼容 profile 保留：
+Classified high-risk commands require separate owner authorization in the desktop app: one minute by default, at most ten minutes. MCP `confirm=true` cannot grant it. Expiry, revocation or restart invalidates authorization and requests termination of associated direct child processes, without rolling back completed effects. Headless runtimes have no activation entry point yet. Command policy is not an OS sandbox.
 
-| 类别 | 主要工具 |
-| --- | --- |
-| 文件读取 | `read_file`、`list_dir`、`list_files`、`search_text`、`grep_text`、`view_image` |
-| 文件修改 | `apply_patch` |
-| 命令执行 | `exec_command`、`write_stdin`、`read_output`、`kill_session` |
-| Git | `git_status`、`git_diff`、`git_log`、`git_show`、`git_blame` |
-| Workspace 路由 | `workspace_list`、`workspace_current`、`workspace_select`、`workspace_invoke` |
-| 运行时 | `server_info` |
-| 状态管理 | `history_manage`、`task_manage`；Stable Tool API v2 继续提供聚合式生命周期接口 |
-| 上游 MCP 聚合 | 直出 `{alias}__{tool}` 或懒加载代理元工具 `mcp_upstream_list`、`mcp_upstream_tools`、`mcp_upstream_call` |
+The project uses a Workspace-first permission model:
 
-聚合工具通过 `action` 参数完成生命周期操作，例如 `history_manage(action=search)` 或 `task_manage(action=status)`。这样新增生命周期行为时不需要持续扩大顶层 MCP Tool Schema；兼容 profile 仍可保留旧工具名。
+- Normal files inside the Workspace can be read, created, modified, deleted, and executed.
+- Outside the Workspace, `read_file`, `list_dir`, `list_files`, `search_text`, and `view_image` provide read-only access.
+- Writes, deletes, and command execution outside the Workspace are blocked.
+- `.git/**` is permanently protected. High-risk files (including `.github/**`, `.gitignore`, `Cargo.toml` / `Cargo.lock`, `package.json` / lockfiles, `tauri.conf.json`, `vite.config.*`, `pyproject.toml`, README / LICENSE) reject Patch writes by default and can be enabled from **Workspace → Settings → Repository protection → Allow AI to modify high-risk files**. Even when enabled, deleting high-risk files still requires explicit confirmation and destructive command policies remain in effect.
+- Patch performs preflight validation and operation-local recovery; long-term recovery uses Git instead of full Workspace snapshots.
 
-长运行命令现在归属于 Workspace Runtime，而不是某一次 MCP transport 连接。`exec_command` 返回稳定 `command_id`，重新连接或从同一 Workspace 的另一运行入口仍可继续 `read_output` / `write_stdin` / `kill_session`；旧 `session_id` 参数继续兼容。stdout/stderr 在内存中保留固定预算的 Head + Tail 作为低延迟预览，同时完整原始输出会写入应用缓存目录；因此普通同步命令结束并从 SessionStore 回收后，稳定 `output_ref` 仍可分页读取中间内容。`read_output` 还支持 `query` / `regex` / `case_sensitive` 的受限日志搜索，完整日志不直接塞回模型上下文。
+> Windows child-process execution currently uses a `policy_only` boundary. The honest runtime value is `sandbox_enforced: false`; static command policy is not a complete OS filesystem sandbox.
 
-`exec_command(action=quality_gate)` 复用同一 Tool Surface 自动发现项目已有的 lint/check/typecheck/test/build/format 检查，支持 `dry_run`、`checks` 过滤和 `stop_on_failure`。每个派生检查都会重新经过现有命令策略，并返回紧凑的 `PASS/WARN/FAIL`、耗时、关键错误/警告计数及独立 `output_ref`；不会自动安装依赖、deploy 或 publish。
+## AI-managed temporary port previews
 
-`server_info` 的 `runtime` 元数据包含 `runtime_id`、启动时间、应用版本、构建身份以及当前 Tool Profile 的 `tool_schema_version` / `tool_schema_hash`。客户端可以回传 `known_schema_hash`，在工具 Schema 已变化时得到 `schema_changed` / `reconnect_recommended`，避免继续误用旧 Runtime 或旧工具定义。
+In **Settings → Advanced Settings → Permissions and Command Allowlist → Temporary Port Preview**, select the maximum lease duration, then approve dynamic port selection without entering individual ports. AI manages links using `port_tunnel` with `create/list/status/close/capabilities`. Each gateway supports at most five active mappings, ten minutes by default (bounded by the configured maximum), up to 24 hours. Closing or expiring a mapping frees a slot; new mappings get fresh links and duplicate creation does not renew an existing lease. Authentication, common sensitive-port restrictions, auditing and revocation remain in place. Anyone holding a preview link can access its service; use only trusted development environments. Address changes, gateway shutdown and restarts invalidate existing mappings. See the [port preview guide](docs/port-tunnel.md).
 
-典型开发过程：
+## Local development
 
-```text
-打开 Workspace
-  → 理解项目和 Git 状态
-  → 搜索并读取代码
-  → 事务化应用 Patch
-  → 运行命令和测试
-  → 检查 diff 并提交
-```
-
-高级 profile 还保留项目状态、操作记录等 Harness 能力，但普通文件修改和命令执行不要求先创建 Task。
-
-## 权限与恢复模型
-
-全局默认可信命令（`trusted`），新工作区默认继承全局策略；已有用户主动设置不重置。全命令权限（`dangerous`）无需普通命令白名单，但仍有工作区和危险操作检查。使用 `check_exec_environment` 或 `server_info` 查看生效模式。当前 `filesystem_scope` 仅支持 `workspace`；桌面「打开本机终端」是用户手动入口，并非 AI 整机终端授权，后者仍处于 [设计阶段](docs/host-terminal-design.md)。
-
-高风险命令需要设备所有者在桌面端主动开启临时授权，默认 1 分钟、最长 10 分钟；MCP 的 `confirm=true` 不能代替该授权。到期、撤销或重启后失效，并请求终止关联直接子进程，不回滚已发生的操作。无头运行时暂不提供开启入口；命令策略不是操作系统沙箱。
-
-项目采用 Workspace-first 权限模型：
-
-- Workspace 内普通文件可以读取、创建、修改、删除和执行。
-- Workspace 外允许完整只读：`read_file`、`list_dir`、`list_files`、`search_text`、`view_image`。
-- Workspace 外写入、删除和执行会被阻止。
-- `.git/**` 永久禁止写入。高风险文件（包括 `.github/**`、`.gitignore`、`Cargo.toml` / `Cargo.lock`、`package.json` / lockfile、`tauri.conf.json`、`vite.config.*`、`pyproject.toml`、README/LICENSE）默认禁止 Patch 写入，可在单个 Workspace 的“设置 → 仓库保护 → 允许 AI 修改高风险文件”中开启。即使开启，删除高风险文件仍需显式确认，命令级危险操作继续受原有策略保护。
-- Patch 在单次操作内进行预检和失败恢复；长期恢复统一使用 Git，不创建全量 Workspace Snapshot。
-
-> Windows 子进程目前仍是 `policy_only` 执行边界，返回中的 `sandbox_enforced: false` 是真实状态。静态命令策略不能等同于完整的操作系统文件系统沙箱。
-
-## AI 自主管理临时端口穿透
-
-在「应用设置 → 展开高级设置 → 权限与命令白名单 → 临时端口穿透」选择有效期上限，确认授权即可，无需手填端口。AI 使用 `port_tunnel` 的 `create/list/status/close/capabilities` 管理临时链接：同一入口最多 5 条活动映射，默认 10 分钟（不超过设置上限），最长 24 小时。关闭或到期后可创建新映射，无需再次批准端口；新映射生成新链接，重复创建不会续期。保留认证、常见敏感端口拦截、审计和撤销；链接持有者可访问服务，仅用于可信开发环境。公网地址变化、网关停止或重启会使旧映射失效。详见 [端口穿透指南](docs/port-tunnel.md)。
-
-## 本地开发
-
-环境要求：Node.js 20+、Rust stable，以及当前系统的 [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)。
+Requirements: Node.js 20+, Rust stable, and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
 ```bash
 npm install
 npm run desktop
 ```
 
-常用验证命令：
+Useful verification commands:
 
 ```bash
 npm run test:workspace
@@ -353,27 +343,24 @@ cd src-tauri && cargo test
 cd src-tauri && cargo clippy --all-targets -- -D warnings
 ```
 
-`npm run test:workspace` 专门运行真实 Workspace 生命周期回归，包括跨上下文共享命令会话和有界命令输出。`npm run test:release` 是本地发布前的统一 dogfood 入口，会串联版本检查、前端检查/构建和全部 Rust test targets。
+`npm run test:workspace` runs the real Workspace lifecycle regression suite, including command sessions shared across contexts and bounded command output. `npm run test:release` is the local pre-release dogfood entry point and runs version checks, frontend checks/build, and every Rust test target.
 
-Windows 也可以双击 `dev-desktop.cmd`。不要只用 `npm run dev` 验证桌面应用，它只启动 Vite，不会启动 Tauri 外壳。
+On Windows, you can also run `dev-desktop.cmd`. Do not use `npm run dev` alone to validate the desktop application; it starts Vite without the Tauri shell.
 
-## 项目结构
+## Project layout
 
-| 路径 | 作用 |
+| Path | Purpose |
 | --- | --- |
-| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | 零 GTK 无头守护进程 `serve`、工作区自动发现与 `systemd` 服务管理 CLI |
-| `scripts/install-linux.sh` | Linux 无头版一键安装、升级、systemd 集成与卸载脚本 |
-| `src-tauri/src/tools/` | 统一 Tool 内核、Schema、Policy、文件/Git/Exec/History/Skill |
-| `src-tauri/src/mcp/` | Global MCP Streamable HTTP 服务、OAuth/Review 路由与 `mcp-stdio` 无头桥接 |
-| `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | 全局 MCP 聚合引擎（Stdio / Streamable HTTP / Legacy SSE 客户端、直出/代理混合网关、客户端扫描与「聚合并替换」无损接管/备份还原） |
-| `src-tauri/src/tool_audit/` & `tool_audit.rs` | 工具调用隐私安全审计、日期分区 JSONL 存储与过期轮转 |
-| `src-tauri/src/review/` & `review.rs` | 工作区/会话变更快照生成与 Unified/Split Diff 服务 |
-| `src-tauri/src/tunnel/` | FRP / Cloudflare 隧道下载、配置与进程监督 |
-| `src-tauri/tests/fixtures/` | 当前 Rust 集成测试使用的隔离 fixture |
-| `src/` | Vue 3 + Vue Router + Tailwind CSS 4 桌面界面与多主题设计系统 |
-
-## 致谢
-感谢 [Linux.do](https://linux.do/) 社区对项目推广与反馈的支持。
+| `src-tauri/src/cli/` & `src-tauri/src/bin/coding-tools-mcp.rs` | Zero-GTK headless daemon (`serve`), `.git` auto-discovery, and `systemd` CLI |
+| `scripts/install-linux.sh` | One-line Linux headless installer, in-place upgrader, systemd integration, and uninstaller |
+| `src-tauri/src/tools/` | Shared file, Patch, Exec, Git, History, and Skill tool kernel |
+| `src-tauri/src/mcp/` | Global MCP Streamable HTTP server, OAuth/Review routes, and `mcp-stdio` bridge |
+| `src-tauri/src/upstream_mcp/` & `upstream_mcp.rs` | Global MCP aggregation hub (Stdio / Streamable HTTP / Legacy SSE clients, Direct/Proxy hybrid gateway, 7-client scanner & Aggregate & Replace takeover/backup/restore) |
+| `src-tauri/src/tool_audit/` & `tool_audit.rs` | Privacy-safe tool-call auditing, daily JSONL storage, and retention rotation |
+| `src-tauri/src/review/` & `review.rs` | Workspace/session change snapshots and Unified/Split Diff service |
+| `src-tauri/src/tunnel/` | FRP / Cloudflare tunnel download, config, and process supervision |
+| `src-tauri/tests/fixtures/` | Isolated fixtures used by current Rust integration tests |
+| `src/` | Vue 3 + Vue Router + Tailwind CSS 4 desktop UI and multi-theme design system |
 
 ## License
 

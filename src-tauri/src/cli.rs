@@ -42,36 +42,36 @@ USAGE:
   coding-tools-mcp <COMMAND> [OPTIONS]
 
 COMMANDS:
-  serve                     前台启动无 UI 守护进程（Global MCP + 可选隧道）
-    --port <PORT>           指定本地监听端口（覆盖保存配置）
-    --allow-lan-mcp         允许局域网客户端直连 /mcp
-    --auto-root <DIR>       注册父目录自动发现（自动纳管其下一级 .git 仓库）
+  serve                     Run headless daemon in foreground (Global MCP + optional tunnel)
+    --port <PORT>           Override saved local listen port
+    --allow-lan-mcp         Allow direct LAN client connections to /mcp
+    --auto-root <DIR>       Register parent directory for auto-discovery of child .git repos
 
-  status                    查看运行中的守护进程状态、监听地址与已纳管工作区统计
-  reload                    通知运行中的守护进程热重载配置与监听策略
-  stop                      优雅停止正在运行的后台无头守护进程
+  status                    Show running daemon status, listen addresses, and workspace stats
+  reload                    Hot-reload config and listen policy on the running daemon
+  stop                      Gracefully stop the running headless daemon
 
-  workspace list            列出全部已注册及父目录自动发现的工作区
+  workspace list            List all registered and auto-discovered workspaces
   workspace add <DIR> [--name <NAME>]
-                            注册指定项目目录为工作区（幂等去重）
+                            Register a project directory as a workspace (idempotent)
   workspace remove <ID|NAME|DIR>
-                            移除指定工作区并清理其关联会话
+                            Remove a workspace and clean up its sessions
   workspace auto-root list | add <DIR> | remove <DIR>
-                            管理工作区自动发现父目录（例如 ~/code）
-  workspace scan            立即扫描所有 auto-root 并将新 .git 仓库持久化入库
+                            Manage workspace auto-discovery root directories (e.g. ~/code)
+  workspace scan            Scan all auto-roots and persist newly discovered .git repos
 
-  config show               显示全局 MCP 端口、认证模式与代理配置
-  config set <KEY> <VALUE>  修改配置项（port|auth|server-name|allow-local-noauth|
-                            allow-lan-mcp|proxy-mode|proxy-url）
+  config show               Show global MCP port, auth mode, and proxy config
+  config set <KEY> <VALUE>  Update config key (port|auth|server-name|allow-local-noauth|
+                            allow-lan-mcp|proxy-mode|proxy-url)
 
   upstream list | add | remove | enable | disable | mode | test | sync | tools | import
-                            管理聚合的上游 MCP 服务（Stdio / Streamable HTTP / SSE）
+                            Manage aggregated upstream MCP servers (Stdio / Streamable HTTP / SSE)
 
   service install | uninstall | status | print
-                            管理 Linux systemd --user 开机常驻后台服务
+                            Manage Linux systemd --user background service
 
   mcp-stdio <http://127.0.0.1:<PORT>/mcp>
-                            启动本地 MCP stdio-to-HTTP 桥接器",
+                            Start local MCP stdio-to-HTTP bridge",
         ver = env!("CARGO_PKG_VERSION")
     );
 }
@@ -105,7 +105,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     {
         Ok(rt) => rt,
         Err(err) => {
-            eprintln!("初始化 Tokio 异步运行时失败: {err}");
+            eprintln!("Failed to initialize Tokio async runtime: {err}");
             return 1;
         }
     };
@@ -123,7 +123,7 @@ pub fn run_cli(args: &[String]) -> i32 {
             "config" => config_cmd::cmd_config(rest).await,
             "service" => systemd_cmd::cmd_service(rest),
             other => Err(format!(
-                "未知子命令 `{other}`。运行 `coding-tools-mcp --help` 查看完整用法。"
+                "Unknown subcommand `{other}`. Run `coding-tools-mcp --help` for usage."
             )),
         }
     });
@@ -131,7 +131,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     match outcome {
         Ok(()) => 0,
         Err(err) => {
-            eprintln!("错误: {err}");
+            eprintln!("Error: {err}");
             1
         }
     }

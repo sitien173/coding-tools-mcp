@@ -213,10 +213,10 @@ pub fn port_busy_message(port: u16, service_label: &str, pid: u32) -> String {
 
     if is_own_process(pid) {
         format!(
-            "{service_label}端口 {port} 仍被本应用的上一次服务占用（{image}），请先停止服务或稍后再试"
+            "{service_label} port {port} is still held by a previous instance ({image}); stop it or retry shortly"
         )
     } else {
-        format!("{service_label}端口 {port} 已被占用：{image}")
+        format!("{service_label} port {port} is already in use: {image}")
     }
 }
 

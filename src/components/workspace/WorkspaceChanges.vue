@@ -17,7 +17,6 @@ import {
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
 import { openUrl } from "$lib/api/app-info";
 import { formatShortDateTime } from "$lib/formatters";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 
 const props = defineProps<{
@@ -47,8 +46,8 @@ const filtered = computed(() =>
 );
 
 const sessionOptions = computed(() => [
-  { value: "", label: t("workspace.changes.selectSession") },
-  ...sessions.value.filter((s) => s.session_key).map((s) => ({ value: s.session_key!, label: `#${s.number} ${s.title || t("workspace.historyPanel.defaultSessionTitle")}` })),
+  { value: "", label: "Select a history session to aggregate…" },
+  ...sessions.value.filter((s) => s.session_key).map((s) => ({ value: s.session_key!, label: `#${s.number} ${s.title || "Dev Session"}` })),
 ]);
 
 async function load() {
@@ -71,7 +70,7 @@ async function generate(scope: "workspace" | "session") {
       await openUrl(review.url);
       await load();
     } else {
-      showToast(t("workspace.changes.noChangesToast"), { kind: "info" });
+      showToast("No changes to display in this scope", { kind: "info" });
     }
   } catch (e) {
     error.value = String(e);
@@ -132,33 +131,33 @@ onUnmounted(() => {
     <GlassCard variant="focal">
       <div class="ui-section-heading flex-wrap">
         <div>
-          <h2>{{ t("workspace.changes.snapshotTitle") }}</h2>
-          <p>{{ t("workspace.changes.snapshotDesc") }}</p>
+          <h2>Generate Code Change Snapshot (Diff Review)</h2>
+          <p>Freeze all changes in the workspace or a selected session and review line-by-line in a side-by-side Diff view.</p>
         </div>
         <BaseButton :busy="busy" @click="generate('workspace')">
-          <ExternalLink v-if="!busy" :size="14" /> {{ t("workspace.changes.viewWorkspaceDiff") }}
+          <ExternalLink v-if="!busy" :size="14" /> View Workspace Diff
         </BaseButton>
       </div>
 
       <div class="ui-inset p-4">
         <div class="ui-form-row">
-          <SelectField v-model="selectedSession" :label="t('workspace.changes.aggregateBySession')" :options="sessionOptions" />
-          <BaseButton variant="secondary" :disabled="!selectedSession" :busy="busy" @click="generate('session')">{{ t("workspace.changes.generateSessionDiff") }}</BaseButton>
+          <SelectField v-model="selectedSession" label="Aggregate AI Changes by Session" :options="sessionOptions" />
+          <BaseButton variant="secondary" :disabled="!selectedSession" :busy="busy" @click="generate('session')">Generate Session Diff</BaseButton>
         </div>
-        <p class="ui-muted mt-2.5">{{ t("workspace.changes.diffScopeNote") }}</p>
+        <p class="ui-muted mt-2.5">Workspace Diff compares against current Git HEAD; Session Diff aggregates all patch operations recorded in that session.</p>
       </div>
     </GlassCard>
 
     <GlassCard class="relative">
       <div class="ui-section-heading">
         <div class="flex items-center gap-2.5">
-          <h2>{{ t("workspace.changes.historySnapshotsTitle") }}</h2>
+          <h2>Frozen Snapshots</h2>
           <span class="rounded-full bg-[var(--ui-surface-subtle)] px-2.5 py-0.5 font-mono text-xs text-[var(--ui-text-muted)]">
             {{ sortedReviews.length }}
           </span>
         </div>
         <BaseButton variant="ghost" size="sm" @click="load">
-          <RefreshCw :size="13" /> {{ t("common.refresh") }}
+          <RefreshCw :size="13" /> Refresh
         </BaseButton>
       </div>
 
@@ -167,10 +166,10 @@ onUnmounted(() => {
           <SelectField
             v-model="filter"
             :options="[
-              { value: 'all', label: t('workspace.changes.scopeAll') },
-              { value: 'workspace', label: t('workspace.changes.scopeWorkspace') },
-              { value: 'session', label: t('workspace.changes.scopeSession') },
-              { value: 'operation', label: t('workspace.changes.scopeOperation') },
+              { value: 'all', label: 'All Scopes' },
+              { value: 'workspace', label: 'Workspace' },
+              { value: 'session', label: 'Session' },
+              { value: 'operation', label: 'Single Op' },
             ]"
           />
         </div>
@@ -179,7 +178,7 @@ onUnmounted(() => {
           <input
             v-model="searchQuery"
             type="text"
-            :placeholder="t('workspace.changes.searchPlaceholder')"
+            placeholder="Search snapshot summary or session ID…"
             class="h-10 w-full rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-9 pr-4 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)] focus:shadow-[var(--focus-ring)]"
           />
         </div>
@@ -205,13 +204,13 @@ onUnmounted(() => {
                 "
                 class="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
               >
-                {{ review.scope === "operation" ? t("workspace.changes.badgeOperation") : review.scope === "session" ? t("workspace.changes.badgeSession") : t("workspace.changes.badgeWorkspace") }}
+                {{ review.scope === "operation" ? 'Single Op' : review.scope === "session" ? 'Session' : 'Workspace' }}
               </span>
-              <strong class="truncate text-sm font-semibold text-[var(--ui-text)]">{{ review.summary || t("workspace.changes.defaultSummary") }}</strong>
+              <strong class="truncate text-sm font-semibold text-[var(--ui-text)]">{{ review.summary || 'Code Change Snapshot' }}</strong>
             </div>
 
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ui-text-muted)]">
-              <span class="tabular-nums">{{ t("workspace.changes.fileCount", { n: review.files }) }}</span>
+              <span class="tabular-nums">{{ `${review.files} files` }}</span>
               <span>·</span>
               <span class="rounded-full bg-[var(--ui-success-soft)] px-2 py-0.5 font-mono font-medium text-[var(--ui-success)]">+{{ review.additions }}</span>
               <span class="rounded-full bg-[var(--ui-danger-soft)] px-2 py-0.5 font-mono font-medium text-[var(--ui-danger)]">−{{ review.deletions }}</span>
@@ -219,13 +218,13 @@ onUnmounted(() => {
               <span class="font-mono text-[11px]">{{ date(review.createdAt) }}</span>
               <template v-if="review.sessionId">
                 <span>·</span>
-                <span class="max-w-[200px] truncate font-mono text-[11px]" :title="review.sessionId">{{ t("workspace.changes.sessionLabel", { id: review.sessionId }) }}</span>
+                <span class="max-w-[200px] truncate font-mono text-[11px]" :title="review.sessionId">{{ `Session ${review.sessionId}` }}</span>
               </template>
             </div>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
-            <BaseButton variant="secondary" size="sm" @click="view(review.id)">{{ t("workspace.changes.openDiff") }}</BaseButton>
+            <BaseButton variant="secondary" size="sm" @click="view(review.id)">Open Diff</BaseButton>
             <div class="ui-row-menu-container relative">
               <BaseButton
                 variant="ghost"
@@ -233,12 +232,12 @@ onUnmounted(() => {
                 class="gap-1 text-[var(--ui-text-secondary)]"
                 @click.stop="activeMenuId = activeMenuId === review.id ? null : review.id"
               >
-                {{ t("workspace.changes.manage") }}
+                Manage
                 <ChevronDown :size="12" class="transition-transform duration-150" :class="{ 'rotate-180': activeMenuId === review.id }" />
               </BaseButton>
               <div v-if="activeMenuId === review.id" class="ui-menu right-0 top-[calc(100%+6px)] min-w-[132px]">
                 <BaseButton variant="danger" size="sm" class="w-full justify-start text-xs" @click="pending = review; activeMenuId = null">
-                  <Trash2 :size="13" /> {{ t("workspace.changes.deleteSnapshot") }}
+                  <Trash2 :size="13" /> Delete Snapshot
                 </BaseButton>
               </div>
             </div>
@@ -248,18 +247,18 @@ onUnmounted(() => {
 
       <EmptyState
         v-if="!filtered.length && !error"
-        :title="searchQuery ? t('workspace.changes.emptySearchTitle') : t('workspace.changes.emptyTitle')"
-        :description="searchQuery ? t('workspace.changes.emptySearchDesc') : t('workspace.changes.emptyDesc')"
+        :title="searchQuery ? 'No matching snapshots' : 'No change snapshots yet'"
+        :description="searchQuery ? 'Try adjusting your search keywords or switching the scope filter.' : 'Click &quot;View Workspace Diff&quot; above to generate your first read-only code snapshot anytime.'"
       />
     </GlassCard>
 
     <ConfirmDialog
       :open="!!pending"
-      :title="t('workspace.changes.deleteDialogTitle')"
-      :message="t('workspace.changes.deleteDialogMessage')"
+      title="Delete Frozen Snapshot"
+      message="Deletes only the local Diff snapshot record; does not modify source files or Git commit history."
       severity="danger"
       :busy="busy"
-      :confirm-text="t('workspace.changes.deleteDialogConfirm')"
+      confirm-text="Confirm Delete"
       @confirm="remove"
       @cancel="pending = null"
     />

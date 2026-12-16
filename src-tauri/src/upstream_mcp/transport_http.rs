@@ -82,7 +82,7 @@ impl StreamableHttpTransport {
             .find(|msg| msg.get("result").is_some() || msg.get("error").is_some())
             .ok_or_else(|| {
                 HttpRpcError::Other(format!(
-                    "Streamable HTTP 上游对 `{method}` 返回空响应体（未找到 JSON-RPC 响应）"
+                    "Streamable HTTP upstream returned an empty body for `{method}` (no JSON-RPC response found)"
                 ))
             })
     }
@@ -143,13 +143,13 @@ impl StreamableHttpTransport {
         let response = req.send().await.map_err(|err| {
             if err.is_timeout() {
                 HttpRpcError::Other(format!(
-                    "请求 Streamable HTTP MCP `{}` 超时（>{} 秒）",
+                    "Request to Streamable HTTP MCP `{}` timed out (>{}s)",
                     self.url,
                     timeout.as_secs()
                 ))
             } else {
                 HttpRpcError::Other(format!(
-                    "连接 Streamable HTTP MCP `{}` 失败: {err}",
+                    "Failed to connect to Streamable HTTP MCP `{}`: {err}",
                     self.url
                 ))
             }
@@ -177,14 +177,13 @@ impl StreamableHttpTransport {
             return Ok(Vec::new());
         }
 
-        let body = response
-            .text()
-            .await
-            .map_err(|err| HttpRpcError::Other(format!("读取 HTTP MCP 响应体失败: {err}")))?;
+        let body = response.text().await.map_err(|err| {
+            HttpRpcError::Other(format!("Failed to read HTTP MCP response body: {err}"))
+        })?;
 
         if status == reqwest::StatusCode::NOT_FOUND && self.session_id.read().await.is_some() {
             return Err(HttpRpcError::SessionExpired(format!(
-                "上游 MCP 会话已过期（HTTP 404）: {}",
+                "Upstream MCP session expired (HTTP 404): {}",
                 body.trim()
             )));
         }
@@ -197,7 +196,7 @@ impl StreamableHttpTransport {
                 format!("{status}: {preview}")
             };
             return Err(HttpRpcError::Other(format!(
-                "Streamable HTTP MCP 返回异常状态 {detail}"
+                "Streamable HTTP MCP returned unexpected status {detail}"
             )));
         }
 
@@ -238,15 +237,15 @@ pub(super) fn build_static_headers(
             continue;
         }
         let header_name = HeaderName::from_bytes(key.as_bytes())
-            .map_err(|err| format!("无效的 HTTP Header 名称 `{key}`: {err}"))?;
+            .map_err(|err| format!("Invalid HTTP header name `{key}`: {err}"))?;
         let header_val = HeaderValue::from_str(value.trim())
-            .map_err(|err| format!("HTTP Header `{key}` 包含非法字符: {err}"))?;
+            .map_err(|err| format!("HTTP header `{key}` contains invalid characters: {err}"))?;
         map.insert(header_name, header_val);
     }
     if let Some(token) = bearer_token.map(str::trim).filter(|v| !v.is_empty()) {
         if !map.contains_key(AUTHORIZATION) {
             let val = HeaderValue::from_str(&format!("Bearer {token}"))
-                .map_err(|err| format!("Bearer Token 包含非法 Header 字符: {err}"))?;
+                .map_err(|err| format!("Bearer token contains invalid header characters: {err}"))?;
             map.insert(AUTHORIZATION, val);
         }
     }
@@ -276,7 +275,7 @@ pub(super) fn parse_http_jsonrpc_body(
                 continue;
             }
             let val: Value = serde_json::from_str(&chunk)
-                .map_err(|err| format!("解析上游 SSE JSON-RPC 数据失败: {err}"))?;
+                .map_err(|err| format!("Failed to parse upstream SSE JSON-RPC payload: {err}"))?;
             if !val.is_null() {
                 messages.push(val);
             }
@@ -284,7 +283,7 @@ pub(super) fn parse_http_jsonrpc_body(
         return Ok(messages);
     }
     let val: Value = serde_json::from_str(trimmed)
-        .map_err(|err| format!("解析上游 JSON-RPC 响应失败: {err}"))?;
+        .map_err(|err| format!("Failed to parse upstream JSON-RPC response: {err}"))?;
     if val.is_null() {
         Ok(Vec::new())
     } else if let Some(arr) = val.as_array() {

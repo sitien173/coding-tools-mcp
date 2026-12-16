@@ -41,7 +41,9 @@ fn bound_bootstrap_result(result: &mut Value) {
         state.insert("references".into(), json!([]));
         state.insert(
             "current_focus".into(),
-            Value::String("当前状态已收紧；请用 history_session_search 定位档案。".into()),
+            Value::String(
+                "Current state compacted; use history_session_search to locate archives.".into(),
+            ),
         );
     }
     if let Some(object) = result.as_object_mut() {
@@ -69,7 +71,7 @@ fn derived_file_warnings(history_dir: &std::path::Path) -> (Vec<String>, u64) {
         .unwrap_or(0);
     for (label, result) in [
         (
-            "历史索引",
+            "History index",
             storage::read_index(history_dir).map(|value| value.is_some()),
         ),
         (
@@ -83,8 +85,10 @@ fn derived_file_warnings(history_dir: &std::path::Path) -> (Vec<String>, u64) {
     ] {
         match result {
             Ok(true) => {}
-            Ok(false) => warnings.push(format!("{label} 缺失，已根据 Markdown 档案重建。")),
-            Err(_) => warnings.push(format!("{label} 损坏，已根据 Markdown 档案重建。")),
+            Ok(false) => warnings.push(format!("{label} missing; rebuilt from Markdown archives.")),
+            Err(_) => warnings.push(format!(
+                "{label} corrupted; rebuilt from Markdown archives."
+            )),
         }
     }
     (warnings, previous_state_revision)

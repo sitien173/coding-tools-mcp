@@ -81,7 +81,9 @@ pub(crate) fn apply_patch_with_operation(
     ) {
         Ok(link) => Some(link),
         Err(err) => {
-            warnings.push(format!("变更快照持久化失败，但不影响已写入的文件: {err}"));
+            warnings.push(format!(
+                "Failed to persist change snapshot, though written files are unaffected: {err}"
+            ));
             None
         }
     };
@@ -135,7 +137,7 @@ fn validate_patch_targets(
         .map(|file| file.path.as_str())
     {
         return Err(protected_repository_asset(format!(
-            "禁止修改 .git 仓库保护资产: {path}"
+            "Modifying protected .git repository asset is prohibited: {path}"
         )));
     }
     if !ctx.policy.allow_high_risk_writes {
@@ -145,7 +147,7 @@ fn validate_patch_targets(
             .map(|file| file.path.as_str())
         {
             return Err(protected_repository_asset(format!(
-                "当前 Workspace 未开启高风险文件写入权限: {path}"
+                "High-risk file write permission is not enabled for this workspace: {path}"
             )));
         }
     }
@@ -156,7 +158,7 @@ fn validate_patch_targets(
             .map(|file| file.path.as_str())
         {
             return Err(dangerous_operation(format!(
-                "删除关键项目文件需要 confirm=true: {path}"
+                "Deleting critical project file requires confirm=true: {path}"
             )));
         }
     }

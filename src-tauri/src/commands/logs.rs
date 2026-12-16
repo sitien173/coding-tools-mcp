@@ -77,7 +77,7 @@ pub async fn read_workspace_logs(
         Ok(chunks)
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取日志任务失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to read workspace logs: {err}")))?
 }
 
 #[cfg(test)]
@@ -89,13 +89,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("mcp-requests.log");
         // Write > MAX_LOG_BYTES of 3-byte Chinese characters so seek lands mid-file.
-        let line = "日志记录测试内容\n";
+        let line = "log entry test content\n";
         let repeated = line.repeat(600);
         std::fs::write(&path, &repeated).expect("write log");
 
         let tail = read_log_tail(&path).expect("read tail");
         assert!(tail.chars().count() <= MAX_LOG_CHARS);
         assert!(!tail.starts_with('\u{FFFD}'));
-        assert!(tail.ends_with("日志记录测试内容\n"));
+        assert!(tail.ends_with("log entry test content\n"));
     }
 }

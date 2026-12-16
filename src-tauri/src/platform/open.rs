@@ -5,7 +5,7 @@ use crate::error::{AppError, AppResult};
 pub fn open_path_in_file_manager(path: &std::path::Path) -> AppResult<()> {
     if !path.is_dir() {
         return Err(AppError::Message(format!(
-            "路径不存在或不是目录: {}",
+            "Path does not exist or is not a directory: {}",
             path.display()
         )));
     }
@@ -15,7 +15,7 @@ pub fn open_path_in_file_manager(path: &std::path::Path) -> AppResult<()> {
         Command::new("explorer")
             .arg(path)
             .spawn()
-            .map_err(|err| AppError::Message(format!("无法打开目录: {err}")))
+            .map_err(|err| AppError::Message(format!("Failed to open directory: {err}")))
             .map(|_| ())
     }
 
@@ -24,7 +24,7 @@ pub fn open_path_in_file_manager(path: &std::path::Path) -> AppResult<()> {
         Command::new("open")
             .arg(path)
             .spawn()
-            .map_err(|err| AppError::Message(format!("无法打开目录: {err}")))
+            .map_err(|err| AppError::Message(format!("Failed to open directory: {err}")))
             .map(|_| ())
     }
 
@@ -33,14 +33,16 @@ pub fn open_path_in_file_manager(path: &std::path::Path) -> AppResult<()> {
         Command::new("xdg-open")
             .arg(path)
             .spawn()
-            .map_err(|err| AppError::Message(format!("无法打开目录: {err}")))
+            .map_err(|err| AppError::Message(format!("Failed to open directory: {err}")))
             .map(|_| ())
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     {
         let _ = path;
-        Err(AppError::Message("当前平台不支持打开目录。".into()))
+        Err(AppError::Message(
+            "Opening directories is not supported on this platform.".into(),
+        ))
     }
 }
 
@@ -49,7 +51,7 @@ pub fn open_url(url: &str) -> AppResult<()> {
     let url = url.trim();
     if !is_allowed_url(url) {
         return Err(AppError::Message(
-            "仅支持打开 http:// 或 https:// 链接。".into(),
+            "Only http:// and https:// URLs are supported.".into(),
         ));
     }
 
@@ -81,7 +83,7 @@ pub fn open_url(url: &str) -> AppResult<()> {
         let code = instance.0 as isize;
         if code <= 32 {
             return Err(AppError::Message(format!(
-                "无法打开链接（ShellExecuteW 返回错误码 {code}）"
+                "Failed to open URL (ShellExecuteW returned {code})"
             )));
         }
         Ok(())
@@ -92,7 +94,7 @@ pub fn open_url(url: &str) -> AppResult<()> {
         Command::new("open")
             .arg(url)
             .spawn()
-            .map_err(|err| AppError::Message(format!("无法打开链接: {err}")))
+            .map_err(|err| AppError::Message(format!("Failed to open URL: {err}")))
             .map(|_| ())
     }
 
@@ -101,14 +103,16 @@ pub fn open_url(url: &str) -> AppResult<()> {
         Command::new("xdg-open")
             .arg(url)
             .spawn()
-            .map_err(|err| AppError::Message(format!("无法打开链接: {err}")))
+            .map_err(|err| AppError::Message(format!("Failed to open URL: {err}")))
             .map(|_| ())
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     {
         let _ = url;
-        Err(AppError::Message("当前平台不支持打开链接。".into()))
+        Err(AppError::Message(
+            "Opening URLs is not supported on this platform.".into(),
+        ))
     }
 }
 

@@ -8,13 +8,15 @@ pub async fn list_tool_audit_records(filter: ToolAuditFilter) -> AppResult<ToolA
         tool_audit::list_tool_calls(&filter).map_err(AppError::from)
     })
     .await
-    .map_err(|error| AppError::Message(format!("审计记录查询任务失败: {error}")))?
+    .map_err(|error| AppError::Message(format!("Failed to query tool audit records: {error}")))?
 }
 
 #[tauri::command]
 pub async fn set_tool_audit_retention_days(days: u16) -> AppResult<u16> {
     if !tool_audit::is_valid_retention_days(days) {
-        return Err(AppError::Message("保留期限必须在 1 到 365 天之间。".into()));
+        return Err(AppError::Message(
+            "Retention period must be between 1 and 365 days.".into(),
+        ));
     }
     tauri::async_runtime::spawn_blocking(move || {
         DataStore::update_file(|data| {
@@ -25,7 +27,7 @@ pub async fn set_tool_audit_retention_days(days: u16) -> AppResult<u16> {
         Ok(days)
     })
     .await
-    .map_err(|error| AppError::Message(format!("审计保留期限更新任务失败: {error}")))?
+    .map_err(|error| AppError::Message(format!("Failed to update audit retention days: {error}")))?
 }
 
 #[tauri::command]
@@ -34,5 +36,5 @@ pub async fn clear_tool_audit_records(workspace_id: Option<String>) -> AppResult
         tool_audit::clear_tool_calls(workspace_id.as_deref()).map_err(AppError::from)
     })
     .await
-    .map_err(|error| AppError::Message(format!("审计记录清理任务失败: {error}")))?
+    .map_err(|error| AppError::Message(format!("Failed to clear audit records: {error}")))?
 }

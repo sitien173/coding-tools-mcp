@@ -75,7 +75,7 @@ writeFileSync(
   projectContextPath,
   replaceOrThrow(
     readFileSync(projectContextPath, "utf8"),
-    /^(\|\s*版本\s*\|\s*`)[^`]+(`\s*\|)$/m,
+    /^(\|\s*Version\s*\|\s*`)[^`]+(`\s*\|)$/m,
     `$1${version}$2`,
     "the version row in docs/project-context.md",
   ),
@@ -86,7 +86,7 @@ writeFileSync(
   techStackPath,
   replaceOrThrow(
     readFileSync(techStackPath, "utf8"),
-    /^(\|\s*应用版本\s*\|\s*`)[^`]+(`)/m,
+    /^(\|\s*App Version\s*\|\s*`)[^`]+(`)/m,
     `$1${version}$2`,
     "the version row in docs/project-context/tech-stack.md",
   ),

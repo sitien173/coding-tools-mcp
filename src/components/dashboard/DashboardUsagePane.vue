@@ -5,7 +5,6 @@ import type { ServiceUsageStats } from "$lib/api/usage";
 import type { UsageChart, UsagePoint, UsageTotals } from "$lib/dashboard";
 import type { DashboardWorkspaceRow } from "$lib/dashboard-types";
 import { formatCompactNumber } from "$lib/formatters";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{
   auxiliaryError: string;
@@ -31,39 +30,39 @@ const tokensByWorkspace = computed(() => {
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>{{ t("dashboard.usage.title") }}</h2>
-        <p>{{ t("dashboard.usage.description") }}</p>
+        <h2>MCP Transfer Usage</h2>
+        <p>Samples estimated JSON transfer and tool calls every 30s only while viewing this page (not model billing).</p>
       </div>
       <span class="rounded-full bg-[var(--ui-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--ui-accent)]">
-        {{ t("dashboard.usage.samplingBadge") }}
+        Live on-demand sampling
       </span>
     </div>
 
     <div class="space-y-4">
-      <p v-if="auxiliaryError" class="ui-danger text-xs" role="alert">{{ t("dashboard.usage.errorBanner", { error: auxiliaryError }) }}</p>
+      <p v-if="auxiliaryError" class="ui-danger text-xs" role="alert">{{ `Failed to update usage: ${auxiliaryError}. Keeping previous data.` }}</p>
       <div class="ui-metric-grid">
         <div>
-          <span>{{ t("dashboard.usage.estimatedTokens") }}</span>
+          <span>Est. Tokens</span>
           <strong>{{ formatCompactNumber(totals.estimatedTokens) }}</strong>
         </div>
         <div>
-          <span>{{ t("dashboard.usage.toolCalls") }}</span>
+          <span>Tool Calls</span>
           <strong>{{ formatCompactNumber(totals.toolCallCount) }}</strong>
         </div>
         <div>
-          <span>{{ t("dashboard.usage.totalRequests") }}</span>
+          <span>Total Requests</span>
           <strong>{{ formatCompactNumber(totals.requestCount) }}</strong>
         </div>
         <div>
-          <span>{{ t("dashboard.usage.errorResponses") }}</span>
+          <span>Error Responses</span>
           <strong>{{ formatCompactNumber(totals.errorCount) }}</strong>
         </div>
       </div>
 
       <div class="ui-inset p-4">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-semibold">{{ t("dashboard.usage.trendTitle") }}</h3>
-          <span class="ui-muted">{{ t("dashboard.usage.trendInterval") }}</span>
+          <h3 class="text-sm font-semibold">Transfer Sampling Trend</h3>
+          <span class="ui-muted">Sampled every 30s while open</span>
         </div>
         <svg
           v-if="samples.length > 1"
@@ -71,18 +70,14 @@ const tokensByWorkspace = computed(() => {
           preserveAspectRatio="none"
           class="ui-usage-chart"
           role="img"
-          :aria-label="t('dashboard.usage.chartAria')"
+          aria-label="Estimated token transfer delta trend"
         >
           <path :d="chart.path" fill="none" stroke="var(--ui-accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
         </svg>
-        <p v-else class="py-6 text-center text-xs text-[var(--ui-text-muted)]">{{ t("dashboard.usage.chartWaiting") }}</p>
+        <p v-else class="py-6 text-center text-xs text-[var(--ui-text-muted)]">Collecting trend samples; the chart will appear after the next sample…</p>
         <p class="ui-muted">
           {{
-            t("dashboard.usage.breakdown", {
-              input: formatCompactNumber(totals.estimatedInputTokens),
-              output: formatCompactNumber(totals.estimatedOutputTokens),
-              tool: formatCompactNumber(totals.estimatedToolCallTokens),
-            })
+            `Input ${formatCompactNumber(totals.estimatedInputTokens)} · Output ${formatCompactNumber(totals.estimatedOutputTokens)} · Tool payload ${formatCompactNumber(totals.estimatedToolCallTokens)}`
           }}
         </p>
       </div>

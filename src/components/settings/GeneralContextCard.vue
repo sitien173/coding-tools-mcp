@@ -10,7 +10,6 @@ import AgentContextPicker from "./AgentContextPicker.vue";
 import { AGENT_SOURCE_OPTIONS, isSourceRestricted, toggleSource } from "$lib/agent-context";
 import type { GlobalAgentContextScanDto } from "$lib/api/agent-context";
 import type { GlobalRuntimeSettingsDto } from "$lib/api/settings";
-import { t } from "$lib/i18n";
 
 const props = defineProps<{
   runtime: GlobalRuntimeSettingsDto;
@@ -47,16 +46,16 @@ function resetToAutoScan() {
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>{{ t("settings.context.title") }}</h2>
-        <p>{{ t("settings.context.desc") }}</p>
+        <h2>{{ 'Global AI Instructions & Skills' }}</h2>
+        <p>Displays discovered local Skills and Agents instructions; check which items to inject into MCP sessions.</p>
       </div>
     </div>
     <div class="ui-stack">
       <TextAreaField
         :model-value="runtime.aiInstructions"
-        :label="t('settings.context.instructionsLabel')"
+        label="Global AI Instructions"
         :rows="4"
-        :placeholder="t('settings.context.instructionsPlaceholder')"
+        placeholder="e.g. Follow Clean Code practices and run automated checks after edits."
         @update:model-value="emit('update-runtime', { aiInstructions: $event })"
       />
 
@@ -83,15 +82,15 @@ function resetToAutoScan() {
           >
             <ChevronDown v-if="showAdvancedSources" :size="14" />
             <ChevronRight v-else :size="14" />
-            <span>{{ t("settings.context.advancedToggle") }}</span>
+            <span>{{ 'Advanced: Custom Paths & Source Directory Filters' }}</span>
           </button>
 
           <div v-if="hasRestrictedSources" class="flex items-center gap-2">
             <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-              {{ t("settings.context.restrictedBadge") }}
+              Filtered to selected sources
             </span>
             <BaseButton variant="ghost" size="sm" @click="resetToAutoScan">
-              {{ t("settings.context.resetAuto") }}
+              Reset to Auto-scan All
             </BaseButton>
           </div>
         </div>
@@ -100,13 +99,13 @@ function resetToAutoScan() {
           <div class="ui-two-col">
             <TextField
               :model-value="runtime.customInstructionPaths"
-              :label="t('settings.context.customInstructionsLabel')"
+              label="Custom Instruction Paths"
               placeholder="docs/AI_RULES.md"
               @update:model-value="emit('update-runtime', { customInstructionPaths: $event })"
             />
             <TextField
               :model-value="runtime.customSkillPaths"
-              :label="t('settings.context.customSkillsLabel')"
+              label="Custom Skill Paths"
               placeholder="~/.agents/skills"
               @update:model-value="emit('update-runtime', { customSkillPaths: $event })"
             />
@@ -114,7 +113,7 @@ function resetToAutoScan() {
 
           <div class="ui-two-col border-t border-[var(--ui-line)] pt-3">
             <div>
-              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("settings.context.instructionSourcesTitle") }}</h3>
+              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">Instruction Sources (Instructions)</h3>
               <label v-for="item in AGENT_SOURCE_OPTIONS" :key="item.value" class="ui-checkbox-row text-xs">
                 <input
                   type="checkbox"
@@ -125,7 +124,7 @@ function resetToAutoScan() {
               </label>
             </div>
             <div>
-              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("settings.context.skillSourcesTitle") }}</h3>
+              <h3 class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">Skill Sources (Skills)</h3>
               <label v-for="item in AGENT_SOURCE_OPTIONS" :key="item.value" class="ui-checkbox-row text-xs">
                 <input
                   type="checkbox"

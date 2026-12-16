@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-test("formatters handle invalid dates, relative thresholds, locale switching, durations, bytes, and errors", async () => {
+test("formatters handle invalid dates, relative thresholds, durations, bytes, and errors", async () => {
   const fmt = await loadTs("src/lib/formatters.ts");
-  const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
 
   assert.equal(fmt.formatFullDateTime("not-a-date"), "not-a-date");
   assert.equal(fmt.formatShortDateTime("not-a-date"), "not-a-date");
@@ -12,32 +11,16 @@ test("formatters handle invalid dates, relative thresholds, locale switching, du
   assert.equal(fmt.formatTimeOnly("not-a-date"), "not-a-date");
   assert.match(fmt.formatTimeOnly(Date.UTC(2026, 0, 2, 3, 4, 5)), /\d{2}:\d{2}:\d{2}/);
 
-  const prevLocale = locale.value;
-  try {
-    const sampleDate = Date.UTC(2026, 0, 2, 12, 34, 56);
-    const now = Date.now();
+  const sampleDate = Date.UTC(2026, 0, 2, 12, 34, 56);
+  const now = Date.now();
 
-    setLocale("en");
-    assert.equal(fmt.formatRelativeTime(now - 5_000), "just now");
-    assert.equal(fmt.formatRelativeTime(now - 30_000), "30 sec ago");
-    assert.equal(fmt.formatRelativeTime(now - 5 * 60_000), "5 min ago");
-    assert.equal(fmt.formatRelativeTime(now - 3 * 3600_000), "3 hr ago");
-    assert.equal(fmt.formatRelativeTime(now - 4 * 86_400_000), "4 d ago");
-    assert.equal(fmt.formatCompactNumber(15_000), "15K");
-    const enFullDate = fmt.formatFullDateTime(sampleDate);
-
-    setLocale("zh-CN");
-    assert.equal(fmt.formatRelativeTime(now - 5_000), "刚刚");
-    assert.equal(fmt.formatRelativeTime(now - 30_000), "30秒前");
-    assert.equal(fmt.formatRelativeTime(now - 5 * 60_000), "5分钟前");
-    assert.equal(fmt.formatRelativeTime(now - 3 * 3600_000), "3小时前");
-    assert.equal(fmt.formatRelativeTime(now - 4 * 86_400_000), "4天前");
-    assert.equal(fmt.formatCompactNumber(15_000), "1.5万");
-    const zhFullDate = fmt.formatFullDateTime(sampleDate);
-    assert.notEqual(enFullDate, zhFullDate);
-  } finally {
-    setLocale(prevLocale);
-  }
+  assert.equal(fmt.formatRelativeTime(now - 5_000), "just now");
+  assert.equal(fmt.formatRelativeTime(now - 30_000), "30 sec ago");
+  assert.equal(fmt.formatRelativeTime(now - 5 * 60_000), "5 min ago");
+  assert.equal(fmt.formatRelativeTime(now - 3 * 3600_000), "3 hr ago");
+  assert.equal(fmt.formatRelativeTime(now - 4 * 86_400_000), "4 d ago");
+  assert.equal(fmt.formatCompactNumber(15_000), "15K");
+  assert.match(fmt.formatFullDateTime(sampleDate), /2026/);
 
   assert.equal(fmt.formatDuration(450), "450 ms");
   assert.equal(fmt.formatDuration(1250), "1.25 s");

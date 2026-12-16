@@ -1,45 +1,41 @@
-import { t } from "./i18n";
-import { en, type MessageKey } from "../locales/en";
-import { zhCN } from "../locales/zh-CN";
-
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
-const STATUS_KEYS: Record<string, MessageKey> = {
-  running: "uiModel.status.running",
-  executing: "uiModel.status.executing",
-  in_progress: "uiModel.status.inProgress",
-  starting: "uiModel.status.starting",
-  stopping: "uiModel.status.stopping",
-  stopped: "uiModel.status.stopped",
-  idle: "uiModel.status.idle",
-  unknown: "uiModel.status.unknown",
-  checking: "uiModel.status.checking",
-  healthy: "uiModel.status.healthy",
-  ok: "uiModel.status.ok",
-  success: "uiModel.status.success",
-  error: "uiModel.status.error",
-  failed: "uiModel.status.failed",
-  blocked: "uiModel.status.blocked",
-  pending: "uiModel.status.pending",
-  active: "uiModel.status.active",
-  paused: "uiModel.status.paused",
-  draft: "uiModel.status.draft",
-  completed: "uiModel.status.completed",
-  awaiting_acceptance: "uiModel.status.awaitingAcceptance",
-  archived: "uiModel.status.archived",
-  cancelled: "uiModel.status.cancelled",
-  skipped: "uiModel.status.skipped",
-  warning: "uiModel.status.warning",
-  compact: "uiModel.status.compact",
-  core: "uiModel.status.core",
-  advanced: "uiModel.status.advanced",
-  "read-only": "uiModel.status.readOnly",
-  "compat-readonly-all": "uiModel.status.compatReadonlyAll",
-  trusted: "uiModel.status.trusted",
-  safe: "uiModel.status.safe",
-  dangerous: "uiModel.status.dangerous",
-  verified: "uiModel.status.verified",
-  stale: "uiModel.status.stale",
+const STATUS_LABELS: Record<string, string> = {
+  running: "Running",
+  executing: "Executing",
+  in_progress: "In Progress",
+  starting: "Starting",
+  stopping: "Stopping",
+  stopped: "Stopped",
+  idle: "Idle",
+  unknown: "Unknown",
+  checking: "Checking",
+  healthy: "Healthy",
+  ok: "OK",
+  success: "Success",
+  error: "Error",
+  failed: "Failed",
+  blocked: "Blocked",
+  pending: "Pending",
+  active: "Active",
+  paused: "Paused",
+  draft: "Draft",
+  completed: "Completed",
+  awaiting_acceptance: "Pending Review",
+  archived: "Archived",
+  cancelled: "Cancelled",
+  skipped: "Skipped",
+  warning: "Needs Attention",
+  compact: "Compact Dev",
+  core: "Compatible Core",
+  advanced: "Full Tools",
+  "read-only": "Read-Only Tools",
+  "compat-readonly-all": "Compatible Read-Only",
+  trusted: "Trusted Commands",
+  safe: "Restricted Safe",
+  dangerous: "Full Command Access (Workspace)",
+  verified: "Verified",
+  stale: "Stale",
 };
 
 export function statusPresentation(value?: string): {
@@ -56,24 +52,23 @@ export function statusPresentation(value?: string): {
         : ["running", "executing", "in_progress", "starting", "stopping", "active", "checking"].includes(status)
           ? "info"
           : "neutral";
-  const key = STATUS_KEYS[status];
-  return { label: key ? t(key) : t("uiModel.status.fallback"), tone };
+  return { label: STATUS_LABELS[status] ?? "Unknown Status", tone };
 }
 
 export const WORKSPACE_NAV = [
-  { value: "overview", get label() { return t("uiModel.workspaceNav.overview"); } },
-  { value: "changes", get label() { return t("uiModel.workspaceNav.changes"); } },
-  { value: "history", get label() { return t("uiModel.workspaceNav.history"); } },
-  { value: "diagnostics", get label() { return t("uiModel.workspaceNav.diagnostics"); } },
-  { value: "settings", get label() { return t("uiModel.workspaceNav.settings"); } },
+  { value: "overview", label: "Overview" },
+  { value: "changes", label: "Changes" },
+  { value: "history", label: "History" },
+  { value: "diagnostics", label: "Diagnostics" },
+  { value: "settings", label: "Settings" },
 ] as const;
 
 export const SETTINGS_NAV = [
-  { value: "general", get label() { return t("uiModel.settingsNav.general"); } },
-  { value: "connection", get label() { return t("uiModel.settingsNav.connection"); } },
-  { value: "execution", get label() { return t("uiModel.settingsNav.execution"); } },
-  { value: "tools", get label() { return t("uiModel.settingsNav.tools"); } },
-  { value: "about", get label() { return t("uiModel.settingsNav.about"); } },
+  { value: "general", label: "General" },
+  { value: "connection", label: "MCP Connection" },
+  { value: "execution", label: "AI Execution" },
+  { value: "tools", label: "Network & Tools" },
+  { value: "about", label: "About" },
 ] as const;
 
 export function legacySettingsSection(section: string) {
@@ -88,21 +83,15 @@ export function legacySettingsSection(section: string) {
 
 /** Disabled access and missing measurements are not successful connectivity checks. */
 export function connectionHealthPresentation(item: { ok: boolean; detail: string }) {
-  if (
-    item.detail.includes(zhCN["uiModel.health.disabled"]) ||
-    item.detail.includes(en["uiModel.health.disabled"])
-  ) {
-    return { status: "stopped", label: t("uiModel.health.disabled") };
+  if (item.detail.includes("Disabled")) {
+    return { status: "stopped", label: "Disabled" };
   }
-  if (
-    item.detail.includes(zhCN["uiModel.health.unchecked"]) ||
-    item.detail.includes(en["uiModel.health.unchecked"])
-  ) {
-    return { status: "unknown", label: t("uiModel.health.unchecked") };
+  if (item.detail.includes("Unchecked")) {
+    return { status: "unknown", label: "Unchecked" };
   }
   return {
     status: item.ok ? "success" : "error",
-    label: item.ok ? t("uiModel.health.healthy") : t("uiModel.health.failed"),
+    label: item.ok ? "Healthy" : "Failed",
   };
 }
 

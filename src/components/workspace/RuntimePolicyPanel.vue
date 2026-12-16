@@ -10,23 +10,22 @@ import TextField from "$src/components/ui/TextField.vue";
 import ToggleSwitch from "$src/components/ui/ToggleSwitch.vue";
 import { AGENT_SOURCE_OPTIONS, isSourceRestricted, toggleSource } from "$lib/agent-context";
 import { scanAgentContext, type AgentContextSnapshotDto } from "$lib/api/agent-context";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import type { RuntimePolicyDraft } from "$lib/workspace-page";
 
 const toolOptions = computed(() => [
-  { value: "compact", label: t("workspace.policy.toolCompact") },
-  { value: "core", label: t("workspace.policy.toolCore") },
-  { value: "advanced", label: t("workspace.policy.toolAdvanced") },
-  { value: "read-only", label: t("workspace.policy.toolReadOnly") },
-  { value: "compat-readonly-all", label: t("workspace.policy.toolCompatReadOnly") },
+  { value: "compact", label: "Compact Dev (Recommended)" },
+  { value: "core", label: "Compatible Core" },
+  { value: "advanced", label: "Full Tools" },
+  { value: "read-only", label: "Read-Only Tools" },
+  { value: "compat-readonly-all", label: "Compatible Read-Only" },
 ]);
 
 const permissionOptions = computed(() => [
-  { value: "trusted", label: t("workspace.policy.permTrusted") },
-  { value: "safe", label: t("workspace.policy.permSafe") },
-  { value: "dangerous", label: t("workspace.policy.permDangerous") },
+  { value: "trusted", label: "Trusted Commands (Recommended)" },
+  { value: "safe", label: "Restricted Safe" },
+  { value: "dangerous", label: "Full Command Access (Workspace)" },
 ]);
 
 function clonePolicyDraft(source: RuntimePolicyDraft): RuntimePolicyDraft {
@@ -188,7 +187,7 @@ async function save() {
   saveError.value = "";
   try {
     if (await persist()) {
-      showToast(t("workspace.policy.savedToast"), { kind: "success" });
+      showToast("Workspace execution policy saved; takes effect from the next tool call.", { kind: "success" });
     }
     return true;
   } catch (error) {
@@ -200,7 +199,7 @@ async function save() {
 async function scan() {
   if (scanning.value) return;
   if (sourcePathsDirty.value) {
-    scanError.value = t("workspace.policy.rescanDirtyError");
+    scanError.value = "Source directories or custom paths changed; save the policy before rescanning.";
     return;
   }
   scanning.value = true;
@@ -220,7 +219,7 @@ onMounted(() => {
   }
 });
 
-useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
+useUnsavedChanges(() => "Workspace Execution Policy", dirty, save);
 </script>
 
 <template>
@@ -231,57 +230,57 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
         <div class="ui-inset p-3.5">
           <ToggleSwitch
             v-model="draft.inheritGlobalExecutionPolicy"
-            :label="t('workspace.policy.inheritLabel')"
-            :description="t('workspace.policy.inheritDesc')"
+            label="Inherit Global Execution Policy"
+            description='Use the global permission mode and allowlist in "App Settings → Default Permissions & Command Allowlist"; disable to override for this workspace.'
           />
         </div>
         <div class="runtime-two-col">
           <SelectField
             v-model="draft.permissionMode"
-            :label="t('workspace.policy.permModeLabel')"
+            label="Permission Mode"
             :options="permissionOptions"
             :disabled="draft.inheritGlobalExecutionPolicy"
-            :hint="draft.inheritGlobalExecutionPolicy ? t('workspace.policy.controlledByGlobal') : undefined"
+            :hint="draft.inheritGlobalExecutionPolicy ? 'Currently controlled by the global execution policy.' : undefined"
           />
         </div>
         <div
           v-if="!draft.inheritGlobalExecutionPolicy && draft.permissionMode === 'dangerous'"
           class="ui-banner ui-banner--warning text-xs leading-5"
         >
-          {{ t("workspace.policy.dangerousBanner") }}
+          Full command access requires no allowlist; executables must still exist in PATH or valid workspace entrypoints. This mode does not authorize directories outside the workspace or shell composition syntax.
         </div>
         <button type="button" class="ui-list-action" :aria-expanded="showAdvancedExecution" @click="showAdvancedExecution = !showAdvancedExecution">
-          <span>{{ showAdvancedExecution ? t("workspace.policy.collapseAdvancedExec") : t("workspace.policy.expandAdvancedExec") }}</span>
+          <span>{{ showAdvancedExecution ? 'Hide Advanced Execution Settings' : 'Advanced Execution Settings (Tools, Commands, PATH)' }}</span>
           <ChevronDown v-if="showAdvancedExecution" :size="15" /><ChevronRight v-else :size="15" />
         </button>
         <div v-show="showAdvancedExecution" class="space-y-4">
-        <SelectField v-model="draft.toolProfile" :label="t('workspace.policy.toolProfileLabel')" :options="toolOptions" />
+        <SelectField v-model="draft.toolProfile" label="Tool Profile" :options="toolOptions" />
         <TextField
           v-if="draft.inheritGlobalExecutionPolicy || draft.permissionMode !== 'dangerous'"
           v-model="draft.allowedCommands"
-          :label="t('workspace.policy.allowedCommandsLabel')"
+          label="Allowed System Commands (comma-separated)"
           placeholder="python,git,gh,aws,cargo,..."
           :disabled="draft.inheritGlobalExecutionPolicy"
-          :hint="draft.inheritGlobalExecutionPolicy ? t('workspace.policy.inheritedAllowlistHint') : undefined"
+          :hint="draft.inheritGlobalExecutionPolicy ? 'Currently inheriting the global command allowlist.' : undefined"
         />
         <TextAreaField
           v-model="draft.executablePaths"
-          :label="t('workspace.policy.extraPathLabel')"
+          label="Extra Executable PATH (one directory per line)"
           :rows="4"
           mono
           placeholder="/opt/homebrew/bin&#10;/usr/local/bin&#10;~/.cargo/bin"
-          :hint="t('workspace.policy.extraPathHint')"
+          hint="Workspace PATH takes precedence over global PATH, then falls back to system PATH; command allowlists are only needed in restricted permission modes."
         />
         <div class="ui-inset p-3.5">
           <ToggleSwitch
             v-model="draft.workspaceLocalEntries"
-            :label="t('workspace.policy.localEntriesLabel')"
-            :description="t('workspace.policy.localEntriesDesc')"
+            label="Allow Local Script Entrypoints in Workspace"
+            description="Allow direct execution of repository build scripts and local tools via project-relative paths."
           />
         </div>
         <TextField
           v-model="draft.workspaceScriptExtensions"
-          :label="t('workspace.policy.scriptExtLabel')"
+          label="Local Script Extensions (comma-separated)"
           placeholder=".exe,.bat,.cmd,.ps1"
           :disabled="!draft.workspaceLocalEntries"
         />
@@ -292,9 +291,9 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
       <template v-if="section === 'all' || section === 'context'">
         <TextAreaField
           v-model="draft.aiInstructions"
-          :label="t('workspace.policy.aiInstructionsLabel')"
+          label="Workspace-Specific AI Instructions"
           :rows="4"
-          :placeholder="t('workspace.policy.aiInstructionsPlaceholder')"
+          placeholder="e.g., Follow Clean Code when editing; run tests before submitting for review."
         />
 
         <p v-if="scanError" class="text-xs text-[var(--ui-danger)]">{{ scanError }}</p>
@@ -308,7 +307,7 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
           :globally-disabled-skill-ids="scanResult?.globallyDisabledSkillIds ?? []"
           :scanning="scanning"
           :has-scanned="scanResult !== null"
-          :empty-hint="t('workspace.policy.emptyContextHint')"
+          empty-hint="No Skills or Agents instructions found in this workspace or global directories; add custom paths under advanced options below."
           @update:disabled-instruction-ids="draft.disabledInstructionIds = $event"
           @update:disabled-skill-ids="draft.disabledSkillIds = $event"
           @rescan="scan"
@@ -325,34 +324,34 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
             >
               <ChevronDown v-if="showAdvancedSources" :size="14" />
               <ChevronRight v-else :size="14" />
-              <span>{{ t("workspace.policy.advancedSourcesBtn") }}</span>
+              <span>{{ 'Advanced: Workspace Source Filtering & Custom Paths' }}</span>
             </button>
 
             <div v-if="hasRestrictedSources" class="flex items-center gap-2">
               <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                {{ t("workspace.policy.overriddenBadge") }}
+                Source filter overridden
               </span>
               <BaseButton variant="ghost" size="sm" @click="resetSourcesToInherit">
-                {{ t("workspace.policy.resetToInherit") }}
+                Restore Global Inheritance
               </BaseButton>
             </div>
           </div>
 
           <div v-if="showAdvancedSources" class="space-y-4 border-t border-[var(--ui-line)] p-4">
             <p class="text-xs leading-5 text-[var(--ui-text-muted)]">
-              {{ t("workspace.policy.advancedSourcesDesc") }}
+              Inherits global sources automatically when unchecked; adjust here to specify custom directories or client sources for this repository.
             </p>
 
             <div class="runtime-two-col">
               <TextAreaField
                 v-model="draft.customInstructionPaths"
-                :label="t('workspace.policy.customInstructionsLabel')"
+                label="Custom Instructions Files"
                 mono
                 placeholder="docs/AI_RULES.md"
               />
               <TextAreaField
                 v-model="draft.customSkillPaths"
-                :label="t('workspace.policy.customSkillsLabel')"
+                label="Custom Skills Root Directories"
                 mono
                 placeholder=".my-agent/skills"
               />
@@ -360,7 +359,7 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
 
             <div class="runtime-two-col border-t border-[var(--ui-line)] pt-3">
               <div>
-                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("workspace.policy.instructionSourcesTitle") }}</p>
+                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">Instruction Sources</p>
                 <label
                   v-for="option in AGENT_SOURCE_OPTIONS"
                   :key="option.value"
@@ -378,7 +377,7 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
                 </label>
               </div>
               <div>
-                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">{{ t("workspace.policy.skillSourcesTitle") }}</p>
+                <p class="mb-2 text-xs font-semibold tracking-wider text-[var(--ui-text-muted)]">Skill Sources</p>
                 <label
                   v-for="option in AGENT_SOURCE_OPTIONS"
                   :key="option.value"
@@ -400,7 +399,7 @@ useUnsavedChanges(() => t("workspace.policy.unsavedLabel"), dirty, save);
         </div>
       </template>
 
-      <SaveBar :dirty="dirty" :busy="saving" :error="saveError" :label="t('workspace.policy.saveLabel')" @save="save" />
+      <SaveBar :dirty="dirty" :busy="saving" :error="saveError" label="Save Policy" @save="save" />
     </form>
   </fieldset>
 </template>

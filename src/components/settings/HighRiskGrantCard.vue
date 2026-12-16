@@ -4,7 +4,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import SelectField from "$src/components/ui/SelectField.vue";
-import { t } from "$lib/i18n";
 
 interface GrantStatus {
   active: boolean;
@@ -14,7 +13,7 @@ interface GrantStatus {
 const options = computed(() =>
   [1, 3, 5, 10].map((minutes) => ({
     value: String(minutes),
-    label: t("settings.highRisk.durationOption", { n: minutes }),
+    label: `${minutes} min`,
   })),
 );
 const duration = ref("1");
@@ -43,7 +42,7 @@ async function enable() {
   busy.value = true;
   try {
     const minutes = Number(duration.value);
-    if (!await ask(t("settings.highRisk.confirmPrompt", { n: minutes }), { title: t("settings.highRisk.title"), kind: "warning" })) return;
+    if (!await ask(`Allow connected AI clients on this device to run policy-permitted high-risk commands for ${minutes} min? This does not expand workspace scope, and completed actions cannot be undone.`, { title: "Temporary High-Risk Command Grant", kind: "warning" })) return;
     status.value = await invoke<GrantStatus>("enable_high_risk_grant", { minutes });
     error.value = "";
   } catch (e) {
@@ -87,21 +86,21 @@ onBeforeUnmount(() => {
   <div class="ui-inset ui-stack p-3.5">
     <div class="ui-section-heading">
       <div>
-        <h3 class="font-semibold">{{ t("settings.highRisk.title") }}</h3>
-        <p>{{ t("settings.highRisk.desc") }}</p>
+        <h3 class="font-semibold">Temporary High-Risk Command Grant</h3>
+        <p>Applies only to this device; independent of command permission mode. Expires automatically or on restart.</p>
       </div>
       <strong v-if="status?.active" class="font-mono text-sm tabular-nums">{{ countdown(status.remaining_ms) }}</strong>
-      <span v-else class="ui-muted text-xs">{{ status ? t("settings.highRisk.unauthorized") : t("settings.highRisk.unknownStatus") }}</span>
+      <span v-else class="ui-muted text-xs">{{ status ? 'Not authorized' : 'Status unknown' }}</span>
     </div>
-    <p class="ui-muted text-xs">{{ t("settings.highRisk.policyHint") }}</p>
+    <p class="ui-muted text-xs">Recognized high-risk commands such as recursive delete or forced Git operations require a local temporary grant. This is not an OS sandbox and does not grant host shell access.</p>
     <div v-if="error" class="ui-danger text-xs" role="alert">{{ error }}</div>
     <template v-if="status?.active">
-      <BaseButton variant="secondary" :disabled="busy" @click="revoke">{{ t("settings.highRisk.revokeNow") }}</BaseButton>
+      <BaseButton variant="secondary" :disabled="busy" @click="revoke">Revoke Grant Now</BaseButton>
     </template>
     <template v-else>
-      <SelectField v-model="duration" :label="t('settings.highRisk.durationLabel')" :options="options" :disabled="busy || !status" />
-      <BaseButton :disabled="busy || !status" @click="enable">{{ t("settings.highRisk.enable") }}</BaseButton>
-      <BaseButton v-if="!status" variant="secondary" :disabled="busy" @click="revoke">{{ t("settings.highRisk.revokeAny") }}</BaseButton>
+      <SelectField v-model="duration" label="Grant Duration" :options="options" :disabled="busy || !status" />
+      <BaseButton :disabled="busy || !status" @click="enable">Enable Temporary Grant</BaseButton>
+      <BaseButton v-if="!status" variant="secondary" :disabled="busy" @click="revoke">Revoke Any Existing Grant</BaseButton>
     </template>
   </div>
 </template>

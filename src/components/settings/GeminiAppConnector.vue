@@ -20,7 +20,6 @@ import {
   type GeminiConnectionInput,
 } from "$lib/gemini-connector";
 import { showToast } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 
 const props = defineProps<GeminiConnectionInput & { localEndpoint: string; serverName?: string }>();
 const effectiveServerName = computed(() => props.serverName?.trim() || GEMINI_LOCAL_SERVER_NAME);
@@ -46,7 +45,7 @@ const localPreflight = computed(() => assessGeminiLocalConnection({
 }));
 const copied = ref(false);
 const localCopied = ref(false);
-const prompt = computed(() => t("gemini.promptText", { serverName: effectiveServerName.value }));
+const prompt = computed(() => `Please use ${effectiveServerName.value} to call workspace_list and list available workspaces; then ask me which workspace to enter first without guessing paths.`);
 
 const BRIDGE_REFRESH_DEBOUNCE_MS = 60;
 const COPY_FEEDBACK_MS = 1800;
@@ -97,9 +96,9 @@ async function copyEndpoint() {
       copied.value = false;
       copiedResetTimer = undefined;
     }, COPY_FEEDBACK_MS);
-    showToast(t("gemini.toast.endpointCopied"), { kind: "success" });
+    showToast("Gemini MCP URL copied", { kind: "success" });
   } catch (error) {
-    showToast(String(error), { title: t("gemini.toast.copyFailed"), kind: "error" });
+    showToast(String(error), { title: "Copy failed", kind: "error" });
   }
 }
 
@@ -116,9 +115,9 @@ async function copyLocalCommand() {
       localCopied.value = false;
       localCopiedResetTimer = undefined;
     }, COPY_FEEDBACK_MS);
-    showToast(t("gemini.toast.localCommandCopied"), { kind: "success" });
+    showToast("Generated local bridge credentials and copied command", { kind: "success" });
   } catch (error) {
-    showToast(String(error), { title: t("gemini.toast.prepareOrCopyFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to prepare or copy", kind: "error" });
   } finally {
     preparingBridge.value = false;
   }
@@ -127,9 +126,9 @@ async function copyLocalCommand() {
 async function copyPrompt() {
   try {
     await navigator.clipboard.writeText(prompt.value);
-    showToast(t("gemini.toast.promptCopied"), { kind: "success" });
+    showToast("Verification prompt copied", { kind: "success" });
   } catch (error) {
-    showToast(String(error), { title: t("gemini.toast.copyFailed"), kind: "error" });
+    showToast(String(error), { title: "Copy failed", kind: "error" });
   }
 }
 
@@ -137,7 +136,7 @@ async function openGemini(url: string) {
   try {
     await openUrl(url);
   } catch (error) {
-    showToast(String(error), { title: t("gemini.toast.openFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to open Gemini", kind: "error" });
   }
 }
 </script>
@@ -146,43 +145,43 @@ async function openGemini(url: string) {
   <GlassCard id="settings-gemini-connector">
     <div class="ui-section-heading">
       <div>
-        <h2>{{ t("gemini.header.title") }}</h2>
-        <p>{{ t("gemini.header.desc") }}</p>
+        <h2>Gemini App · MCP Connection</h2>
+        <p>Connect to the running Global MCP. Local MCP uses a local command without a public tunnel; Cloud MCP continues using an HTTPS URL.</p>
       </div>
       <span class="text-xs font-medium" :class="(mode === 'local' ? localPreflight.ready : preflight.ready) ? 'text-[var(--ui-success)]' : 'text-[var(--ui-text-muted)]'">
-        {{ (mode === 'local' ? localPreflight.ready : preflight.ready) ? t("gemini.header.preflightReady") : t("gemini.header.preflightNotReady") }}
+        {{ (mode === 'local' ? localPreflight.ready : preflight.ready) ? 'Preflight checks passed' : 'Connection prerequisites not met' }}
       </span>
     </div>
 
-    <div class="mt-4 flex flex-wrap gap-2" role="group" :aria-label="t('gemini.mode.ariaLabel')">
-      <BaseButton size="sm" :variant="mode === 'local' ? 'primary' : 'secondary'" :aria-pressed="mode === 'local'" @click="mode = 'local'">{{ t("gemini.mode.local") }}</BaseButton>
-      <BaseButton size="sm" :variant="mode === 'cloud' ? 'primary' : 'secondary'" :aria-pressed="mode === 'cloud'" @click="mode = 'cloud'">{{ t("gemini.mode.cloud") }}</BaseButton>
+    <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Gemini MCP connection mode">
+      <BaseButton size="sm" :variant="mode === 'local' ? 'primary' : 'secondary'" :aria-pressed="mode === 'local'" @click="mode = 'local'">Local MCP · Local</BaseButton>
+      <BaseButton size="sm" :variant="mode === 'cloud' ? 'primary' : 'secondary'" :aria-pressed="mode === 'cloud'" @click="mode = 'cloud'">Cloud MCP · Public</BaseButton>
     </div>
 
     <template v-if="mode === 'local'">
       <div class="ui-inset mt-4 space-y-3 p-3">
         <div>
-          <span class="text-xs text-[var(--ui-text-muted)]">{{ t("gemini.local.serverNameLabel") }}</span>
+          <span class="text-xs text-[var(--ui-text-muted)]">Server Name</span>
           <strong class="mt-1 block text-sm">{{ effectiveServerName }}</strong>
         </div>
         <div>
-          <span class="text-xs text-[var(--ui-text-muted)]">{{ t("gemini.local.descLabel") }}</span>
-          <p class="mt-1 text-xs">{{ t("gemini.local.descText") }}</p>
+          <span class="text-xs text-[var(--ui-text-muted)]">Description</span>
+          <p class="mt-1 text-xs">Coding Tools MCP local workspace management and dev tools. Reuses the running Global MCP.</p>
         </div>
         <div class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="min-w-0 flex-1">
-            <span class="text-xs text-[var(--ui-text-muted)]">{{ t("gemini.local.commandLabel") }}</span>
-            <code class="mt-1 block break-all text-xs">{{ localPreflight.command || t("gemini.local.commandInvalid") }}</code>
+            <span class="text-xs text-[var(--ui-text-muted)]">Command (paste into Gemini Local MCP → Command)</span>
+            <code class="mt-1 block break-all text-xs">{{ localPreflight.command || 'Current local endpoint is invalid; unable to generate command' }}</code>
           </div>
           <BaseButton variant="secondary" size="sm" :disabled="!localPreflight.canCopy || preparingBridge" @click="copyLocalCommand">
             <Check v-if="localCopied && !localPreflight.needsPrepare" :size="13" />
             <Copy v-else :size="13" />
-            {{ preparingBridge ? t("gemini.local.preparing") : localPreflight.needsPrepare ? t("gemini.local.generateAndCopy") : localCopied ? t("common.copied") : t("gemini.local.copyCommand") }}
+            {{ preparingBridge ? 'Preparing…' : localPreflight.needsPrepare ? 'Generate Credentials & Copy' : localCopied ? 'Copied' : 'Copy Command' }}
           </BaseButton>
         </div>
         <div class="grid gap-1 text-xs text-[var(--ui-text-muted)]">
-          <span>{{ t("gemini.local.bridgeEntryLabel") }}<code>{{ bridgeStatus?.binaryPath || GEMINI_LOCAL_DEFAULT_BIN }}</code>{{ t("gemini.local.parenOpen") }}{{ bridgeStatus?.binaryReady ? t("gemini.local.bridgeReady") : t("gemini.local.bridgeAutoGenerate") }}{{ t("gemini.local.parenClose") }}</span>
-          <span v-if="props.authType === 'oauth'">{{ t("gemini.local.credentialsFileLabel") }}<code>{{ bridgeStatus?.authFilePath || GEMINI_LOCAL_AUTH_FILE }}</code></span>
+          <span>{{ 'Bridge binary: ' }}<code>{{ bridgeStatus?.binaryPath || GEMINI_LOCAL_DEFAULT_BIN }}</code>{{ ' (' }}{{ bridgeStatus?.binaryReady ? 'Ready' : 'Click the button on the right to auto-generate' }})</span>
+          <span v-if="props.authType === 'oauth'">{{ 'Credentials file (0600 permissions for current user only): ' }}<code>{{ bridgeStatus?.authFilePath || GEMINI_LOCAL_AUTH_FILE }}</code></span>
         </div>
       </div>
       <div v-if="localPreflight.issues.length" class="ui-banner ui-banner--warning mt-3" role="status">
@@ -190,72 +189,72 @@ async function openGemini(url: string) {
           <li v-for="issue in localPreflight.issues" :key="issue">{{ issue }}</li>
         </ul>
       </div>
-      <p v-else class="mt-3 text-xs text-[var(--ui-text-muted)]">{{ t("gemini.local.readyHint") }}</p>
+      <p v-else class="mt-3 text-xs text-[var(--ui-text-muted)]">Local native stdio bridge and credentials are ready (sub-millisecond startup, no Node.js / npx needed); this does not mean Gemini has saved or connected yet.</p>
       <div class="mt-4 space-y-2 text-xs leading-6 text-[var(--ui-text-secondary)]">
-        <h3 class="text-sm font-semibold text-[var(--ui-text)]">{{ t("gemini.local.stepsTitle") }}</h3>
+        <h3 class="text-sm font-semibold text-[var(--ui-text)]">Local Connection Steps</h3>
         <ol class="list-decimal space-y-1 pl-5">
-          <li>{{ t("gemini.local.step1", { action: localPreflight.needsPrepare ? t("gemini.local.generateAndCopy") : t("gemini.local.copyCommand") }) }}</li>
-          <li>{{ t("gemini.local.step2", { serverName: effectiveServerName }) }}</li>
-          <li>{{ t("gemini.local.step3") }}</li>
-          <li>{{ t("gemini.local.step4Before") }}<code>127.0.0.1</code>{{ t("gemini.local.step4Mid") }}<code>~/.local</code>{{ t("gemini.local.step4After") }}</li>
-          <li>{{ t("gemini.local.step5") }}</li>
+          <li>{{ `Confirm Global MCP is running locally, then click "${localPreflight.needsPrepare ? 'Generate Credentials & Copy' : 'Copy Command'}" above to auto-generate the bridge binary and protected OAuth credentials and copy the command.` }}</li>
+          <li>{{ `In Gemini's "Configure custom connected apps", choose Local MCP and enter "${effectiveServerName}" as the server name.` }}</li>
+          <li>Paste the full native command above into the "Command" field; you can fill "Description" with Coding Tools MCP local tools.</li>
+          <li>{{ 'If Gemini blocks local bridge network access by default, allow network access to ' }}<code>127.0.0.1</code>{{ ' in Gemini\'s Sandbox Settings; the default sandbox already reads the bridge binary and credentials under ' }}<code>~/.local</code>, so you do not need to disable the entire sandbox.</li>
+          <li>After saving, verify the connection via workspace_list. If MCP.MCPError code=4 appears, click "Show Logs" to check whether Global MCP is running or whether the sandbox is blocking loopback networking.</li>
         </ol>
-        <p>{{ t("gemini.local.bridgeNoteBefore") }}<code>mcp-stdio</code>{{ t("gemini.local.bridgeNoteAfter") }}</p>
-        <p>{{ t("gemini.local.scopeNote") }}</p>
+        <p>{{ 'The built-in native Rust ' }}<code>mcp-stdio</code>{{ ' bridge forwards Gemini\'s stdio MCP directly to local HTTP /mcp with <10ms cold start, avoiding Gemini\'s ~5s import timeout and requiring no Node.js / npx or interactive browser auth.' }}</p>
+        <p>The local command only works for Gemini clients that can execute local processes. If your Gemini web environment cannot run local processes, use Cloud MCP instead.</p>
       </div>
     </template>
 
     <div v-if="mode === 'cloud'" class="ui-inset mt-4 space-y-3 p-3">
       <div>
-        <span class="text-xs text-[var(--ui-text-muted)]">{{ t("gemini.cloud.serverNameLabel") }}</span>
+        <span class="text-xs text-[var(--ui-text-muted)]">{{ 'Public MCP Display Name (customizable in "Auth & Access Scope")' }}</span>
         <strong class="mt-1 block text-sm">{{ effectiveServerName }}</strong>
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-3">
         <div class="min-w-0 flex-1">
-          <span class="text-xs text-[var(--ui-text-muted)]">{{ t("gemini.cloud.endpointLabel") }}</span>
-          <code class="mt-1 block break-all text-xs">{{ preflight.validEndpoint ? endpoint : t("gemini.cloud.endpointUnavailable") }}</code>
+          <span class="text-xs text-[var(--ui-text-muted)]">Gemini Custom MCP Server URL</span>
+          <code class="mt-1 block break-all text-xs">{{ preflight.validEndpoint ? endpoint : 'No valid public HTTPS /mcp URL available yet' }}</code>
         </div>
         <BaseButton variant="secondary" size="sm" :disabled="!preflight.canCopy" @click="copyEndpoint">
           <Check v-if="copied" :size="13" />
           <Copy v-else :size="13" />
-          {{ copied ? t("common.copied") : t("gemini.cloud.copyUrl") }}
+          {{ copied ? 'Copied' : 'Copy URL' }}
         </BaseButton>
       </div>
     </div>
 
     <div v-if="mode === 'cloud' && preflight.issues.length" class="ui-banner ui-banner--warning mt-3" role="status">
       <div>
-        <strong class="text-xs">{{ t("gemini.cloud.preflightTitle") }}</strong>
+        <strong class="text-xs">Preflight Checks</strong>
         <ul class="mt-2 list-disc space-y-1 pl-5 text-xs leading-5">
           <li v-for="issue in preflight.issues" :key="issue">{{ issue }}</li>
         </ul>
       </div>
     </div>
     <p v-else-if="mode === 'cloud'" class="mt-3 text-xs text-[var(--ui-text-muted)]">
-      {{ t("gemini.cloud.preflightPassedHint") }}
+      Local service, OAuth, and public reachability checks passed. This does not mean your Gemini account is authorized yet.
     </p>
 
     <div v-if="mode === 'cloud'" class="mt-4 space-y-2 text-xs leading-6 text-[var(--ui-text-secondary)]">
-      <h3 class="text-sm font-semibold text-[var(--ui-text)]">{{ t("gemini.cloud.stepsTitle") }}</h3>
+      <h3 class="text-sm font-semibold text-[var(--ui-text)]">Connection Steps</h3>
       <ol class="list-decimal space-y-1 pl-5">
-        <li>{{ t("gemini.cloud.step1") }}</li>
-        <li>{{ t("gemini.cloud.step2") }}</li>
-        <li>{{ t("gemini.cloud.step3") }}</li>
-        <li>{{ t("gemini.cloud.step4") }}</li>
+        <li>Ensure the MCP service is running, public health check passed, and auth mode is OAuth.</li>
+        <li>In Gemini Web, open Settings → Connected Apps → Custom apps → Add custom app.</li>
+        <li>Paste the HTTPS /mcp URL above and complete OAuth authorization in Gemini (Dynamic Client Registration / DCR preferred).</li>
+        <li>Enable the app in a Gemini chat and verify with workspace_list; mobile access uses the same Google account.</li>
       </ol>
-      <p>{{ t("gemini.cloud.eligibilityNote") }}</p>
-      <p>{{ t("gemini.cloud.securityNote") }}</p>
+      <p>Eligibility: US region, age 18+, personal Google account, English UI, and Keep Activity enabled. Availability depends on Gemini account and regional eligibility.</p>
+      <p>Authorize only needed workspaces and keep MCP execution policies and sensitive-action confirmations enabled. Never add a Bearer Token, Client Secret, or auth token to the URL.</p>
     </div>
 
     <div class="mt-4 flex flex-wrap gap-2">
       <BaseButton size="sm" variant="secondary" @click="openGemini(GEMINI_APP_URL)">
-        <ExternalLink :size="13" /> {{ t("gemini.actions.openGemini") }}
+        <ExternalLink :size="13" /> Open Gemini
       </BaseButton>
       <BaseButton size="sm" variant="ghost" @click="openGemini(GEMINI_DEVELOPER_MODE_URL)">
         <ExternalLink :size="13" /> Developer Mode
       </BaseButton>
       <BaseButton size="sm" variant="ghost" @click="copyPrompt">
-        <Copy :size="13" /> {{ t("gemini.actions.copyPrompt") }}
+        <Copy :size="13" /> Copy Verification Prompt
       </BaseButton>
     </div>
   </GlassCard>

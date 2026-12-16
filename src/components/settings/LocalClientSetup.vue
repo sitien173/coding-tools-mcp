@@ -5,7 +5,6 @@ import { prepareGeminiLocalBridge } from "$lib/api/global-gateway";
 import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import SelectField from "$src/components/ui/SelectField.vue";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 
 const props = defineProps<{ running: boolean; endpoint: string }>();
@@ -33,7 +32,7 @@ const configPaths = computed<Record<string, string>>(() => ({
   codex: "~/.codex/config.toml",
   claude_code: "~/.claude.json",
   cursor: "~/.cursor/mcp.json",
-  claude_desktop: t("settings.localClient.claudeDesktopConfig"),
+  claude_desktop: "Claude Desktop local MCP config file",
   gemini_cli: "~/.gemini/settings.json",
   antigravity: "~/.gemini/antigravity/mcp_config.json",
   opencode: "~/.config/opencode/opencode.json",
@@ -66,7 +65,7 @@ async function generateManualConfig() {
 async function copyManualConfig() {
   try {
     await navigator.clipboard.writeText(manualConfig.value);
-    showToast(t("settings.localClient.copiedToast"), { kind: "success" });
+    showToast("Client config snippet copied", { kind: "success" });
   } catch (e) { error.value = String(e); }
 }
 
@@ -91,7 +90,7 @@ async function apply() {
   try {
     await configureLocalHarness(plan.sourceClient, plan.revision);
     selected.value = null;
-    showToast(t("settings.localClient.appliedToast"), { kind: "success" });
+    showToast("MCP configuration added. Restart your AI client and verify the connection.", { kind: "success" });
   } catch (e) {
     error.value = String(e);
     return;
@@ -104,13 +103,13 @@ async function apply() {
   <GlassCard>
     <div class="ui-section-heading">
       <div>
-        <h2>{{ t("settings.localClient.title") }}</h2>
-        <p>{{ t("settings.localClient.desc") }}</p>
+        <h2>Auto-Configure Local AI Clients</h2>
+        <p>Detects existing client config files, previews changes, and adds only Coding Tools MCP without removing other servers.</p>
       </div>
-      <BaseButton size="sm" :busy="scanning" :disabled="applying" @click="scan">{{ scanned ? t("settings.localClient.rescan") : t("settings.localClient.detect") }}</BaseButton>
+      <BaseButton size="sm" :busy="scanning" :disabled="applying" @click="scan">{{ scanned ? 'Re-detect' : 'Detect Local Clients' }}</BaseButton>
     </div>
     <p v-if="error" role="alert" class="ui-banner ui-banner--warning mt-3">{{ error }}</p>
-    <p v-if="scanned && !plans.length" class="mt-3 text-xs text-[var(--ui-text-muted)]">{{ t("settings.localClient.noneFound") }}</p>
+    <p v-if="scanned && !plans.length" class="mt-3 text-xs text-[var(--ui-text-muted)]">No supported client config files found. Open the target client once or use manual setup.</p>
     <div v-for="plan in plans" :key="plan.sourceClient" class="ui-inset mt-2 p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
@@ -118,29 +117,29 @@ async function apply() {
           <p class="break-all text-xs text-[var(--ui-text-muted)]">{{ plan.displayPath }}</p>
           <p v-if="plan.warning" class="mt-1 text-xs text-[var(--ui-warning)]">{{ plan.warning }}</p>
         </div>
-        <span v-if="plan.alreadyConfigured" class="text-xs text-[var(--ui-success)]">{{ t("settings.localClient.alreadyConfigured") }}</span>
-        <BaseButton v-else size="sm" variant="secondary" :disabled="!!plan.warning || applying || !running" @click="selected = plan">{{ t("settings.localClient.previewConfigure") }}</BaseButton>
+        <span v-if="plan.alreadyConfigured" class="text-xs text-[var(--ui-success)]">Already configured (connection unverified)</span>
+        <BaseButton v-else size="sm" variant="secondary" :disabled="!!plan.warning || applying || !running" @click="selected = plan">{{ 'Preview & Configure' }}</BaseButton>
       </div>
       <div v-if="selected?.sourceClient === plan.sourceClient" class="mt-3 space-y-2 border-t border-[var(--ui-line)] pt-3">
-        <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("settings.localClient.previewNote") }}</p>
+        <p class="text-xs text-[var(--ui-text-secondary)]">Adds only the entry below and backs up the original file automatically. Existing MCPs and auth settings remain unchanged.</p>
         <pre class="overflow-auto whitespace-pre-wrap break-all text-xs">{{ plan.entryPreview }}</pre>
         <div class="flex flex-wrap gap-2">
-          <BaseButton size="sm" :busy="applying" :disabled="!running" @click="apply">{{ t("settings.localClient.confirmAdd") }}</BaseButton>
-          <BaseButton size="sm" variant="ghost" :disabled="applying" @click="selected = null">{{ t("common.cancel") }}</BaseButton>
+          <BaseButton size="sm" :busy="applying" :disabled="!running" @click="apply">{{ 'Confirm Add & Back Up' }}</BaseButton>
+          <BaseButton size="sm" variant="ghost" :disabled="applying" @click="selected = null">Cancel</BaseButton>
         </div>
       </div>
     </div>
-    <p v-if="!running" class="mt-2 text-xs text-[var(--ui-text-muted)]">{{ t("settings.localClient.needRunning") }}</p>
-    <BaseButton class="mt-3" size="sm" variant="secondary" :aria-expanded="manualOpen" @click="manualOpen = !manualOpen">{{ manualOpen ? t("settings.localClient.hideManual") : t("settings.localClient.showManual") }}</BaseButton>
+    <p v-if="!running" class="mt-2 text-xs text-[var(--ui-text-muted)]">You can detect clients now; start the MCP service before writing config.</p>
+    <BaseButton class="mt-3" size="sm" variant="secondary" :aria-expanded="manualOpen" @click="manualOpen = !manualOpen">{{ manualOpen ? 'Hide Manual Setup' : 'Manual Setup for Other Clients' }}</BaseButton>
     <div v-if="manualOpen" class="ui-inset mt-3 space-y-3 p-3">
-      <SelectField :model-value="client" :options="clients" :label="t('settings.localClient.selectClient')" :disabled="preparing" @update:model-value="changeClient" />
-      <p class="text-xs text-[var(--ui-text-secondary)]">{{ t("settings.localClient.manualHint", { path: configPaths[client] }) }}</p>
-      <BaseButton size="sm" :busy="preparing" :disabled="!running" @click="generateManualConfig">{{ t("settings.localClient.generateConfig") }}</BaseButton>
+      <SelectField :model-value="client" :options="clients" label="Select Client" :disabled="preparing" @update:model-value="changeClient" />
+      <p class="text-xs text-[var(--ui-text-secondary)]">{{ `Generates a local native bridge config without public URLs or copying extra tokens. Merge into ${configPaths[client]} without overwriting existing settings, then restart the client.` }}</p>
+      <BaseButton size="sm" :busy="preparing" :disabled="!running" @click="generateManualConfig">Generate Config</BaseButton>
       <template v-if="manualConfig">
         <pre class="overflow-auto whitespace-pre-wrap break-all text-xs">{{ manualConfig }}</pre>
-        <BaseButton size="sm" variant="secondary" @click="copyManualConfig">{{ t("settings.localClient.copySnippet") }}</BaseButton>
+        <BaseButton size="sm" variant="secondary" @click="copyManualConfig">Copy Config Snippet</BaseButton>
       </template>
     </div>
-    <BaseButton class="mt-3" size="sm" variant="ghost" @click="emit('open-backups')">{{ t("settings.localClient.manageBackups") }}</BaseButton>
+    <BaseButton class="mt-3" size="sm" variant="ghost" @click="emit('open-backups')">{{ 'Manage Config Backups & Restore' }}</BaseButton>
   </GlassCard>
 </template>

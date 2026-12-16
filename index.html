@@ -9,7 +9,7 @@
   <body>
     <div id="app"></div>
     <script>
-      // 启动前同步恢复主题与调色盘，避免首屏闪烁（与 ThemeToggle.vue / src/lib/palette.ts 一致）
+      // Restore theme and palette synchronously before boot to avoid initial flash (matches ThemeToggle.vue / src/lib/palette.ts)
       try {
         var root = document.documentElement;
         var savedTheme = localStorage.getItem("coding-tools-theme");

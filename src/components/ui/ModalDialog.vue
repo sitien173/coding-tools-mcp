@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { X } from "@lucide/vue";
-import { t } from "$lib/i18n";
 
 const props = withDefaults(
   defineProps<{
@@ -103,7 +102,7 @@ onBeforeUnmount(() => {
               v-if="dismissible"
               type="button"
               class="ui-icon-button -mr-1 -mt-1"
-              :aria-label="t('common.closeDialog')"
+              aria-label="Close dialog"
               @click="emit('close')"
             >
               <X :size="16" />

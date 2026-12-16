@@ -15,7 +15,6 @@ import { listHistorySessions, type HistorySessionSummary } from "$lib/api/histor
 import { getServiceUsageStats, type ServiceUsageStats } from "$lib/api/usage";
 import { openWorkspaceDirectory } from "$lib/api/workspaces";
 import { useClipboard } from "$lib/composables/use-clipboard";
-import { t } from "$lib/i18n";
 import { APP_EVENTS, dispatchAppEvent } from "$lib/events";
 import { buildUsageChart, buildUsagePoint, summarizeUsage, type UsagePoint } from "$lib/dashboard";
 import {
@@ -211,7 +210,7 @@ async function reveal(path: string) {
 }
 
 async function copy(path: string) {
-  await copyText(path, { key: path, label: t("common.path") });
+  await copyText(path, { key: path, label: "path" });
 }
 
 watch(
@@ -257,11 +256,11 @@ onUnmounted(() => {
 <template>
   <section class="page-scroll" :data-density="dashboardPreferences.density">
     <PageShell>
-      <PageHeader :kicker="t('shell.status.workbench')" :title="t('shell.nav.dashboard')" :description="t('dashboard.header.description')">
+      <PageHeader kicker="AI Dev Workbench" title="Dashboard" description="Add projects, connect AI, and start building.">
         <template #actions>
           <BaseButton variant="secondary" size="sm" @click="refresh">
             <RefreshCw :size="14" />
-            <span>{{ t("common.refresh") }}</span>
+            <span>Refresh</span>
           </BaseButton>
           <DashboardPreferencesPopover
             :open="preferencesOpen"
@@ -278,9 +277,9 @@ onUnmounted(() => {
 
       <div class="ui-subnav-layout">
         <!-- Left Secondary Dashboard View Rail -->
-        <aside class="ui-subnav-rail" :aria-label="t('dashboard.nav.ariaLabel')">
+        <aside class="ui-subnav-rail" aria-label="Dashboard sections">
           <div class="ui-subnav-group">
-            <div class="ui-subnav-group__title">{{ t("dashboard.nav.groupWork") }}</div>
+            <div class="ui-subnav-group__title">Development</div>
             <button
               v-if="visible('workspaces')"
               type="button"
@@ -289,7 +288,7 @@ onUnmounted(() => {
               @click="selectPane('workspaces')"
             >
               <FolderGit2 :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">{{ t("shell.nav.myProjects") }}</span>
+              <span class="flex-1 truncate">My Projects</span>
               <span class="rounded-full bg-[var(--ui-surface-subtle)] px-1.5 py-0.5 text-[10.5px] tabular-nums text-[var(--ui-text-muted)]">
                 {{ ordered.length }}
               </span>
@@ -303,7 +302,7 @@ onUnmounted(() => {
               @click="selectPane('activity')"
             >
               <History :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">{{ t("dashboard.nav.recentSessions") }}</span>
+              <span class="flex-1 truncate">Recent Dev Sessions</span>
             </button>
 
             <button
@@ -314,14 +313,14 @@ onUnmounted(() => {
               @click="selectPane('usage')"
             >
               <Activity :size="15" class="shrink-0" />
-              <span class="flex-1 truncate">{{ t("dashboard.nav.usageStats") }}</span>
+              <span class="flex-1 truncate">Usage Stats</span>
             </button>
           </div>
 
           <div class="mt-3 border-t border-[var(--ui-line)] pt-3">
             <button type="button" class="ui-subnav-item text-[var(--ui-accent)]" @click="addWorkspace">
               <Plus :size="15" class="shrink-0" />
-              <span class="truncate">{{ t("dashboard.nav.addWorkspace") }}</span>
+              <span class="truncate">Add New Workspace…</span>
             </button>
           </div>
         </aside>
@@ -349,12 +348,12 @@ onUnmounted(() => {
           <GlassCard v-else-if="activePane === 'activity'">
             <div class="ui-section-heading">
               <div>
-                <h2>{{ t("dashboard.nav.recentSessions") }}</h2>
-                <p>{{ t("dashboard.activity.description") }}</p>
+                <h2>Recent Dev Sessions</h2>
+                <p>Recent archived context checkpoints across workspaces; click to jump to session history.</p>
               </div>
-              <span class="ui-muted">{{ t("dashboard.activity.latestCount", { n: activities.length }) }}</span>
+              <span class="ui-muted">{{ `Latest ${activities.length}` }}</span>
             </div>
-            <p v-if="auxiliaryError" role="alert" class="ui-danger text-xs">{{ t("dashboard.activity.loadError", { error: auxiliaryError }) }}</p>
+            <p v-if="auxiliaryError" role="alert" class="ui-danger text-xs">{{ `Failed to load history: ${auxiliaryError}` }}</p>
             <div class="space-y-1">
               <button
                 v-for="item in activities"
@@ -363,16 +362,16 @@ onUnmounted(() => {
                 @click="router.push(`/workspace/${item.workspace.id}/history`)"
               >
                 <span>
-                  <strong>{{ item.workspace.name }} · {{ item.session.title || t("dashboard.activity.defaultTitle") }}</strong>
-                  <small class="line-clamp-2">{{ item.session.latest_focus || t("dashboard.activity.defaultFocus") }}</small>
+                  <strong>{{ item.workspace.name }} · {{ item.session.title || 'Dev Session' }}</strong>
+                  <small class="line-clamp-2">{{ item.session.latest_focus || 'View session summary and related changes' }}</small>
                 </span>
-                <span>{{ t("dashboard.activity.viewSession") }}</span>
+                <span>View Session →</span>
               </button>
             </div>
             <EmptyState
               v-if="!activities.length && !auxiliaryError"
-              :title="t('dashboard.activity.emptyTitle')"
-              :description="t('dashboard.activity.emptyDescription')"
+              title="No archived session activity"
+              description="Once history recording is enabled in a workspace, AI-submitted session checkpoints appear here."
             />
           </GlassCard>
 

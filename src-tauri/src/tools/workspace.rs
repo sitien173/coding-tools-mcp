@@ -217,7 +217,7 @@ impl Workspace {
         if Self::first_normal_component(raw_path).as_deref() == Some(".git") {
             return Err(WorkspaceError::Tool {
                 code: "PROTECTED_PATH",
-                message: format!("禁止普通文件操作写入 .git: {raw_path}"),
+                message: format!("Normal file operations cannot write to .git: {raw_path}"),
                 category: "security",
                 retryable: false,
             });
@@ -232,8 +232,8 @@ impl Workspace {
         include_ignored: bool,
     ) -> bool {
         let Ok(scan_path) = path.strip_prefix(&self.root) else {
-            // Workspace 外的读取路径不套用 Workspace 内部的隐藏/构建目录过滤，
-            // 否则 Windows 临时目录等路径会被误判为隐藏目录而无法读取。
+            // Do not apply workspace hidden/build directory filters to read paths outside the workspace,
+            // otherwise paths like Windows temp directories may be misclassified as hidden.
             return false;
         };
         scan_path.components().any(|part| match part {

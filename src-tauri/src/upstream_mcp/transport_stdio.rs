@@ -45,7 +45,7 @@ impl StdioTransport {
     ) -> Result<Self, String> {
         let cmd_str = config.command.trim();
         if cmd_str.is_empty() {
-            return Err("Stdio MCP 启动命令不能为空".into());
+            return Err("Stdio MCP launch command cannot be empty".into());
         }
 
         let mut command = Command::new(cmd_str);
@@ -70,7 +70,10 @@ impl StdioTransport {
         {
             let expanded = crate::util::fs::expand_home(cwd);
             if !expanded.is_dir() {
-                return Err(format!("Stdio 工作目录不存在: {}", expanded.display()));
+                return Err(format!(
+                    "Stdio working directory does not exist: {}",
+                    expanded.display()
+                ));
             }
             command.current_dir(expanded);
         }
@@ -91,7 +94,7 @@ impl StdioTransport {
 
         let mut child = command.spawn().map_err(|err| {
             format!(
-                "启动 Stdio MCP 进程 `{cmd_str}` 失败: {err}（请确认命令已安装或在「全局 PATH」中可见）"
+                "Failed to start Stdio MCP process `{cmd_str}`: {err} (ensure the command is installed or visible in Global PATH)"
             )
         })?;
         let pid = child.id();
@@ -99,15 +102,15 @@ impl StdioTransport {
         let stdin = child
             .stdin
             .take()
-            .ok_or_else(|| "无法接管 Stdio MCP 子进程 stdin".to_string())?;
+            .ok_or_else(|| "Unable to capture Stdio MCP subprocess stdin".to_string())?;
         let stdout = child
             .stdout
             .take()
-            .ok_or_else(|| "无法接管 Stdio MCP 子进程 stdout".to_string())?;
+            .ok_or_else(|| "Unable to capture Stdio MCP subprocess stdout".to_string())?;
         let stderr = child
             .stderr
             .take()
-            .ok_or_else(|| "无法接管 Stdio MCP 子进程 stderr".to_string())?;
+            .ok_or_else(|| "Unable to capture Stdio MCP subprocess stderr".to_string())?;
 
         let (write_tx, mut write_rx) = mpsc::unbounded_channel::<String>();
         let pending = PendingRpcMap::new();
@@ -124,7 +127,9 @@ impl StdioTransport {
                     || stdin.flush().await.is_err()
                 {
                     closed_writer.store(true, Ordering::SeqCst);
-                    pending_writer.fail_all("写入 Stdio MCP 子进程管道失败（进程可能已退出）");
+                    pending_writer.fail_all(
+                        "Failed to write to Stdio MCP subprocess pipe (process may have exited)",
+                    );
                     break;
                 }
             }
@@ -183,10 +188,10 @@ impl StdioTransport {
             closed_reader.store(true, Ordering::SeqCst);
             let tail = stderr_tail_snapshot(&stderr_ring_reader);
             let reason = if tail.is_empty() {
-                "Stdio MCP 子进程意外退出（stdout EOF）".to_string()
+                "Stdio MCP subprocess exited unexpectedly (stdout EOF)".to_string()
             } else {
                 format!(
-                    "Stdio MCP 子进程意外退出（stdout EOF）。最近 stderr: {}",
+                    "Stdio MCP subprocess exited unexpectedly (stdout EOF). Recent stderr: {}",
                     tail.last().cloned().unwrap_or_default()
                 )
             };
@@ -226,7 +231,7 @@ impl StdioTransport {
         timeout: Duration,
     ) -> Result<Value, String> {
         if !self.is_alive() {
-            return Err("Stdio MCP 子进程已断开".into());
+            return Err("Stdio MCP subprocess disconnected".into());
         }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let payload = serde_json::json!({
@@ -242,16 +247,16 @@ impl StdioTransport {
         if self.write_tx.send(payload).is_err() {
             self.pending.remove(id);
             self.closed.store(true, Ordering::SeqCst);
-            return Err("无法向 Stdio MCP 子进程发送请求（通道已关闭）".into());
+            return Err("Unable to send request to Stdio MCP subprocess (channel closed)".into());
         }
 
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(result)) => result,
-            Ok(Err(_)) => Err("Stdio MCP 子进程在返回结果前中断连接".into()),
+            Ok(Err(_)) => Err("Stdio MCP subprocess disconnected before returning a result".into()),
             Err(_) => {
                 self.pending.remove(id);
                 Err(format!(
-                    "Stdio MCP 调用 `{method}` 超时（>{} 秒）",
+                    "Stdio MCP call `{method}` timed out (>{}s)",
                     timeout.as_secs()
                 ))
             }
@@ -260,7 +265,7 @@ impl StdioTransport {
 
     pub async fn send_notification(&self, method: &str, params: Value) -> Result<(), String> {
         if !self.is_alive() {
-            return Err("Stdio MCP 子进程已断开".into());
+            return Err("Stdio MCP subprocess disconnected".into());
         }
         let payload = serde_json::json!({
             "jsonrpc": "2.0",
@@ -270,12 +275,12 @@ impl StdioTransport {
         .to_string();
         self.write_tx
             .send(payload)
-            .map_err(|_| "无法发送 Stdio MCP 通知（通道已关闭）".to_string())
+            .map_err(|_| "Unable to send Stdio MCP notification (channel closed)".to_string())
     }
 
     pub async fn shutdown(&self) {
         self.closed.store(true, Ordering::SeqCst);
-        self.pending.fail_all("Stdio MCP 连接已主动关闭");
+        self.pending.fail_all("Stdio MCP connection closed");
         if let Some(pid) = self.pid {
             let _ = platform().terminate_process_tree(pid);
         }

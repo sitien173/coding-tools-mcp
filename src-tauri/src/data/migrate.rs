@@ -135,7 +135,7 @@ fn migrate_global_auth_credentials(data: &mut AppData, notices: &mut Vec<String>
             }
             [] => {}
             _ => notices.push(format!(
-                "旧 Workspace 的 {key} 凭据不一致；未自动选择，已保留原数据，请在 Global MCP 密钥页面重新确认。"
+                "Legacy workspaces had conflicting {key} credentials; none was chosen automatically and original data was kept. Review on the Global MCP Credentials page."
             )),
         }
     }
@@ -166,7 +166,7 @@ fn apply_global_mcp_migration(data: &mut AppData) -> bool {
             [] => default_global_mcp_auth_type(),
             _ => {
                 notices.push(
-                    "旧 Workspace 使用了不同认证模式；0.3 已统一为全局 OAuth，请在设置中复核认证配置。"
+                    "Legacy workspaces used different auth modes; 0.3 unified them to global OAuth. Review your auth settings."
                         .to_string(),
                 );
                 default_global_mcp_auth_type()
@@ -202,7 +202,7 @@ fn apply_global_mcp_migration(data: &mut AppData) -> bool {
             let tunnel = &configured[0].tunnel;
             if tunnel.tunnel_type.as_str() == "cloudflare" && tunnel.cloudflare_mode == "named" {
                 notices.push(
-                    "旧 Workspace 使用 Named Cloudflare Tunnel；0.3 不自动迁移该固定域名，请在全局连接设置中重新配置。"
+                    "Legacy workspace used a Named Cloudflare Tunnel; 0.3 does not auto-migrate fixed domains. Reconfigure it in Global Connection settings."
                         .to_string(),
                 );
             } else {
@@ -218,7 +218,7 @@ fn apply_global_mcp_migration(data: &mut AppData) -> bool {
             }
         } else if configured.len() > 1 {
             notices.push(
-                "检测到多个旧 Workspace 独立公网 Tunnel；0.3 只保留一个 Global MCP 公网入口，未自动选择其中任何一个。"
+                "Multiple legacy workspaces had separate public tunnels; 0.3 keeps a single Global MCP public endpoint and did not auto-select one."
                     .to_string(),
             );
         }
@@ -261,15 +261,15 @@ pub(super) fn load_for_store_at(
             Err(parse_err) => {
                 let backup_note = match backup_corrupt_profiles(path) {
                     Ok(backup) => format!(
-                        "原始数据未覆盖并已备份至 {}，请检查或恢复该备份文件后重试。",
+                        "Original data was preserved and backed up to {}. Inspect or restore the backup and retry.",
                         backup.display()
                     ),
                     Err(copy_err) => format!(
-                        "原始数据未覆盖，但自动备份失败（{copy_err}），请先手动备份原文件后再修复。"
+                        "Original data was preserved, but automatic backup failed ({copy_err}). Back up the file manually before repairing it."
                     ),
                 };
                 return Err(AppError::Message(format!(
-                    "配置文件 {} 解析失败（{parse_err}）。{backup_note}",
+                    "Failed to parse config file {} ({parse_err}). {backup_note}",
                     path.display(),
                 )));
             }
@@ -637,10 +637,12 @@ mod tests {
         assert!(apply_global_mcp_migration(&mut data));
         assert_eq!(data.global_mcp_auth_type, "oauth");
         assert!(!data.global_gateway.enabled);
-        assert!(data.global_mcp_migration_notice.contains("不同认证模式"));
         assert!(data
             .global_mcp_migration_notice
-            .contains("多个旧 Workspace"));
+            .contains("different auth modes"));
+        assert!(data
+            .global_mcp_migration_notice
+            .contains("Multiple legacy workspaces"));
     }
 
     #[test]

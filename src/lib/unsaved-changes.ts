@@ -1,5 +1,4 @@
 import { computed, onUnmounted, ref, type Ref } from "vue";
-import { t } from "./i18n";
 type DraftLabel = string | (() => string);
 interface Draft {
     label: DraftLabel;
@@ -34,7 +33,7 @@ export async function resolveUnsavedChanges(action: "save" | "discard" | "cancel
         try {
             for (const draft of drafts.values()) {
                 if (draft.dirty.value && await draft.save() === false) {
-                    unsavedError.value = t("unsaved.error.saveFailed", { label: resolveLabel(draft.label) });
+                    unsavedError.value = `Failed to save ${resolveLabel(draft.label)}. Your input is preserved—retry or cancel to review field errors.`;
                     return;
                 }
             }
@@ -44,7 +43,7 @@ export async function resolveUnsavedChanges(action: "save" | "discard" | "cancel
             return;
         }
         if (hasUnsavedChanges.value) {
-            unsavedError.value = t("unsaved.error.stillDirty");
+            unsavedError.value = "There are still unsaved changes. Save or discard them to continue.";
             return;
         }
     }

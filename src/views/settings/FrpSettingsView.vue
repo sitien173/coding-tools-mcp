@@ -14,7 +14,6 @@ import {
   type FrpProfileDto,
 } from "$lib/api/settings";
 import { showToast } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isValidPort } from "$lib/validators";
 
@@ -106,11 +105,11 @@ function edit(profile: FrpProfileDto) {
 
 async function save() {
   if (!name.value.trim() || !server.value.trim()) {
-    error.value = t("settings.frp.missingRequired");
+    error.value = "Please enter a profile name and server address.";
     return false;
   }
   if (!isValidPort(serverPort.value)) {
-    error.value = t("settings.frp.invalidPort");
+    error.value = "Port must be an integer between 1 and 65535.";
     return false;
   }
   if (saving.value) return false;
@@ -129,7 +128,7 @@ async function save() {
     );
     resetForm();
     await refresh();
-    showToast(t("settings.frp.saved"), { kind: "success" });
+    showToast("FRP profile saved", { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -147,15 +146,15 @@ async function remove() {
     if (editingId.value === pendingDelete.value.id) resetForm();
     pendingDelete.value = null;
     await refresh();
-    showToast(t("settings.frp.deleted"), { kind: "success" });
+    showToast("FRP profile deleted", { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: t("settings.frp.deleteFailed"), kind: "error" });
+    showToast(String(err), { title: "Delete failed", kind: "error" });
   } finally {
     deleteBusy.value = false;
   }
 }
 
-useUnsavedChanges(() => t("settings.frp.unsavedLabel"), dirty, save);
+useUnsavedChanges(() => "FRP Profiles", dirty, save);
 onMounted(() => void refresh());
 </script>
 
@@ -168,26 +167,26 @@ onMounted(() => void refresh());
             <RadioTower :size="18" />
           </div>
           <div>
-            <h2 class="text-base font-semibold">{{ editingId ? t("settings.frp.editTitle") : t("settings.frp.createTitle") }}</h2>
-            <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.formSubtitle") }}</p>
+            <h2 class="text-base font-semibold">{{ editingId ? 'Edit Profile' : 'New Profile' }}</h2>
+            <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Selected by the global connection settings.</p>
           </div>
         </div>
         <fieldset :disabled="saving">
           <form class="grid gap-3.5" @submit.prevent="save">
-            <TextField v-model="name" :label="t('settings.frp.nameLabel')" :placeholder="t('settings.frp.namePlaceholder')" />
-            <TextField v-model="server" :label="t('settings.frp.serverLabel')" placeholder="frp.example.com" />
-            <TextField :model-value="String(serverPort)" :label="t('settings.frp.portLabel')" type="number" @update:model-value="serverPort = Number($event)" />
-            <TextField v-model="token" :label="editingId ? t('settings.frp.tokenKeepLabel') : t('settings.frp.tokenOptionalLabel')" type="password" placeholder="frp auth token" />
+            <TextField v-model="name" label="Name" placeholder="Work FRP / Home Tunnel" />
+            <TextField v-model="server" label="Server Host" placeholder="frp.example.com" />
+            <TextField :model-value="String(serverPort)" label="Port" type="number" @update:model-value="serverPort = Number($event)" />
+            <TextField v-model="token" :label="editingId ? 'Token (leave blank to keep current)' : 'Token (optional)'" type="password" placeholder="frp auth token" />
             <div class="ui-inset p-3">
               <ToggleSwitch
                 v-model="tlsEnable"
-                :label="t('settings.frp.tlsLabel')"
-                :description="t('settings.frp.tlsDesc')"
+                label="Enable TLS encryption"
+                description="Recommended when campus or corporate networks block plaintext FRP control connections."
               />
             </div>
-            <SaveBar :dirty="dirty" :busy="saving" :error="error" :label="editingId ? t('settings.frp.updateAction') : t('settings.frp.addAction')" @save="save" />
+            <SaveBar :dirty="dirty" :busy="saving" :error="error" :label="editingId ? 'Update Profile' : 'Add Profile'" @save="save" />
             <BaseButton v-if="editingId || dirty" variant="ghost" :disabled="saving" @click="resetForm">
-              {{ editingId ? t("settings.frp.cancelEdit") : t("settings.frp.discardDraft") }}
+              {{ editingId ? 'Cancel Edit' : 'Discard Draft' }}
             </BaseButton>
           </form>
         </fieldset>
@@ -195,29 +194,29 @@ onMounted(() => void refresh());
 
       <GlassCard>
         <div class="mb-4">
-          <h2 class="text-base font-semibold">{{ t("settings.frp.savedListTitle") }}</h2>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.savedListDesc") }}</p>
+          <h2 class="text-base font-semibold">Saved Profiles</h2>
+          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">Deleting a profile does not delete workspaces, but the global FRP tunnel using it will stop connecting.</p>
         </div>
-        <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("common.loading") }}</p>
+        <p v-if="loading" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">Loading…</p>
         <div v-else-if="loadError" class="ui-banner ui-banner--warning" role="alert">
           <span>{{ loadError }}</span>
-          <BaseButton variant="secondary" @click="refresh">{{ t("common.retry") }}</BaseButton>
+          <BaseButton variant="secondary" @click="refresh">Retry</BaseButton>
         </div>
-        <p v-else-if="profiles.length === 0" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">{{ t("settings.frp.empty") }}</p>
+        <p v-else-if="profiles.length === 0" class="py-8 text-center text-xs text-[var(--ui-text-muted)]">No FRP profiles yet.</p>
         <div v-else class="space-y-2">
           <div v-for="profile in profiles" :key="profile.id" class="frp-profile-row ui-inset p-3.5">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium">{{ profile.name }}</p>
               <p class="mt-1 truncate font-mono text-xs text-[var(--ui-text-muted)]">
-                {{ profile.server }}:{{ profile.serverPort }} · Token {{ profile.hasToken ? t("settings.frp.tokenConfigured") : t("settings.frp.tokenUnconfigured") }}{{ profile.tlsEnable ? " · TLS" : "" }}
+                {{ profile.server }}:{{ profile.serverPort }} · Token {{ profile.hasToken ? 'Configured' : 'Not configured' }}{{ profile.tlsEnable ? " · TLS" : "" }}
               </p>
             </div>
             <div class="flex gap-1">
               <BaseButton variant="ghost" size="sm" :disabled="dirty || saving" @click="edit(profile)">
-                <Edit3 :size="12" />{{ t("common.edit") }}
+                <Edit3 :size="12" />Edit
               </BaseButton>
               <BaseButton variant="danger" size="sm" :disabled="dirty || saving || deleteBusy" @click="pendingDelete = profile">
-                <Trash2 :size="12" />{{ t("common.delete") }}
+                <Trash2 :size="12" />Delete
               </BaseButton>
             </div>
           </div>
@@ -228,10 +227,10 @@ onMounted(() => void refresh());
 
   <ConfirmDialog
     :open="!!pendingDelete"
-    :title="t('settings.frp.deleteTitle')"
-    :message="pendingDelete ? t('settings.frp.deleteMessage', { name: pendingDelete.name }) : ''"
+    title="Delete FRP Profile"
+    :message="pendingDelete ? `Delete profile &quot;${pendingDelete.name}&quot;? The global public endpoint using this profile will no longer establish an FRP tunnel.` : ''"
     :detail="pendingDelete ? `${pendingDelete.server}:${pendingDelete.serverPort}` : undefined"
-    :confirm-text="t('settings.frp.deleteConfirm')"
+    confirm-text="Confirm Delete"
     severity="danger"
     :busy="deleteBusy"
     @confirm="remove"

@@ -100,7 +100,7 @@ fn session_summary(
                 .max_by_key(|record| record.revision)
                 .map(|record| record.raw_user_input)
         })
-        .unwrap_or_else(|| "尚未记录任务焦点".to_string());
+        .unwrap_or_else(|| "Task focus not recorded yet".to_string());
     let mut key_files = Vec::new();
     for record in checkpoints.iter().rev() {
         for file in &record.files_changed {
@@ -130,10 +130,10 @@ fn session_summary(
                 parts.push(text.to_string());
             }
             if !record.decisions.is_empty() {
-                parts.push(format!("决策：{}", record.decisions.join("；")));
+                parts.push(format!("Decisions: {}", record.decisions.join("; ")));
             }
             if !record.files_changed.is_empty() {
-                parts.push(format!("文件：{}", record.files_changed.join("、")));
+                parts.push(format!("Files: {}", record.files_changed.join(", ")));
             }
             json!({
                 "turn_id": record.turn_id,

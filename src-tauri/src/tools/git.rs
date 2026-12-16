@@ -789,7 +789,7 @@ mod tests {
             &["config", "user.name", "Tester"],
             DEFAULT_GIT_TIMEOUT,
         );
-        fs::write(dir.path().join("note.txt"), "原始\n").expect("write");
+        fs::write(dir.path().join("note.txt"), "original\n").expect("write");
         assert!(
             run_git(dir.path(), &["add", "note.txt"], DEFAULT_GIT_TIMEOUT)
                 .expect("add")
@@ -802,7 +802,7 @@ mod tests {
         );
         fs::write(
             dir.path().join("note.txt"),
-            "中文内容测试截断边界".repeat(120),
+            "sample content truncation test ".repeat(120),
         )
         .expect("modify");
 

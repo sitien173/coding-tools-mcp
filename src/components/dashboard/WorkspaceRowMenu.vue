@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { ArrowDown, ArrowUp, Copy, FolderOpen, Pin } from "@lucide/vue";
 import BaseButton from "$src/components/ui/BaseButton.vue";
-import { t } from "$lib/i18n";
 import { isMacPlatform } from "$lib/platform";
 
 defineProps<{
@@ -22,27 +21,27 @@ const emit = defineEmits<{
   copy: [path: string];
 }>();
 
-const openDirLabel = computed(() => t(isMacPlatform ? "dashboard.rowMenu.openInFinder" : "dashboard.rowMenu.openFolder"));
+const openDirLabel = computed(() => (isMacPlatform ? "Reveal in Finder" : "Open Folder"));
 </script>
 
 <template>
   <details class="ui-row-menu">
-    <summary>{{ summaryLabel ?? t("dashboard.workspaces.colActions") }}</summary>
+    <summary>{{ summaryLabel ?? 'Actions' }}</summary>
     <div class="ui-menu">
       <BaseButton variant="ghost" size="sm" @click="emit('toggle-pin', workspaceId)">
-        <Pin :size="14" />{{ pinned ? t("dashboard.rowMenu.unpin") : t("dashboard.rowMenu.pin") }}
+        <Pin :size="14" />{{ pinned ? 'Unpin' : 'Pin Workspace' }}
       </BaseButton>
       <BaseButton variant="ghost" size="sm" :disabled="orderedIndex <= 0" @click="emit('move', workspaceId, -1)">
-        <ArrowUp :size="14" />{{ t("dashboard.rowMenu.moveUp") }}
+        <ArrowUp :size="14" />Move Up
       </BaseButton>
       <BaseButton variant="ghost" size="sm" :disabled="orderedIndex < 0 || orderedIndex >= orderedLength - 1" @click="emit('move', workspaceId, 1)">
-        <ArrowDown :size="14" />{{ t("dashboard.rowMenu.moveDown") }}
+        <ArrowDown :size="14" />Move Down
       </BaseButton>
       <BaseButton variant="ghost" size="sm" @click="emit('reveal', workspacePath)">
         <FolderOpen :size="14" />{{ openDirLabel }}
       </BaseButton>
       <BaseButton variant="ghost" size="sm" @click="emit('copy', workspacePath)">
-        <Copy :size="14" />{{ t("dashboard.rowMenu.copyPath") }}
+        <Copy :size="14" />Copy Full Path
       </BaseButton>
       <code v-if="showPathCode">{{ workspacePath }}</code>
     </div>

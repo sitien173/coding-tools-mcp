@@ -34,7 +34,7 @@ pub async fn spawn_global_frpc(
     // Keep frpc cwd inside the app's own config dir so macOS TCC never attributes
     // long-lived tunnel processes to ~/Documents or a user workspace folder.
     cmd.current_dir(&frpc_dir);
-    // frpc 是控制台程序，放入独立进程组并在 Windows 禁止闪出黑色窗口。
+    // frpc is a console app; place it in its own process group and suppress the console window on Windows.
     configure_tunnel_command(&mut cmd);
 
     if config.use_proxy {
@@ -43,7 +43,7 @@ pub async fn spawn_global_frpc(
 
     let mut child = cmd
         .spawn()
-        .map_err(|err| AppError::Message(format!("启动 frpc 失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to start frpc: {err}")))?;
     let pid = child.id();
     if let Some(pid) = pid {
         if let Err(error) = write_managed_frpc_pid(scope_id, pid, &frpc) {
@@ -72,7 +72,7 @@ pub async fn spawn_global_frpc(
         let _ = stop_child(child, pid).await;
         clear_managed_frpc_pid(scope_id);
         return Err(AppError::Message(
-            "frpc 已启动但很快退出。请检查 FRP 服务器地址、端口、Token 与子域名配置。".into(),
+            "frpc started but exited immediately. Check the FRP server address, port, token, and subdomain settings.".into(),
         ));
     }
 
@@ -81,13 +81,15 @@ pub async fn spawn_global_frpc(
 
 fn validate_frp_config(config: &FrpServerConfig) -> AppResult<()> {
     if config.server_addr.trim().is_empty() {
-        return Err(AppError::Message("FRP 模式需要填写服务器域名。".into()));
+        return Err(AppError::Message(
+            "FRP mode requires a server domain.".into(),
+        ));
     }
     if config.proxy.subdomain.trim().is_empty() {
-        return Err(AppError::Message("FRP 模式需要填写子域名。".into()));
+        return Err(AppError::Message("FRP mode requires a subdomain.".into()));
     }
     if config.server_port == 0 {
-        return Err(AppError::Message("FRP 服务器端口无效。".into()));
+        return Err(AppError::Message("Invalid FRP server port.".into()));
     }
     Ok(())
 }

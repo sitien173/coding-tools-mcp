@@ -1,5 +1,3 @@
-import { locale, t, type Locale } from "./i18n";
-
 type DateFormatKind = "fullDateTime" | "shortDateTime" | "shortMonthDay" | "timeOnly";
 
 const DATE_FORMAT_OPTIONS: Record<DateFormatKind, Intl.DateTimeFormatOptions> = {
@@ -31,27 +29,17 @@ const DATE_FORMAT_OPTIONS: Record<DateFormatKind, Intl.DateTimeFormatOptions> = 
   },
 };
 
-const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-const compactNumberFormatters = new Map<Locale, Intl.NumberFormat>();
+const dateFormatters = new Map<DateFormatKind, Intl.DateTimeFormat>();
+const compactNumberFormatter = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
-function getDateFormatter(kind: DateFormatKind, activeLocale: Locale = locale.value): Intl.DateTimeFormat {
-  const cacheKey = `${activeLocale}:${kind}`;
-  let formatter = dateFormatters.get(cacheKey);
+function getDateFormatter(kind: DateFormatKind): Intl.DateTimeFormat {
+  let formatter = dateFormatters.get(kind);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(activeLocale, DATE_FORMAT_OPTIONS[kind]);
-    dateFormatters.set(cacheKey, formatter);
-  }
-  return formatter;
-}
-
-function getCompactNumberFormatter(activeLocale: Locale = locale.value): Intl.NumberFormat {
-  let formatter = compactNumberFormatters.get(activeLocale);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(activeLocale, {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    });
-    compactNumberFormatters.set(activeLocale, formatter);
+    formatter = new Intl.DateTimeFormat("en", DATE_FORMAT_OPTIONS[kind]);
+    dateFormatters.set(kind, formatter);
   }
   return formatter;
 }
@@ -82,19 +70,19 @@ export function formatTimeOnly(value: string | number | Date): string {
 }
 
 export function formatCompactNumber(value: number): string {
-  return getCompactNumberFormatter().format(value);
+  return compactNumberFormatter.format(value);
 }
 
 export function formatRelativeTime(timestampMs: number): string {
   const diffSec = Math.floor((Date.now() - timestampMs) / 1000);
-  if (diffSec < 15) return t("time.justNow");
-  if (diffSec < 60) return t("time.secondsAgo", { n: diffSec });
+  if (diffSec < 15) return "just now";
+  if (diffSec < 60) return `${diffSec} sec ago`;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return t("time.minutesAgo", { n: diffMin });
+  if (diffMin < 60) return `${diffMin} min ago`;
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return t("time.hoursAgo", { n: diffHours });
+  if (diffHours < 24) return `${diffHours} hr ago`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return t("time.daysAgo", { n: diffDays });
+  if (diffDays < 30) return `${diffDays} d ago`;
   return formatShortMonthDay(timestampMs);
 }
 

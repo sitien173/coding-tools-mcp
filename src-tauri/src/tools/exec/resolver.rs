@@ -75,7 +75,7 @@ pub(super) fn resolve_program(
         if !inside_workspace && !is_path_entry {
             return Err(WorkspaceError::Tool {
                 code: "EXECUTABLE_OUTSIDE_WORKSPACE",
-                message: format!("Workspace 外可执行文件被拒绝: {trimmed}"),
+                message: format!("Executable outside workspace rejected: {trimmed}"),
                 category: "security",
                 retryable: false,
             });
@@ -103,7 +103,7 @@ pub(super) fn resolve_program(
         }
         return Err(WorkspaceError::Tool {
             code: "COMMAND_REJECTED",
-            message: format!("Workspace 本地入口未获允许: {trimmed}"),
+            message: format!("Workspace local entry not allowed: {trimmed}"),
             category: "policy",
             retryable: false,
         });

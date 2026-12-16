@@ -41,7 +41,6 @@ import {
   type WorkspaceTab,
 } from "$lib/workspace-page";
 import { workspaceNavigationGroups, type WorkspaceSubNavItem } from "$lib/global-search";
-import { t } from "$lib/i18n";
 import type { WorkspaceProfile } from "$lib/types";
 
 const WorkspaceChanges = defineAsyncComponent(() => import("../components/workspace/WorkspaceChanges.vue"));
@@ -79,7 +78,7 @@ async function revealTerminal() {
   try {
     await openWorkspaceTerminal(workspaceId.value);
   } catch (error) {
-    showToast(String(error), { title: t("workspace.toast.openTerminalFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to open local terminal", kind: "error" });
   }
 }
 
@@ -158,13 +157,13 @@ async function revealDirectory() {
   try {
     await openWorkspaceDirectory(profile.value.path);
   } catch (error) {
-    showToast(String(error), { title: t("workspace.toast.openDirectoryFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to open directory", kind: "error" });
   }
 }
 
 async function copyPath() {
   if (!profile.value?.path) return;
-  await copyText(profile.value.path, { key: "workspace-path", label: t("workspace.copy.pathLabel"), silentSuccess: true });
+  await copyText(profile.value.path, { key: "workspace-path", label: "Workspace path", silentSuccess: true });
 }
 
 const enqueueWorkspaceWrite = enqueueWorkspaceSettingsWrite;
@@ -172,7 +171,7 @@ function saveWorkspaceGroup(transform: (current: WorkspaceProfile) => WorkspaceP
   const id = workspaceId.value;
   return enqueueWorkspaceWrite(async () => {
     const current = (await listWorkspaces()).find((item) => item.id === id);
-    if (!current) throw new Error(t("workspace.errors.notFoundReload"));
+    if (!current) throw new Error("Workspace no longer exists; please reload.");
     const next = transform(current);
     await updateWorkspace(next);
     if (next.path !== current.path) invalidateWorkspaceStatus(id);
@@ -207,7 +206,7 @@ async function confirmDelete() {
     deleteConfirmOpen.value = false;
     await router.replace("/");
   } catch (error) {
-    showToast(String(error), { title: t("workspace.toast.deleteFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to remove workspace", kind: "error" });
   } finally {
     deleteBusy.value = false;
   }
@@ -254,16 +253,16 @@ onBeforeUnmount(() => {
     <div v-if="loadError || renderError" class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8">
       <div class="ui-surface w-full max-w-lg rounded-[24px] p-6 text-center">
         <div class="mx-auto mb-3 grid size-11 place-items-center rounded-2xl bg-[var(--ui-danger-soft)] text-[var(--ui-danger)]">!</div>
-        <h2 class="text-base font-semibold">{{ t("workspace.loadError.title") }}</h2>
+        <h2 class="text-base font-semibold">Failed to load workspace page</h2>
         <p class="mt-2 break-words text-xs leading-5 text-[var(--ui-text-muted)]">{{ loadError || renderError }}</p>
-        <BaseButton class="mt-5" @click="load(workspaceId)">{{ t("workspace.loadError.reload") }}</BaseButton>
+        <BaseButton class="mt-5" @click="load(workspaceId)">Reload</BaseButton>
       </div>
     </div>
 
     <div v-else-if="!profile" class="flex min-h-0 flex-1 items-center justify-center overflow-y-auto">
       <div class="flex flex-col items-center gap-3 text-[var(--ui-text-muted)]">
         <RotateCw :size="23" class="animate-spin text-[var(--ui-accent)]" />
-        <p class="text-xs">{{ t("workspace.loading") }}</p>
+        <p class="text-xs">Loading workspace data…</p>
       </div>
     </div>
 
@@ -279,7 +278,7 @@ onBeforeUnmount(() => {
       <div class="workspace-shell pt-4">
         <div class="ui-subnav-layout">
           <!-- Left Secondary Workspace Navigation Rail -->
-          <aside class="ui-subnav-rail" :aria-label="t('workspace.nav.ariaLabel')">
+          <aside class="ui-subnav-rail" aria-label="Workspace section navigation">
             <div v-for="group in navGroups" :key="group.group" class="ui-subnav-group">
               <div class="ui-subnav-group__title">{{ group.group }}</div>
               <button
@@ -297,7 +296,7 @@ onBeforeUnmount(() => {
             </div>
             <button type="button" class="ui-subnav-item" :aria-expanded="showAdvanced" @click="showAdvanced = !showAdvanced">
               <ChevronDown v-if="showAdvanced" :size="15" /><ChevronRight v-else :size="15" />
-              <span>{{ showAdvanced ? t("workspace.nav.collapseAdvanced") : t("workspace.nav.moreFeatures") }}</span>
+              <span>{{ showAdvanced ? 'Hide Advanced Features' : 'More Features' }}</span>
             </button>
           </aside>
 
@@ -313,8 +312,8 @@ onBeforeUnmount(() => {
             <GlassCard v-else-if="activeTab === 'history'">
               <div class="ui-section-heading">
                 <div>
-                  <h2>{{ t("workspace.history.title") }}</h2>
-                  <p>{{ t("workspace.history.description") }}</p>
+                  <h2>{{ 'Session History & Context' }}</h2>
+                  <p>Review archived dev sessions and select checkpoints to inject into future AI context.</p>
                 </div>
               </div>
               <HistoryContextPanel
@@ -343,10 +342,10 @@ onBeforeUnmount(() => {
     <ConfirmDialog
       v-if="profile"
       :open="deleteConfirmOpen"
-      :title="t('workspace.deleteDialog.title')"
-      :message="t('workspace.deleteDialog.message', { name: profile.name })"
+      title="Remove Workspace"
+      :message='`Remove "${profile.name}"? Source files on local disk will not be deleted.`'
       :detail="profile.path"
-      :confirm-text="t('workspace.deleteDialog.confirm')"
+      confirm-text="Confirm Removal"
       severity="danger"
       :busy="deleteBusy"
       @cancel="deleteConfirmOpen = false"

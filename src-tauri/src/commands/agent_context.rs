@@ -47,7 +47,7 @@ pub async fn scan_agent_context(
         snapshot
     })
     .await
-    .map_err(|err| AppError::Message(format!("扫描工作区上下文任务失败: {err}")))
+    .map_err(|err| AppError::Message(format!("Failed to scan workspace context: {err}")))
 }
 
 #[tauri::command]
@@ -71,7 +71,7 @@ pub async fn scan_global_agent_context(
         scan_global_agent_context_with_custom(&instruction_paths, &skill_paths)
     })
     .await
-    .map_err(|err| AppError::Message(format!("扫描全局上下文任务失败: {err}")))
+    .map_err(|err| AppError::Message(format!("Failed to scan global context: {err}")))
 }
 
 fn merge_text(global: &str, workspace: &str) -> String {

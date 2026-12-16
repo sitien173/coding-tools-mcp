@@ -7,7 +7,6 @@ import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import { openUrl } from "$lib/api/app-info";
 import { listHistorySessions, type HistorySessionSummary } from "$lib/api/history";
 import { createSessionReviewUrl, issueWorkspaceReviewUrl, listWorkspaceReviews, type WorkspaceReviewSummaryDto } from "$lib/api/workspaces";
-import { t } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import type { WorkspaceProfile } from "$lib/types";
@@ -92,20 +91,20 @@ watch(
 async function viewSessionReview(session: HistorySessionSummary) {
   if (reviewBusy.value) return;
   if (!session.session_key) {
-    showToast(t("workspace.historyPanel.missingSessionKey"), { kind: "error" });
+    showToast("This history session has no session key for aggregating a Review", { kind: "error" });
     return;
   }
   reviewBusy.value = true;
   try {
     const review = await createSessionReviewUrl(props.workspaceId, session.session_key);
     if (!review) {
-      showToast(t("workspace.historyPanel.noAiChanges"), { kind: "success" });
+      showToast("No aggregatable AI changes in this session yet", { kind: "success" });
       return;
     }
     await openUrl(review.url);
     reviews.value = await listWorkspaceReviews(props.workspaceId);
   } catch (error) {
-    showToast(String(error), { title: t("workspace.historyPanel.diffErrorTitle"), kind: "error" });
+    showToast(String(error), { title: "Unable to generate session diff", kind: "error" });
   } finally {
     reviewBusy.value = false;
   }
@@ -118,7 +117,7 @@ async function viewReview(id: string) {
     const url = await issueWorkspaceReviewUrl(props.workspaceId, id);
     await openUrl(url);
   } catch (error) {
-    showToast(String(error), { title: t("workspace.historyPanel.reviewErrorTitle"), kind: "error" });
+    showToast(String(error), { title: "Unable to open Review", kind: "error" });
   } finally {
     reviewBusy.value = false;
   }
@@ -142,7 +141,7 @@ async function load(clearExisting = false) {
   if (history.status === "fulfilled") sessions.value = history.value.sessions ?? [];
   else loadError.value = String(history.reason);
   if (changeReviews.status === "fulfilled") reviews.value = changeReviews.value;
-  else reviewError.value = t("workspace.historyPanel.reviewUnavailable");
+  else reviewError.value = "Change snapshots are temporarily unavailable; history browsing is unaffected.";
   loading.value = false;
 }
 
@@ -160,7 +159,7 @@ async function save() {
   try {
     await props.onSave(recording.value, [...selected.value]);
     syncBaseline();
-    showToast(t("workspace.historyPanel.savedToast"), { kind: "success" });
+    showToast("History context settings saved", { kind: "success" });
     return true;
   } catch (error) {
     saveError.value = String(error);
@@ -170,7 +169,7 @@ async function save() {
   }
 }
 
-useUnsavedChanges(() => t("workspace.historyPanel.unsavedLabel"), dirty, save);
+useUnsavedChanges(() => "History Context", dirty, save);
 onMounted(() => {
   void load(false);
 });
@@ -191,21 +190,21 @@ onBeforeUnmount(() => {
       v-if="showRecording !== false"
       v-model="recording"
       :disabled="saving"
-      :label="t('workspace.historyPanel.recordLabel')"
-      :description="t('workspace.historyPanel.recordDesc')"
+      label="Record History Session"
+      description="Write development history to docs/history-session inside the project for cross-session recovery."
     />
     <p v-if="loadError" class="ui-danger" role="alert">
-      {{ t("workspace.historyPanel.loadError", { error: loadError }) }}
-      <BaseButton variant="secondary" size="sm" @click="load()">{{ t("common.retry") }}</BaseButton>
+      {{ `Failed to load history: ${loadError}` }}
+      <BaseButton variant="secondary" size="sm" @click="load()">Retry</BaseButton>
     </p>
     <div>
       <div class="mb-2 flex items-center justify-between">
         <div>
-          <p class="text-xs font-semibold">{{ t("workspace.historyPanel.injectTitle") }}</p>
-          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.injectDesc") }}</p>
+          <p class="text-xs font-semibold">History Sessions Injected into Current Context</p>
+          <p class="mt-0.5 text-xs text-[var(--ui-text-muted)]">Select only sessions that genuinely need long-term carry-over to avoid context bloat. Newest sessions appear first.</p>
         </div>
         <BaseButton variant="ghost" size="sm" :disabled="loading" @click="load()">
-          <RefreshCw :size="14" :class="{ 'animate-spin': loading }" /> {{ t("common.refresh") }}
+          <RefreshCw :size="14" :class="{ 'animate-spin': loading }" /> Refresh
         </BaseButton>
       </div>
 
@@ -218,7 +217,7 @@ onBeforeUnmount(() => {
             <input
               v-model="sessionSearch"
               type="text"
-              :placeholder="t('workspace.historyPanel.searchPlaceholder')"
+              placeholder="Search session title or number…"
               class="h-8 w-full rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface-raised)] pl-7 pr-3 text-xs text-[var(--ui-text)] outline-none transition focus:border-[var(--ui-accent)]"
             />
           </div>
@@ -230,7 +229,7 @@ onBeforeUnmount(() => {
           class="flex gap-3 rounded-xl border border-[var(--ui-line)]/50 bg-[var(--ui-surface)]/60 p-2.5 transition hover:bg-[var(--ui-surface-hover)]"
         >
           <input
-            :aria-label="t('workspace.historyPanel.injectAria', { number: session.number, title: session.title })"
+            :aria-label="`Inject session ${session.number} ${session.title}`"
             type="checkbox"
             :disabled="saving"
             class="mt-1 shrink-0 accent-[var(--ui-accent)]"
@@ -242,12 +241,12 @@ onBeforeUnmount(() => {
               <span class="rounded bg-[var(--ui-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ui-accent)]">
                 #{{ session.number }}
               </span>
-              <span class="block truncate text-xs font-semibold text-[var(--ui-text)]">{{ session.title || t("workspace.historyPanel.defaultSessionTitle") }}</span>
+              <span class="block truncate text-xs font-semibold text-[var(--ui-text)]">{{ session.title || 'Dev Session' }}</span>
             </div>
             <span class="mt-1 block line-clamp-2 text-xs leading-4 text-[var(--ui-text-muted)]">{{ session.latest_focus || session.path }}</span>
             <span class="mt-2 flex flex-wrap gap-1.5">
               <BaseButton v-if="session.session_key" variant="secondary" size="sm" @click.prevent="viewSessionReview(session)">
-                {{ t("workspace.historyPanel.viewSessionDiff") }}
+                View Session Diff
               </BaseButton>
               <BaseButton
                 v-for="review in (session.session_key ? operationReviewsBySession.get(session.session_key) ?? [] : [])"
@@ -256,36 +255,36 @@ onBeforeUnmount(() => {
                 size="sm"
                 @click.prevent="viewReview(review.id)"
               >
-                {{ t("workspace.historyPanel.viewOperationSnapshot") }}
+                View Operation Snapshot
               </BaseButton>
             </span>
             <details class="ui-disclosure mt-2">
-              <summary class="cursor-pointer text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.viewSummary") }}</summary>
+              <summary class="cursor-pointer text-xs text-[var(--ui-text-muted)]">View Session Summary</summary>
               <div class="ui-disclosure-body text-xs">
-                <p class="ui-muted">{{ t("workspace.historyPanel.entryCount", { n: session.entry_count, time: session.created_at ?? "" }) }}</p>
+                <p class="ui-muted">{{ `${session.entry_count} entries · ${session.created_at ?? ""}` }}</p>
                 <p v-for="snippet in session.snippets" :key="snippet.turn_id" class="whitespace-pre-wrap break-words text-[11px]">
                   {{ snippet.text }}
                 </p>
-                <p v-if="!session.snippets.length" class="text-[11px]">{{ t("workspace.historyPanel.noSnippets") }}</p>
+                <p v-if="!session.snippets.length" class="text-[11px]">No summary snippets yet.</p>
               </div>
             </details>
           </span>
         </div>
 
-        <div v-if="loading" class="px-4 py-6 text-center text-xs text-[var(--ui-text-muted)]">{{ t("workspace.historyPanel.loadingArchive") }}</div>
+        <div v-if="loading" class="px-4 py-6 text-center text-xs text-[var(--ui-text-muted)]">Loading history archive…</div>
         <div v-else-if="!loadError && !filteredSessions.length" class="px-4 py-6 text-center">
-          <p class="text-xs font-medium text-[var(--ui-text-secondary)]">{{ sessionSearch ? t("workspace.historyPanel.emptySearchTitle") : t("workspace.historyPanel.emptyTitle") }}</p>
+          <p class="text-xs font-medium text-[var(--ui-text-secondary)]">{{ sessionSearch ? 'No matching history sessions' : 'No history sessions yet' }}</p>
           <p class="mt-1 text-xs leading-5 text-[var(--ui-text-muted)]">
             {{
               sessionSearch
-                ? t("workspace.historyPanel.emptySearchDesc")
-                : t("workspace.historyPanel.emptyDesc")
+                ? 'Try clearing or adjusting your search keywords.'
+                : 'No session archive has been written for this workspace yet. Enabling recording only permits saving—AI still needs to call History checkpoint; unrecorded chat text cannot be recovered afterward.'
             }}
           </p>
         </div>
       </div>
     </div>
 
-    <SaveBar :dirty="dirty" :busy="saving" :error="saveError" :label="t('workspace.historyPanel.saveLabel')" @save="save" />
+    <SaveBar :dirty="dirty" :busy="saving" :error="saveError" label="Save History Context" @save="save" />
   </div>
 </template>

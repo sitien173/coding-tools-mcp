@@ -11,12 +11,14 @@ pub async fn open_workspace_terminal(
     tauri::async_runtime::spawn_blocking(move || {
         let root = root.canonicalize()?;
         if !root.is_dir() {
-            return Err(AppError::Message("工作区目录不存在".into()));
+            return Err(AppError::Message(
+                "Workspace directory does not exist".into(),
+            ));
         }
         launch_terminal(&root)
     })
     .await
-    .map_err(|err| AppError::Message(format!("打开终端失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to open terminal: {err}")))?
 }
 
 fn launch_terminal(root: &std::path::Path) -> AppResult<()> {
@@ -28,7 +30,7 @@ fn launch_terminal(root: &std::path::Path) -> AppResult<()> {
             .arg(root)
             .status()?;
         if !status.success() {
-            return Err(AppError::Message("无法打开系统终端".into()));
+            return Err(AppError::Message("Unable to open system terminal".into()));
         }
         Ok(())
     }
@@ -43,7 +45,7 @@ fn launch_terminal(root: &std::path::Path) -> AppResult<()> {
         // No interpolation into shell syntax; pass the working directory via
         // the native process API and request a visible console window.
         let system_root = std::env::var_os("SystemRoot")
-            .ok_or_else(|| AppError::Message("找不到 Windows 系统目录".into()))?;
+            .ok_or_else(|| AppError::Message("Windows system directory not found".into()))?;
         Command::new(PathBuf::from(system_root).join("System32/cmd.exe"))
             .current_dir(root)
             .creation_flags(0x00000010)
@@ -70,8 +72,12 @@ fn launch_terminal(root: &std::path::Path) -> AppResult<()> {
                 }
             }
         }
-        Err(AppError::Message("未检测到可用的桌面终端".into()))
+        Err(AppError::Message(
+            "No supported desktop terminal found".into(),
+        ))
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-    Err(AppError::Message("当前系统不支持打开桌面终端".into()))
+    Err(AppError::Message(
+        "Opening a desktop terminal is not supported on this platform".into(),
+    ))
 }

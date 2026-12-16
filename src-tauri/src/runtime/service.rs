@@ -66,11 +66,11 @@ pub fn collect_global_mcp_overview(state: &AppState) -> AppResult<GlobalMcpOverv
         .map(|(session_id, scope)| {
             let workspace_id = scope.active_workspace_id.unwrap_or_default();
             let workspace_name = if workspace_id.is_empty() {
-                "未选择 Workspace".into()
+                "No Workspace Selected".into()
             } else if let Some(local_name) = names.get(&workspace_id) {
                 local_name.clone()
             } else {
-                "已删除 Workspace".into()
+                "Deleted Workspace".into()
             };
             GlobalMcpSessionDto {
                 session_id,
@@ -101,10 +101,10 @@ pub fn validate_global_auth(auth_type: &str, bearer_token: Option<&str>) -> AppR
         "oauth" | "noauth" => Ok(()),
         "bearer" if bearer_token.is_some_and(|token| !token.trim().is_empty()) => Ok(()),
         "bearer" => Err(AppError::Message(
-            "Global MCP 已启用 Bearer 认证，但 Bearer Token 为空。".into(),
+            "Global MCP Bearer auth is enabled, but the Bearer Token is empty.".into(),
         )),
         other => Err(AppError::Message(format!(
-            "不支持的 Global MCP 认证模式: {other}"
+            "Unsupported Global MCP auth mode: {other}"
         ))),
     }
 }
@@ -123,7 +123,7 @@ pub fn remember_runtime_state_sync(state: &AppState, running: bool) -> AppResult
 async fn ensure_port_available(port: u16, service_label: &str) -> AppResult<()> {
     let pid = crate::async_rt::spawn_blocking(move || platform().find_pid_listening_on_port(port))
         .await
-        .map_err(|err| AppError::Message(format!("端口探测任务失败: {err}")))??;
+        .map_err(|err| AppError::Message(format!("Port probe task failed: {err}")))??;
 
     let Some(pid) = pid else {
         return Ok(());
@@ -136,7 +136,7 @@ async fn ensure_port_available(port: u16, service_label: &str) -> AppResult<()> 
     let reclaimed =
         crate::async_rt::spawn_blocking(move || try_reclaim_previous_macos_app_port(port))
             .await
-            .map_err(|err| AppError::Message(format!("端口回收任务失败: {err}")))?;
+            .map_err(|err| AppError::Message(format!("Port cleanup task failed: {err}")))?;
     if reclaimed {
         return Ok(());
     }
@@ -144,7 +144,7 @@ async fn ensure_port_available(port: u16, service_label: &str) -> AppResult<()> 
     let still_busy =
         crate::async_rt::spawn_blocking(move || platform().find_pid_listening_on_port(port))
             .await
-            .map_err(|err| AppError::Message(format!("端口复检任务失败: {err}")))??;
+            .map_err(|err| AppError::Message(format!("Port re-check task failed: {err}")))??;
     if let Some(pid) = still_busy {
         return Err(AppError::Message(port_busy_message(
             port,

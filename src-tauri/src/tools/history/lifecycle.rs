@@ -41,7 +41,7 @@ fn resume_existing_session(
     let initial_input_supplied = requested_initial_input.is_some();
     if let Some(mut initial_input) = requested_initial_input {
         if markdown::redact_text(&mut initial_input) {
-            warnings.push("首次用户输入含疑似敏感信息，归档内容已脱敏。".into());
+            warnings.push("Initial user input contained possible sensitive data; archived content was redacted.".into());
         }
         let content_hash = markdown::initial_input_fingerprint(&initial_input);
         let duplicate = initial_records
@@ -78,7 +78,7 @@ fn resume_existing_session(
         }
     } else if !initial_input_captured {
         warnings.push(
-            "未提供 initial_user_input；服务端无法读取未作为工具参数传入的首次用户输入。".into(),
+            "initial_user_input not provided; the server cannot read initial user input not passed via tool arguments.".into(),
         );
     }
     Ok(BootstrapSessionOutcome {
@@ -126,10 +126,10 @@ fn create_new_session(
         .args
         .get("title")
         .and_then(Value::as_str)
-        .unwrap_or("开发会话");
+        .unwrap_or("Dev Session");
     let initial_input = req.requested_initial_input.map(|mut value| {
         if markdown::redact_text(&mut value) {
-            warnings.push("首次用户输入含疑似敏感信息，归档内容已脱敏。".into());
+            warnings.push("Initial user input contained possible sensitive data; archived content was redacted.".into());
         }
         InitialInputRecord {
             content_hash: markdown::initial_input_fingerprint(&value),
@@ -141,7 +141,7 @@ fn create_new_session(
     });
     if initial_input.is_none() {
         warnings.push(
-            "未提供 initial_user_input；服务端无法读取未作为工具参数传入的首次用户输入。".into(),
+            "initial_user_input not provided; the server cannot read initial user input not passed via tool arguments.".into(),
         );
     }
     let content = markdown::render_document(
@@ -321,7 +321,7 @@ fn resolve_checkpoint_document(
     let number = report.latest_number().unwrap_or(0) + 1;
     let doc_path = history_dir.join(format!("{number}.md"));
     let relative_path = relative_display(ctx.workspace.root(), &doc_path);
-    let content = markdown::render_document(number, "开发会话", session_key, timestamp, None);
+    let content = markdown::render_document(number, "Dev Session", session_key, timestamp, None);
     Ok((
         model::HistoryDocument {
             number,
@@ -434,10 +434,10 @@ pub fn checkpoint(ctx: &ToolContext, args: &Value) -> WorkspaceResult<Value> {
     let mut warnings: Vec<String> = Vec::new();
     if !user_input_captured {
         warnings
-            .push("未提供 raw_user_input；服务端无法读取未作为工具参数传入的本轮用户输入。".into());
+            .push("raw_user_input not provided; the server cannot read turn user input not passed via tool arguments.".into());
     }
     if redacted {
-        warnings.push("检测到疑似敏感信息，归档内容已脱敏。".into());
+        warnings.push("Possible sensitive data detected; archived content was redacted.".into());
     }
     if ctx.tool_profile.is_compact() {
         return Ok(tool_ok(json!({

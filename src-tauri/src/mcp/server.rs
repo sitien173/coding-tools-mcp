@@ -63,20 +63,20 @@ pub use dispatch::handle_gateway_upstream_tool_call_async;
 pub use scope::audit_workspace_hint;
 use scope::*;
 
-/// 中转层支持协商的 legacy-era MCP 协议版本，按版本升序排列。
+/// Legacy-era MCP protocol versions supported by the relay layer, in ascending order.
 ///
-/// 不要仅为了“跟版本”把 2026-07-28 加到这里：该版本进入 modern/stateless era，
-/// 需要 server/discover、每请求 _meta、HTTP 版本/方法头校验以及无 initialize/session 的
-/// 完整 transport 语义。只有这些行为一起实现并验证后才能对外宣称支持。
+/// Do not add 2026-07-28 just to bump versions: it enters the modern/stateless era
+/// requiring server/discover, per-request _meta, HTTP version/method header validation,
+/// and full initialize/session-less transport semantics. Only advertise support once all are implemented and verified.
 pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] =
     &["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
-/// 客户端未声明协议版本时的兼容默认值，保持历史行为。
+/// Default protocol version when the client omits one, preserving legacy behavior.
 pub const DEFAULT_PROTOCOL_VERSION: &str = "2025-06-18";
-/// 服务端支持的最新协议版本。
+/// Latest protocol version supported by the server.
 pub const LATEST_PROTOCOL_VERSION: &str = "2025-11-25";
 
-/// 按 MCP 规则协商协议版本：支持集合内直接回显；未知版本回退到服务端最新版本，
-/// 由客户端自行决定是否继续；缺省时沿用历史默认版本。
+/// Negotiate protocol version per MCP rules: echo supported versions; fall back to
+/// the latest server version for unknown ones; use the legacy default when omitted.
 pub fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
     let requested = requested.map(str::trim).filter(|value| !value.is_empty());
     let Some(requested) = requested else {

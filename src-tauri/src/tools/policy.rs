@@ -319,7 +319,7 @@ pub fn parse_allowed_commands(configured: &str) -> HashSet<String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect();
-    // 基础诊断命令是工作区可用性的最低保障，不应因自定义配置遗漏而失效。
+    // Basic diagnostic commands ensure baseline workspace usability and should not be lost due to custom config omissions.
     commands.extend(BASIC_READ_ONLY_COMMANDS.iter().map(|s| s.to_string()));
     commands
 }
@@ -449,20 +449,20 @@ pub fn validate_command_for_workspace(
         && command_targets_protected_repository_asset(command)
     {
         return Err(PolicyError::ProtectedRepositoryAsset(
-            "禁止删除或递归清空 .git/.github".into(),
+            "Deleting or recursively clearing .git/.github is prohibited".into(),
         ));
     }
     if (is_interpreter_mutation && contains_external_path(&parts[1..], workspace))
         || (is_dangerous && high_risk_external_target(&parts, arguments, workspace))
     {
         return Err(PolicyError::WorkspacePathRestricted(
-            "WORKSPACE_PATH_PROTECTED: workspace scope 禁止通过子进程写入 Workspace 外部路径"
+            "WORKSPACE_PATH_PROTECTED: workspace scope prohibits writing outside the workspace via subprocesses"
                 .into(),
         ));
     }
     if is_dangerous && !crate::tools::risk_grant::active() {
         return Err(PolicyError::TemporaryAuthorizationRequired(
-            "请由目标设备所有者在本机设置中开启高风险命令临时授权；confirm=true 不能代替授权"
+            "Ask the device owner to enable temporary high-risk command authorization in local settings; confirm=true does not substitute for authorization"
                 .into(),
         ));
     }
@@ -587,7 +587,8 @@ fn validate_exec_boundary(
         .unwrap_or("workspace");
     if filesystem_scope != "workspace" {
         return Err(PolicyError::WorkspacePathRestricted(
-            "EXTERNAL_EXECUTION_NOT_ALLOWED: exec_command 只允许在 Workspace 内执行".into(),
+            "EXTERNAL_EXECUTION_NOT_ALLOWED: exec_command is only allowed inside the workspace"
+                .into(),
         ));
     }
     for key in ["workdir", "cwd"] {

@@ -69,7 +69,9 @@ pub async fn download_release_asset_to_file(
             }
         }
     }
-    Err(AppError::Message(format!("下载 {label} 失败: {last_err}")))
+    Err(AppError::Message(format!(
+        "Failed to download {label}: {last_err}"
+    )))
 }
 
 async fn stream_to_file(client: &reqwest::Client, url: &str, dest: &Path) -> Result<(), String> {

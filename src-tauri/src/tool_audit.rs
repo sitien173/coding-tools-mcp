@@ -553,21 +553,21 @@ fn run_audit_writer(mut store: ToolAuditStore, receiver: mpsc::Receiver<AuditCom
 fn apply_initialize(store: &mut ToolAuditStore, retention_days: u16) {
     if store.prune_expired(unix_time_ms(), retention_days).is_err() {
         store.last_write_error =
-            Some("启动时清理过期审计记录失败；请检查应用日志目录权限和磁盘空间。".into());
+            Some("Failed to clean up expired audit records on startup; check log directory permissions and disk space.".into());
     }
 }
 
 fn apply_set_retention(store: &mut ToolAuditStore, retention_days: u16) {
     if store.prune_expired(unix_time_ms(), retention_days).is_err() {
         store.last_write_error =
-            Some("更新保留期限后清理旧记录失败；请检查应用日志目录权限和磁盘空间。".into());
+            Some("Failed to clean up old records after updating retention period; check log directory permissions and disk space.".into());
     }
 }
 
 fn apply_record(store: &mut ToolAuditStore, record: &ToolAuditRecord, retention_days: u16) {
     if store.append(record).is_err() {
         store.last_write_error =
-            Some("最近一次 MCP 调用未能写入审计记录；请检查磁盘空间和应用日志目录权限。".into());
+            Some("Failed to write audit record for the last MCP call; check disk space and log directory permissions.".into());
     } else {
         store.prune_if_due(unix_time_ms(), retention_days);
     }
@@ -582,7 +582,7 @@ fn apply_list(
     store.list(filter, retention_days).map(|mut page| {
         if dropped > 0 && page.health_message.is_none() {
             page.health_message = Some(format!(
-                "审计写入队列已满，累计丢弃 {dropped} 条记录；请检查磁盘 I/O 性能。"
+                "Audit write queue is full; dropped {dropped} records in total. Check disk I/O performance."
             ));
         }
         page

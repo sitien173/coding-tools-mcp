@@ -69,8 +69,8 @@ impl ToolContext {
         policy: PolicySettings,
         tool_profile: String,
     ) -> Result<Self, String> {
-        let harness_root =
-            Harness::default_root().map_err(|err| format!("无法初始化 Harness 数据目录: {err}"))?;
+        let harness_root = Harness::default_root()
+            .map_err(|err| format!("Unable to initialize harness data directory: {err}"))?;
         Self::from_workspace_with_harness_root(
             workspace,
             auth,

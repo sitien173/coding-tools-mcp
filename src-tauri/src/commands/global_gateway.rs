@@ -37,7 +37,7 @@ pub async fn get_global_gateway_config() -> AppResult<GlobalGatewayConfig> {
         DataStore::read_file(|data| Ok(AppSettings::from_data(data).global_gateway))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取网关配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load gateway config: {err}")))?
 }
 
 #[tauri::command]
@@ -67,14 +67,14 @@ pub async fn set_global_gateway_config(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存网关配置任务失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save gateway config: {err}")))??;
 
     if let Err(error) =
         crate::commands::runtime::apply_live_runtime_changes(&state, tunnel_changed).await
     {
         eprintln!("Global MCP live reload after gateway config save failed: {error}");
         return Err(AppError::Message(format!(
-            "网关配置已保存，但热重载 Global MCP 失败，请手动重启服务：{error}"
+            "Gateway config saved, but hot-reloading Global MCP failed. Restart the service manually: {error}"
         )));
     }
     Ok(())
@@ -118,7 +118,11 @@ pub async fn get_gemini_local_bridge_status(
         ))
     })
     .await
-    .map_err(|err| AppError::Message(format!("检测 Gemini 本地桥接状态失败: {err}")))?
+    .map_err(|err| {
+        AppError::Message(format!(
+            "Failed to inspect Gemini local bridge status: {err}"
+        ))
+    })?
 }
 
 #[tauri::command]
@@ -134,12 +138,12 @@ pub async fn prepare_gemini_local_bridge(
             "bearer" if settings.allow_local_noauth => String::new(),
             "bearer" => {
                 return Err(AppError::Message(
-                    "Bearer 模式不支持自动生成本地桥接凭据，请开启本机回环免授权直连，或切换到 OAuth / 无认证模式。".into(),
+                    "Bearer mode does not support auto-generating local bridge credentials. Enable local loopback no-auth or switch to OAuth / No Auth.".into(),
                 ))
             }
             _ => {
                 return Err(AppError::Message(
-                    "未知 Global MCP 认证模式，无法生成 Gemini 本地桥接配置。".into(),
+                    "Unknown Global MCP auth mode; cannot generate Gemini local bridge config.".into(),
                 ))
             }
         };
@@ -150,7 +154,7 @@ pub async fn prepare_gemini_local_bridge(
         prepare_bridge_with_paths(&settings, &oauth_secret, &bin_path, &current_exe, &auth_path)
     })
     .await
-    .map_err(|err| AppError::Message(format!("生成 Gemini 本地桥接配置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to prepare Gemini local bridge config: {err}")))?
 }
 
 fn prepare_bridge_with_paths(
@@ -171,7 +175,11 @@ fn prepare_bridge_with_paths(
             );
             let (token, expires_at) =
                 issue_scoped_access_token(&server_url, oauth_secret, GEMINI_STDIO_CLIENT_ID)
-                    .map_err(|()| AppError::Message("生成 Gemini 本地 OAuth 凭据失败。".into()))?;
+                    .map_err(|()| {
+                        AppError::Message(
+                            "Failed to generate Gemini local OAuth credentials.".into(),
+                        )
+                    })?;
             let payload = GeminiStdioAuthFile::new_oauth(endpoint, server_url, token, expires_at);
             write_private_auth_file(auth_path, &payload).map_err(AppError::Message)?;
         }
@@ -208,7 +216,7 @@ fn build_bridge_status_with_paths(
     let issue = if !auth_issue.is_empty() {
         auth_issue
     } else if !binary_ready {
-        "尚未生成本地桥接入口，请点击“生成凭据并复制命令”。".into()
+        "Local bridge wrapper not generated yet; click \"Generate & Copy Command\".".into()
     } else {
         String::new()
     };
@@ -270,7 +278,7 @@ fn evaluate_credentials(
         "bearer" if settings.allow_local_noauth => (true, String::new()),
         "bearer" => (
             false,
-            "当前是 Bearer 模式；为避免在命令或明文文件外暴露密钥，请切换到 OAuth 或无认证模式。"
+            "Currently in Bearer mode; switch to OAuth or No Auth to avoid exposing secrets in commands or plaintext files."
                 .into(),
         ),
         "oauth" => {
@@ -291,18 +299,18 @@ fn evaluate_credentials(
                 }
                 Ok(Some(_)) => (
                     false,
-                    "本地 OAuth 凭据已过期或与当前端口/域名配置不一致，请点击重新生成。".into(),
+                    "Local OAuth credentials expired or do not match the current port/host config; click to regenerate.".into(),
                 ),
                 Ok(None) => (
                     false,
-                    "尚未生成本地 OAuth 凭据，请点击“生成凭据并复制命令”。".into(),
+                    "Local OAuth credentials not generated yet; click \"Generate & Copy Command\".".into(),
                 ),
-                Err(_) => (false, "本地 OAuth 凭据文件损坏，请点击重新生成。".into()),
+                Err(_) => (false, "Local OAuth credentials file is corrupted; click to regenerate.".into()),
             }
         }
         _ => (
             false,
-            "尚未读取到 Global MCP 认证模式，请先刷新连接状态。".into(),
+            "Global MCP auth mode has not been loaded yet; refresh connection status first.".into(),
         ),
     }
 }
@@ -313,12 +321,12 @@ fn install_bridge_entrypoint(bin_path: &Path, target_exe: &Path) -> AppResult<()
         const EXDEV: i32 = 18;
         let parent = bin_path
             .parent()
-            .ok_or_else(|| AppError::Message("无效的本地桥接入口路径。".into()))?;
+            .ok_or_else(|| AppError::Message("Invalid local bridge wrapper path.".into()))?;
         fs::create_dir_all(parent)?;
         if let Ok(meta) = fs::symlink_metadata(bin_path) {
             if meta.is_dir() {
                 return Err(AppError::Message(format!(
-                    "{} 是目录，无法覆盖为桥接入口。",
+                    "{} is a directory and cannot be overwritten as a bridge wrapper.",
                     bin_path.display()
                 )));
             }
@@ -342,7 +350,7 @@ fn install_bridge_entrypoint(bin_path: &Path, target_exe: &Path) -> AppResult<()
         if !same_path {
             let parent = bin_path
                 .parent()
-                .ok_or_else(|| AppError::Message("无效的本地桥接入口路径。".into()))?;
+                .ok_or_else(|| AppError::Message("Invalid local bridge wrapper path.".into()))?;
             fs::create_dir_all(parent)?;
             fs::copy(target_exe, bin_path)?;
         }

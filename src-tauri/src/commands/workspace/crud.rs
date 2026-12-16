@@ -7,7 +7,7 @@ pub async fn list_workspaces(app: AppHandle) -> AppResult<Vec<WorkspaceProfile>>
             .with_data(|store| Ok(store.list().to_vec()))
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取工作区列表失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to list workspaces: {err}")))?
 }
 
 #[tauri::command]
@@ -24,7 +24,7 @@ pub async fn create_workspace(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("创建工作区失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to create workspace: {err}")))?
 }
 
 #[tauri::command]
@@ -41,7 +41,7 @@ pub async fn update_workspace(app: AppHandle, profile: WorkspaceProfile) -> AppR
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("更新工作区失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to update workspace: {err}")))?
 }
 
 #[tauri::command]
@@ -49,7 +49,7 @@ pub async fn open_workspace_directory(path: String) -> AppResult<()> {
     let path = PathBuf::from(path.trim());
     tauri::async_runtime::spawn_blocking(move || open_path_in_file_manager(&path))
         .await
-        .map_err(|err| AppError::Message(format!("打开工作区目录失败: {err}")))?
+        .map_err(|err| AppError::Message(format!("Failed to open workspace directory: {err}")))?
 }
 
 #[tauri::command]
@@ -68,5 +68,5 @@ pub async fn delete_workspace(app: AppHandle, id: String) -> AppResult<()> {
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("删除工作区失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to delete workspace: {err}")))?
 }

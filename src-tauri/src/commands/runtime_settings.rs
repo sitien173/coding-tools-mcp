@@ -111,7 +111,7 @@ pub async fn get_global_runtime_settings(app: AppHandle) -> AppResult<GlobalRunt
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("读取全局运行设置失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to load global runtime settings: {err}")))?
 }
 
 #[tauri::command]
@@ -123,18 +123,18 @@ pub async fn set_global_runtime_settings(
     let auth_type = runtime.auth_type.trim().to_string();
     if !matches!(auth_type.as_str(), "oauth" | "bearer" | "noauth") {
         return Err(AppError::Message(format!(
-            "不支持的 Global MCP 认证模式: {auth_type}"
+            "Unsupported Global MCP auth mode: {auth_type}"
         )));
     }
     let mcp_server_name = runtime.mcp_server_name.trim().to_string();
     if mcp_server_name.chars().count() > 80 {
         return Err(AppError::Message(
-            "MCP 服务名称不能超过 80 个字符".to_string(),
+            "MCP server name cannot exceed 80 characters".to_string(),
         ));
     }
     if mcp_server_name.chars().any(char::is_control) {
         return Err(AppError::Message(
-            "MCP 服务名称不能包含换行或控制字符".to_string(),
+            "MCP server name cannot contain newlines or control characters".to_string(),
         ));
     }
 
@@ -189,12 +189,12 @@ pub async fn set_global_runtime_settings(
         })
     })
     .await
-    .map_err(|err| AppError::Message(format!("保存全局运行设置任务失败: {err}")))??;
+    .map_err(|err| AppError::Message(format!("Failed to save global runtime settings: {err}")))??;
 
     if let Err(error) = crate::commands::runtime::apply_live_runtime_changes(&state, false).await {
         eprintln!("Global MCP live reload after runtime settings save failed: {error}");
         return Err(AppError::Message(format!(
-            "全局运行设置已保存，但热重载 Global MCP 失败，请手动重启服务：{error}"
+            "Global runtime settings saved, but hot-reloading Global MCP failed. Restart the service manually: {error}"
         )));
     }
     Ok(())

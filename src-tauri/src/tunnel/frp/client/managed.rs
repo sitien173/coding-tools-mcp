@@ -19,12 +19,12 @@ fn managed_frpc_operation_lock_path(workspace_id: &str) -> AppResult<PathBuf> {
     Ok(managed_frpc_dir(workspace_id)?.join("frpc-operation.lock"))
 }
 
-/// 跨应用实例串行化 frpc 的停止与启动。
+/// Serialize frpc stop and start operations across app instances.
 ///
-/// 同一个进程内由 `TunnelSupervisor` 的 Tokio mutex 保证串行；但用户
-/// 可能在旧实例尚未完全退出时启动新实例，此时仅靠内存 mutex 仍会出现
-/// stop/spawn 交叉，最终留下两个 frpc。这个短生命周期锁把整个替换过程
-/// 扩展到应用进程之间，并在持有者崩溃后允许新实例回收过期锁。
+/// Within a single process `TunnelSupervisor`'s Tokio mutex serializes them, but a user
+/// may launch a new instance before the old one finishes exiting, causing interleaved
+/// stop/spawn calls that leave two frpc processes. This short-lived file lock coordinates
+/// replacement across processes and lets a new instance reclaim stale locks after a crash.
 pub(crate) struct FrpcOperationLock {
     path: PathBuf,
     _file: std::fs::File,
@@ -62,13 +62,16 @@ pub(crate) async fn acquire_frpc_operation_lock(
                 }
                 if started.elapsed() >= FRPC_OPERATION_LOCK_TIMEOUT {
                     return Err(AppError::Message(
-                        "等待另一个 frpc 操作完成超时，请稍后重试。".into(),
+                        "Timed out waiting for another frpc operation to finish; try again later."
+                            .into(),
                     ));
                 }
                 sleep(Duration::from_millis(50)).await;
             }
             Err(error) => {
-                return Err(AppError::Message(format!("创建 frpc 操作锁失败：{error}")));
+                return Err(AppError::Message(format!(
+                    "Failed to create frpc operation lock: {error}"
+                )));
             }
         }
     }
@@ -139,7 +142,7 @@ pub(crate) async fn stop_recorded_frpc_instance(workspace_id: &str) -> AppResult
 
     if platform().is_process_alive(pid) {
         return Err(AppError::Message(format!(
-            "停止工作区 frpc 超时，PID {pid} 仍在运行。"
+            "Timed out stopping workspace frpc; PID {pid} is still running."
         )));
     }
     clear_managed_pid(&path);

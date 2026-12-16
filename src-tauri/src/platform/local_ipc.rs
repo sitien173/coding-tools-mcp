@@ -143,25 +143,39 @@ fn ensure_private_dir_at(dir: &Path, expected_uid: u32) -> Result<(), String> {
     if !dir.exists() {
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true).mode(0o700);
-        builder
-            .create(dir)
-            .map_err(|err| format!("创建本地 IPC 目录失败 ({}): {err}", dir.display()))?;
+        builder.create(dir).map_err(|err| {
+            format!(
+                "Failed to create local IPC directory ({}): {err}",
+                dir.display()
+            )
+        })?;
     }
-    let meta = std::fs::symlink_metadata(dir)
-        .map_err(|err| format!("检查本地 IPC 目录失败 ({}): {err}", dir.display()))?;
+    let meta = std::fs::symlink_metadata(dir).map_err(|err| {
+        format!(
+            "Failed to inspect local IPC directory ({}): {err}",
+            dir.display()
+        )
+    })?;
     if meta.file_type().is_symlink() || !meta.is_dir() {
-        return Err(format!("本地 IPC 路径不是安全目录: {}", dir.display()));
+        return Err(format!(
+            "Local IPC path is not a safe directory: {}",
+            dir.display()
+        ));
     }
     if meta.uid() != expected_uid {
         return Err(format!(
-            "本地 IPC 目录所有者异常 ({}): 期望 uid={expected_uid}，实际 uid={}",
+            "Unexpected local IPC directory owner ({}): expected uid={expected_uid}, actual uid={}",
             dir.display(),
             meta.uid()
         ));
     }
     if meta.permissions().mode() & 0o077 != 0 {
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|err| format!("收紧本地 IPC 目录权限失败 ({}): {err}", dir.display()))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|err| {
+            format!(
+                "Failed to restrict local IPC directory permissions ({}): {err}",
+                dir.display()
+            )
+        })?;
     }
     Ok(())
 }
@@ -231,7 +245,7 @@ pub fn acquire_unix_desktop_instance_at(
 
     let listener = UnixListener::bind(sock_path).map_err(|err| {
         format!(
-            "绑定桌面单实例 Socket 失败 ({}): {err}",
+            "Failed to bind desktop single-instance socket ({}): {err}",
             sock_path.display()
         )
     })?;
@@ -265,30 +279,31 @@ pub async fn send_daemon_request_at(
 
     let stream = tokio::time::timeout(Duration::from_secs(2), UnixStream::connect(sock_path))
         .await
-        .map_err(|_| "连接本地守护进程超时".to_string())?
-        .map_err(|err| format!("未检测到正在运行的后台守护进程 ({err})"))?;
+        .map_err(|_| "Timed out connecting to local daemon".to_string())?
+        .map_err(|err| format!("No running background daemon detected ({err})"))?;
 
     let (read_half, mut write_half) = stream.into_split();
-    let mut payload =
-        serde_json::to_vec(request).map_err(|err| format!("序列化本地控制指令失败: {err}"))?;
+    let mut payload = serde_json::to_vec(request)
+        .map_err(|err| format!("Failed to serialize local control command: {err}"))?;
     payload.push(b'\n');
     write_half
         .write_all(&payload)
         .await
-        .map_err(|err| format!("发送本地控制指令失败: {err}"))?;
+        .map_err(|err| format!("Failed to send local control command: {err}"))?;
     write_half
         .flush()
         .await
-        .map_err(|err| format!("刷新本地控制通道失败: {err}"))?;
+        .map_err(|err| format!("Failed to flush local control channel: {err}"))?;
 
     let mut reader = BufReader::new(read_half);
     let mut line = String::new();
     tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
         .await
-        .map_err(|_| "等待守护进程响应超时".to_string())?
-        .map_err(|err| format!("读取守护进程响应失败: {err}"))?;
+        .map_err(|_| "Timed out waiting for daemon response".to_string())?
+        .map_err(|err| format!("Failed to read daemon response: {err}"))?;
 
-    serde_json::from_str(line.trim()).map_err(|err| format!("解析守护进程响应失败: {err}"))
+    serde_json::from_str(line.trim())
+        .map_err(|err| format!("Failed to parse daemon response: {err}"))
 }
 
 #[cfg(not(unix))]
@@ -296,7 +311,7 @@ pub async fn send_daemon_request_at(
     _sock_path: &Path,
     _request: &LocalDaemonRequest,
 ) -> Result<LocalDaemonResponse, String> {
-    Err("当前系统暂不支持 Unix Socket 本地守护控制通道".into())
+    Err("Unix socket local daemon control channel is not supported on this platform".into())
 }
 
 #[cfg(unix)]
@@ -331,7 +346,7 @@ pub async fn start_daemon_ipc_server(
         send_daemon_request_at(&sock_path, &LocalDaemonRequest::Ping).await
     {
         return Err(format!(
-            "后台守护进程已在运行中（PID {pid}，端口 {mcp_port}）；可使用 `coding-tools-mcp status` 查看状态"
+            "Background daemon is already running (PID {pid}, port {mcp_port}); run `coding-tools-mcp status` to inspect"
         ));
     }
 
@@ -339,8 +354,12 @@ pub async fn start_daemon_ipc_server(
         let _ = std::fs::remove_file(&sock_path);
     }
 
-    let listener = UnixListener::bind(&sock_path)
-        .map_err(|err| format!("绑定本地控制 Socket 失败 ({}): {err}", sock_path.display()))?;
+    let listener = UnixListener::bind(&sock_path).map_err(|err| {
+        format!(
+            "Failed to bind local control socket ({}): {err}",
+            sock_path.display()
+        )
+    })?;
     let _ = std::fs::set_permissions(&sock_path, std::fs::Permissions::from_mode(0o600));
 
     let task = tokio::spawn(async move {
@@ -369,7 +388,7 @@ pub async fn start_daemon_ipc_server(
                 let response = match serde_json::from_str::<LocalDaemonRequest>(line.trim()) {
                     Ok(req) => handle_daemon_request(req, &state, &shutdown_notify).await,
                     Err(err) => LocalDaemonResponse::Error {
-                        message: format!("无效的控制请求: {err}"),
+                        message: format!("Invalid control request: {err}"),
                     },
                 };
                 if let Ok(mut out) = serde_json::to_vec(&response) {
@@ -435,9 +454,9 @@ async fn handle_daemon_request(
             match crate::runtime::service::apply_live_runtime_changes(state, tunnel_changed).await {
                 Ok(rebound) => LocalDaemonResponse::Ack {
                     message: if rebound {
-                        "已重绑并更新运行中 MCP 服务监听配置".into()
+                        "Rebound and updated running MCP listener config".into()
                     } else {
-                        "已热更新运行中 MCP 服务配置".into()
+                        "Hot-reloaded running MCP service config".into()
                     },
                 },
                 Err(err) => LocalDaemonResponse::Error {
@@ -448,13 +467,13 @@ async fn handle_daemon_request(
         LocalDaemonRequest::ReloadUpstream => {
             state.gateway.upstream.reload_config(None).await;
             LocalDaemonResponse::Ack {
-                message: "已热更新运行中聚合 MCP 配置".into(),
+                message: "Hot-reloaded running upstream MCP config".into(),
             }
         }
         LocalDaemonRequest::Stop => {
             shutdown_notify.notify_waiters();
             LocalDaemonResponse::Ack {
-                message: "正在停止后台守护进程".into(),
+                message: "Stopping background daemon".into(),
             }
         }
     }

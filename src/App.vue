@@ -24,7 +24,6 @@ import { showToast } from "$lib/stores/toast";
 import { startUiMemoryGuard } from "$lib/ui-memory-guard";
 import { startCloseGuard } from "$lib/close-guard";
 import { APP_EVENTS, dispatchAppEvent } from "$lib/events";
-import { t } from "$lib/i18n";
 import { enterCompactMode } from "$lib/api/window-chrome";
 import {
   dashboardPreferences,
@@ -117,7 +116,7 @@ async function compactUi() {
   try {
     await enterCompactMode();
   } catch (error) {
-    showToast(String(error), { title: t("app.toast.compactFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to enter compact mode", kind: "error" });
   }
 }
 
@@ -130,7 +129,7 @@ async function addWorkspace(stayInGuide = false) {
     if (!stayInGuide) await router.push(`/workspace/${profile.id}`);
   } catch (error) {
     showToast(String(error), {
-      title: t("app.toast.addWorkspaceFailed"),
+      title: "Failed to add workspace",
       kind: "error",
       duration: 8000,
     });
@@ -209,7 +208,7 @@ onMounted(() => {
       await restoreRuntimeState();
     } catch (error) {
       showToast(String(error), {
-        title: t("app.toast.restoreRuntimeFailed"),
+        title: "Failed to restore previous runtime state",
         kind: "warning",
         duration: 8000,
       });
@@ -220,7 +219,7 @@ onMounted(() => {
         welcomeOpen.value = true;
       }
     } catch (error) {
-      showToast(String(error), { title: t("app.toast.loadWorkspacesFailed"), kind: "error" });
+      showToast(String(error), { title: "Failed to load workspaces", kind: "error" });
     }
   })();
 });
@@ -266,16 +265,16 @@ onUnmounted(() => {
             v-if="workspaceFilter && !sidebarWorkspaces.length"
             class="px-3 py-3 text-center text-xs text-[var(--ui-text-muted)]"
           >
-            {{ t("app.sidebar.noMatchingWorkspaces") }}
+            No matching workspaces
           </p>
         </div>
       </template>
 
       <div class="flex h-full min-h-0 flex-col">
         <div v-if="workspaceLoadError" class="ui-banner ui-banner--warning m-4" role="alert">
-          <span>{{ t("app.error.loadWorkspacesFailed", { error: workspaceLoadError }) }}</span>
+          <span>{{ `Failed to load workspaces: ${workspaceLoadError}` }}</span>
           <BaseButton variant="secondary" size="sm" :busy="workspaceLoadBusy" @click="refreshWorkspaces().catch(() => {})">
-            {{ t("common.retry") }}
+            Retry
           </BaseButton>
         </div>
         <div class="min-h-0 flex-1">

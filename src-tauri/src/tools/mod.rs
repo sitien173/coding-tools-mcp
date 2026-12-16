@@ -19,7 +19,7 @@ mod tool_output;
 pub mod workspace;
 
 pub use context::{SharedToolContext, ToolContext};
-/// 唯一工具执行入口；MCP 必须调用此函数，不得分叉实现。
+/// Single tool execution entry point; MCP must call this function without diverging.
 pub use dispatch::call_tool;
 pub use policy::PolicySettings;
 pub use registry::{exposed_tool_names, is_allowed_tool, list_tools_for_profile};

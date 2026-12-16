@@ -116,7 +116,9 @@ pub async fn ensure_started() -> AppResult<GlobalGatewayStatusDto> {
     let settings = AppSettings::load_or_default();
     let config = settings.global_gateway.clone();
     if !config.enabled {
-        return Err(AppError::Message("全局 MCP 公网入口尚未启用。".into()));
+        return Err(AppError::Message(
+            "Global MCP public endpoint is not enabled.".into(),
+        ));
     }
 
     let mut guard = RUNTIME.lock().await;
@@ -183,11 +185,11 @@ pub async fn force_restart_cloudflare_tunnel() -> AppResult<GlobalGatewayStatusD
 
     let (public_url, tunnel) = start_tunnel(&config, &settings).await?;
     if public_url.trim().is_empty() {
-        let error = "Cloudflare Quick Tunnel 启动后没有返回公网 URL。";
+        let error = "Cloudflare Quick Tunnel started without returning a public URL.";
         if let Some(tunnel) = tunnel {
             if let Err(cleanup_error) = stop_tunnel_child(tunnel, true).await {
                 return Err(AppError::Message(format!(
-                    "{error} 停止新 Tunnel 也失败：{cleanup_error}"
+                    "{error} Stopping the new tunnel also failed: {cleanup_error}"
                 )));
             }
         }
@@ -204,7 +206,7 @@ pub async fn force_restart_cloudflare_tunnel() -> AppResult<GlobalGatewayStatusD
         if let Some(tunnel) = tunnel {
             if let Err(cleanup_error) = stop_tunnel_child(tunnel, true).await {
                 return Err(AppError::Message(format!(
-                    "保存 Cloudflare Quick URL 失败：{error}；停止新 Tunnel 也失败：{cleanup_error}"
+                    "Failed to save Cloudflare Quick URL: {error}; stopping the new tunnel also failed: {cleanup_error}"
                 )));
             }
         }
@@ -228,16 +230,18 @@ pub async fn force_restart_cloudflare_tunnel() -> AppResult<GlobalGatewayStatusD
 
 fn validate_cloudflare_quick_restart(config: &GlobalGatewayConfig) -> AppResult<()> {
     if !config.enabled {
-        return Err(AppError::Message("请先启用全局 MCP 公网连接。".into()));
+        return Err(AppError::Message(
+            "Enable Global MCP public access first.".into(),
+        ));
     }
     if config.tunnel_type != "cloudflare" {
         return Err(AppError::Message(
-            "强制重启仅适用于 Cloudflare Tunnel。".into(),
+            "Force restart only applies to Cloudflare Tunnel.".into(),
         ));
     }
     if config.cloudflare_mode != "quick" {
         return Err(AppError::Message(
-            "强制重启目前仅支持 Cloudflare Quick Tunnel。".into(),
+            "Force restart currently only supports Cloudflare Quick Tunnel.".into(),
         ));
     }
     Ok(())
@@ -390,9 +394,9 @@ pub async fn status() -> GlobalGatewayStatusDto {
         local_url: local_mcp_url(settings.global_gateway.local_port),
         public_url: settings.global_gateway.public_url,
         detail: if settings.global_gateway.enabled {
-            "公网入口已配置，当前未运行".into()
+            "Public endpoint configured, currently stopped".into()
         } else {
-            "公网入口未启用；本地 Global MCP 可独立运行".into()
+            "Public endpoint disabled; local Global MCP can run independently".into()
         },
     }
 }
@@ -403,9 +407,12 @@ pub async fn health() -> Vec<GatewayHealthItem> {
     let client = &*HEALTH_CLIENT;
     let public_fut = async {
         if !settings.global_gateway.enabled {
-            (true, "公网入口未启用（仅本地模式）".into())
+            (true, "Public endpoint Disabled (local-only mode)".into())
         } else if status.public_url.trim().is_empty() {
-            (false, "公网 URL 未配置或尚未获取".into())
+            (
+                false,
+                "Public URL not configured or not yet assigned".into(),
+            )
         } else {
             let url = public_mcp_url(&status.public_url);
             check_url(client, &url).await
@@ -414,12 +421,12 @@ pub async fn health() -> Vec<GatewayHealthItem> {
     let (local, public) = tokio::join!(check_url(client, &status.local_url), public_fut);
     vec![
         GatewayHealthItem {
-            label: "Global MCP 本地入口".into(),
+            label: "Global MCP Local Endpoint".into(),
             ok: local.0,
             detail: local.1,
         },
         GatewayHealthItem {
-            label: "Global MCP 公网入口".into(),
+            label: "Global MCP Public Endpoint".into(),
             ok: public.0,
             detail: public.1,
         },
@@ -445,7 +452,7 @@ fn status_from_runtime(runtime: &GatewayRuntime) -> GlobalGatewayStatusDto {
         local_url: local_mcp_url(runtime.config.local_port),
         public_url: runtime.public_url.clone(),
         detail: format!(
-            "{} · 直接连接唯一 Global MCP Endpoint",
+            "{} · Direct connection to the single Global MCP Endpoint",
             runtime.config.tunnel_type
         ),
     }
@@ -487,7 +494,7 @@ async fn start_tunnel(
         "cloudflare" => {
             if config.cloudflare_mode == "named" {
                 return Err(AppError::Message(
-                    "Global MCP 当前优先支持 Cloudflare Quick；固定域名请使用 FRP 或外部反向代理。"
+                    "Global MCP currently recommends Cloudflare Quick; use FRP or an external reverse proxy for a fixed domain."
                         .into(),
                 ));
             }
@@ -518,7 +525,9 @@ async fn start_tunnel(
             let _operation_lock = frp::acquire_frpc_operation_lock("global-mcp").await?;
             let _ = frp::stop_recorded_frpc_instance("global-mcp").await?;
             if config.frp_subdomain.trim().is_empty() {
-                return Err(AppError::Message("Global MCP FRP 子域名不能为空。".into()));
+                return Err(AppError::Message(
+                    "Global MCP FRP subdomain cannot be empty.".into(),
+                ));
             }
             let handle = frp::spawn_global_frpc(config, settings).await?;
             let public_url = frp::frp_public_url(config, settings);
@@ -531,7 +540,7 @@ async fn start_tunnel(
             ))
         }
         other => Err(AppError::Message(format!(
-            "不支持的 Global MCP tunnel_type: {other}"
+            "Unsupported Global MCP tunnel_type: {other}"
         ))),
     }
 }

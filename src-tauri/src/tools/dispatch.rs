@@ -19,8 +19,8 @@ use cwd::apply_default_cwd;
 use gates::policy_tool_err;
 use ledger::{attach_harness_status, attach_recovery_guidance, attach_standalone_metadata};
 
-/// **唯一工具执行入口**。MCP `tools/call` 必须且只能调用此函数。
-/// 策略校验、分发、错误格式在此统一，传输层不得另做执行前校验。
+/// **Single tool execution entry point**. MCP `tools/call` must call only this function.
+/// Policy validation, dispatch, and error formatting are unified here; transport layers must not duplicate pre-checks.
 pub fn call_tool(ctx: &ToolContext, name: &str, args: &Value) -> Value {
     let effective_args = apply_default_cwd(ctx, name, args);
     if let Some(output) = policy_stage(ctx, name, &effective_args) {
@@ -131,7 +131,7 @@ fn enrich_execution_output(
     if standalone_operation(name) && output.get("ok") == Some(&Value::Bool(true)) {
         attach_standalone_metadata(
             output,
-            "当前操作已在 standalone 模式完成；如需继续，直接调用下一个开发工具。",
+            "Operation completed in standalone mode; call the next development tool to continue.",
         );
     }
     if let (Some(id), Some(object)) = (operation_id, output.as_object_mut()) {

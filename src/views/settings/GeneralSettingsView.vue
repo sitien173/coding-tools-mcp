@@ -8,7 +8,6 @@ import SelectField from "../../components/ui/SelectField.vue";
 import TextField from "../../components/ui/TextField.vue";
 import ToggleSwitch from "../../components/ui/ToggleSwitch.vue";
 import SaveBar from "../../components/ui/SaveBar.vue";
-import SegmentedControl from "../../components/ui/SegmentedControl.vue";
 import PalettePicker from "../../components/settings/PalettePicker.vue";
 import GeneralContextCard from "../../components/settings/GeneralContextCard.vue";
 import GeneralPermissionsCard from "../../components/settings/GeneralPermissionsCard.vue";
@@ -31,7 +30,6 @@ import { getWebviewMemorySample } from "$lib/api/ui-memory";
 import { enterCompactMode } from "$lib/api/window-chrome";
 import { APP_VERSION, RELEASES_LATEST_URL, REPO_URL } from "$lib/app-meta";
 import { isMacPlatform } from "$lib/platform";
-import { locale, setLocale, t, type Locale } from "$lib/i18n";
 import { showToast } from "$lib/stores/toast";
 import { reloadUiOnly } from "$lib/ui-memory-guard";
 import { isValidProxyUrl } from "$lib/validators";
@@ -45,15 +43,10 @@ const props = withDefaults(
 );
 
 const AUTH_OPTIONS = computed(() => [
-  { value: "oauth", label: t("settings.connection.authOauth") },
+  { value: "oauth", label: "OAuth (Recommended)" },
   { value: "bearer", label: "Bearer Token" },
-  { value: "noauth", label: t("settings.connection.authNoauth") },
+  { value: "noauth", label: "No Auth (trusted local environment only)" },
 ]);
-
-const LOCALE_OPTIONS: Array<{ value: Locale; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "zh-CN", label: "简体中文" },
-];
 
 function cloneRuntimeSettings(source: GlobalRuntimeSettingsDto): GlobalRuntimeSettingsDto {
   return {
@@ -211,7 +204,7 @@ async function compactUi() {
   try {
     await enterCompactMode();
   } catch (error) {
-    showToast(String(error), { title: t("app.toast.compactFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to enter compact mode", kind: "error" });
   }
 }
 
@@ -223,7 +216,7 @@ async function scanSources() {
       customSkillPaths: runtime.customSkillPaths,
     });
   } catch (error) {
-    showToast(String(error), { title: t("settings.general.scanContextFailed"), kind: "warning" });
+    showToast(String(error), { title: "Failed to scan local Skills & Agents", kind: "warning" });
   } finally {
     scanning.value = false;
   }
@@ -236,11 +229,11 @@ async function saveProxy() {
   proxyError.value = "";
   try {
     if (proxy.mode === "manual" && !isValidProxyUrl(proxy.url)) {
-      throw new Error(t("settings.general.proxyInvalidUrl"));
+      throw new Error("Proxy URL must start with http://, https://, or socks5://.");
     }
     await setProxy({ ...proxy });
     proxyBaseline.value = { ...proxy };
-    showToast(t("settings.general.proxySaved"), { kind: "success" });
+    showToast("Proxy settings saved", { kind: "success" });
     return true;
   } catch (e) {
     proxyError.value = String(e);
@@ -272,7 +265,7 @@ async function saveRuntime() {
     if (customPathsChanged) {
       void scanSources();
     }
-    showToast(t("settings.general.runtimeSaved"), { kind: "success" });
+    showToast("Settings saved and applied automatically (hot-reloaded for running MCP).", { kind: "success" });
     return true;
   } catch (e) {
     runtimeError.value = String(e);
@@ -288,9 +281,7 @@ function saveActiveSection() {
 
 useUnsavedChanges(
   () =>
-    t("settings.general.unsavedLabel", {
-      section: SETTINGS_NAV.find((item) => item.value === props.section)?.label ?? t("settings.general.unsavedFallback"),
-    }),
+    `App Settings · ${SETTINGS_NAV.find((item) => item.value === props.section)?.label ?? "General"}`,
   activeUnsavedDirty,
   saveActiveSection,
 );
@@ -299,7 +290,7 @@ async function openRepository() {
   try {
     await openUrl(REPO_URL);
   } catch (error) {
-    showToast(String(error), { title: t("settings.general.openRepoFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to open repository page", kind: "error" });
   }
 }
 
@@ -308,18 +299,18 @@ async function checkUpdate() {
   try {
     const result = await checkAppUpdate();
     if (!result.updateAvailable) {
-      showToast(t("settings.general.upToDate", { version: result.currentVersion }), { kind: "success" });
+      showToast(`Already on the latest version v${result.currentVersion}`, { kind: "success" });
       return;
     }
-    const openRelease = await ask(t("settings.general.updateFoundPrompt", { tag: result.latestTag }), {
-      title: t("settings.general.updateFoundTitle"),
+    const openRelease = await ask(`New version ${result.latestTag} is available. Open Releases?`, {
+      title: "Update Available",
       kind: "info",
-      okLabel: t("settings.general.updateFoundOk"),
-      cancelLabel: t("settings.general.updateFoundCancel"),
+      okLabel: "Open Downloads",
+      cancelLabel: "Later",
     });
     if (openRelease) await openUrl(result.releaseUrl || RELEASES_LATEST_URL);
   } catch (error) {
-    showToast(String(error), { title: t("settings.general.checkUpdateFailed"), kind: "error" });
+    showToast(String(error), { title: "Failed to check for updates", kind: "error" });
   } finally {
     checkingUpdate.value = false;
   }
@@ -329,12 +320,8 @@ async function refreshMemory() {
   try {
     const sample = await getWebviewMemorySample();
     memoryHint.value = sample.supported
-      ? t("settings.general.memorySample", {
-          webviewMb: Math.round(sample.webviewMb),
-          count: sample.webviewProcessCount,
-          mainMb: Math.round(sample.mainMb),
-        })
-      : t("settings.general.memoryUnsupported");
+      ? `UI ~${Math.round(sample.webviewMb)} MB (${sample.webviewProcessCount} WebViews), main process ~${Math.round(sample.mainMb)} MB.`
+      : "UI memory sampling is not supported on this platform.";
   } catch (error) {
     console.warn("[GeneralSettingsView] failed to sample webview memory:", error);
     memoryHint.value = null;
@@ -342,11 +329,11 @@ async function refreshMemory() {
 }
 
 async function releaseUi() {
-  const confirmed = await ask(t("settings.general.releaseUiMessage"), {
-    title: t("settings.general.releaseUiTitle"),
+  const confirmed = await ask("This will rebuild the WebView to free UI memory. MCP and tunnel services will keep running.", {
+    title: "Free UI Memory",
     kind: "info",
-    okLabel: t("settings.general.releaseUiOk"),
-    cancelLabel: t("common.cancel"),
+    okLabel: "Free Now",
+    cancelLabel: "Cancel",
   });
   if (!confirmed) return;
   releasingUi.value = true;
@@ -364,10 +351,10 @@ onMounted(() => {
 
 <template>
   <div class="ui-stack">
-    <p v-if="loading" role="status" class="ui-muted">{{ t("settings.general.loading") }}</p>
+    <p v-if="loading" role="status" class="ui-muted">Loading settings…</p>
     <div v-else-if="loadError" class="ui-banner ui-banner--danger" role="alert">
-      <span>{{ t("settings.general.loadError", { error: loadError }) }}</span>
-      <BaseButton variant="secondary" @click="ensureSectionLoaded(true)">{{ t("common.retry") }}</BaseButton>
+      <span>{{ `Failed to load settings: ${loadError}` }}</span>
+      <BaseButton variant="secondary" @click="ensureSectionLoaded(true)">Retry</BaseButton>
     </div>
 
     <fieldset v-else :disabled="runtimeSaving || proxySaving" class="ui-stack">
@@ -376,64 +363,52 @@ onMounted(() => {
         <GlassCard>
           <div class="ui-section-heading">
             <div>
-              <h2>{{ t("settings.general.appearanceTitle") }}</h2>
-              <p>{{ t("settings.general.appearanceDesc") }}</p>
+              <h2>{{ 'Appearance & Theme' }}</h2>
+              <p>Brand accent colors stay independent of status colors across light and dark themes.</p>
             </div>
           </div>
           <PalettePicker />
-          <div class="ui-inset mt-4 flex items-center justify-between gap-4 p-4">
-            <div>
-              <strong class="block text-sm font-medium text-[var(--ui-text)]">{{ t("settings.general.language") }}</strong>
-              <span class="mt-0.5 block text-xs text-[var(--ui-text-muted)]">{{ t("settings.general.languageHint") }}</span>
-            </div>
-            <SegmentedControl
-              :model-value="locale"
-              :items="LOCALE_OPTIONS"
-              :aria-label="t('settings.general.language')"
-              @update:model-value="setLocale($event as Locale)"
-            />
-          </div>
         </GlassCard>
 
         <GlassCard>
           <div class="ui-section-heading">
             <div>
-              <h2>{{ t("settings.general.startupTitle") }}</h2>
-              <p>{{ t("settings.general.startupDesc") }}</p>
+              <h2>Startup Behavior</h2>
+              <p>Configure launch at login, lightweight startup mode, and recovery for the shared MCP service.</p>
             </div>
           </div>
           <div class="ui-stack">
             <ToggleSwitch
               v-model="runtime.launchAtLogin"
-              :label="t('settings.general.launchAtLogin')"
+              label="Launch at login"
               :description="
                 canCompact
-                  ? t('settings.general.launchAtLoginMacDesc')
-                  : t('settings.general.launchAtLoginOtherDesc')
+                  ? 'Automatically launch the app on macOS login via a user LaunchAgent (no admin privileges required).'
+                  : 'Automatically launch the app when you sign in (applies to the current user only).'
               "
             />
             <div class="ui-inset space-y-2 p-3.5">
               <ToggleSwitch
                 v-model="runtime.launchInLightweightMode"
                 :disabled="!runtime.launchAtLogin"
-                :label="t('settings.general.launchLightweight')"
+                label="Start in lightweight mode at login"
                 :description="
                   canCompact
-                    ? t('settings.general.launchLightweightMacDesc')
-                    : t('settings.general.launchLightweightOtherDesc')
+                    ? 'Applies only to login autostart: starts in the menu bar without creating the main WebView to save memory; restore the main window anytime from the menu bar.'
+                    : 'Applies only to login autostart: starts silently in the system tray without opening the main window; click the tray icon to open the UI.'
                 "
               />
               <p
                 v-if="runtime.launchAtLogin && runtime.launchInLightweightMode && !runtime.restoreRuntimeStateOnLaunch"
                 class="text-xs leading-5 text-amber-700 dark:text-amber-300"
               >
-                {{ t("settings.general.launchLightweightTip") }}
+                Tip: To keep the MCP service ready after lightweight startup, enable "Restore MCP service on launch" below.
               </p>
             </div>
             <ToggleSwitch
               v-model="runtime.restoreRuntimeStateOnLaunch"
-              :label="t('settings.general.restoreOnLaunch')"
-              :description="t('settings.general.restoreOnLaunchDesc')"
+              label="Restore MCP service on launch"
+              description="Applies on next launch (including lightweight startup); all workspaces share a single MCP service."
             />
           </div>
           <SaveBar :dirty="runtimeDirty" :busy="runtimeSaving" :error="runtimeError" @save="saveRuntime" />
@@ -444,27 +419,27 @@ onMounted(() => {
       <GlassCard v-else-if="section === 'connection'" id="settings-auth-scope">
         <div class="ui-section-heading">
           <div>
-            <h2>{{ t("settings.connection.title") }}</h2>
-            <p>{{ t("settings.connection.desc") }}</p>
+            <h2>{{ 'Service Name, Auth & Access Scope' }}</h2>
+            <p>Applies to connections across all workspaces; changes hot-reload on save without restarting MCP.</p>
           </div>
         </div>
         <div class="ui-stack">
           <TextField
             v-model="runtime.mcpServerName"
-            :label="t('settings.connection.serverName')"
-            :placeholder="t('settings.connection.serverNamePlaceholder')"
-            :hint="t('settings.connection.serverNameHint')"
+            label="MCP Service Name"
+            placeholder="Coding Tools MCP (leave blank for default)"
+            hint="Shown in clients like Gemini to distinguish devices, e.g. Coding Tools MCP · Mac mini; takes effect immediately for new connections."
           />
-          <SelectField v-model="runtime.authType" :label="t('settings.connection.authMode')" :options="AUTH_OPTIONS" />
+          <SelectField v-model="runtime.authType" label="Authentication Mode" :options="AUTH_OPTIONS" />
           <ToggleSwitch
             v-model="runtime.allowLocalNoauth"
-            :label="t('settings.connection.allowLocalNoauth')"
-            :description="t('settings.connection.allowLocalNoauthDesc')"
+            label="Allow local Agents without auth (Recommended)"
+            description="Allows local 127.0.0.1 non-browser Agents to connect without OAuth; public tunnels still require auth."
           />
           <ToggleSwitch
             v-model="runtime.allowLanAccess"
-            :label="t('settings.connection.allowLanAccess')"
-            :description="t('settings.connection.allowLanAccessDesc')"
+            label="Allow LAN clients to connect directly to /mcp"
+            description="Enable only if other machines on your network should connect to this /mcp endpoint."
           />
           <p v-if="runtime.migrationNotice" class="ui-banner ui-banner--warning">{{ runtime.migrationNotice }}</p>
           <SaveBar :dirty="runtimeDirty" :busy="runtimeSaving" :error="runtimeError" @save="saveRuntime" />
@@ -514,31 +489,31 @@ onMounted(() => {
           <div class="ui-section-heading">
             <div>
               <h2>Coding Tools MCP</h2>
-              <p>{{ t("settings.about.tagline", { version: APP_VERSION }) }}</p>
+              <p>{{ `Local AI Dev Workbench · v${APP_VERSION}` }}</p>
             </div>
             <img :src="appIcon" alt="" class="size-11 rounded-xl" />
           </div>
-          <p class="ui-secondary text-sm leading-6">{{ t("settings.about.summary") }}</p>
+          <p class="ui-secondary text-sm leading-6">Orchestrate multi-workspace context and AI change snapshot diffs.</p>
           <div class="ui-actions mt-5">
-            <BaseButton variant="secondary" :busy="checkingUpdate" @click="checkUpdate">{{ t("settings.about.checkUpdate") }}</BaseButton>
-            <BaseButton variant="ghost" @click="openRepository">{{ t("settings.about.repoAndHelp") }}</BaseButton>
+            <BaseButton variant="secondary" :busy="checkingUpdate" @click="checkUpdate">Check for Updates</BaseButton>
+            <BaseButton variant="ghost" @click="openRepository">{{ 'Repository & Help' }}</BaseButton>
           </div>
         </GlassCard>
 
         <GlassCard>
           <div class="ui-section-heading">
             <div>
-              <h2>{{ t("settings.about.memoryTitle") }}</h2>
-              <p>{{ t("settings.about.memoryDesc") }}</p>
+              <h2>{{ 'UI Memory & Background Residency' }}</h2>
+              <p>Reclaiming WebView renderer memory will not interrupt running MCP services or tunnels.</p>
             </div>
           </div>
           <div class="ui-inset p-3.5 text-xs text-[var(--ui-text-secondary)]">
-            {{ memoryHint || t("settings.about.memoryUnavailable") }}
+            {{ memoryHint || 'Memory info is currently unavailable.' }}
           </div>
           <div class="ui-actions mt-4">
-            <BaseButton variant="secondary" size="sm" @click="refreshMemory">{{ t("settings.about.refreshMemory") }}</BaseButton>
-            <BaseButton variant="ghost" size="sm" :busy="releasingUi" @click="releaseUi">{{ t("settings.about.releaseUi") }}</BaseButton>
-            <BaseButton v-if="canCompact" variant="secondary" size="sm" @click="compactUi">{{ t("settings.about.compactUi") }}</BaseButton>
+            <BaseButton variant="secondary" size="sm" @click="refreshMemory">Refresh Sample</BaseButton>
+            <BaseButton variant="ghost" size="sm" :busy="releasingUi" @click="releaseUi">Free UI Memory</BaseButton>
+            <BaseButton v-if="canCompact" variant="secondary" size="sm" @click="compactUi">Compact Mode (Close UI)</BaseButton>
           </div>
         </GlassCard>
       </div>

@@ -169,14 +169,14 @@ impl ToolAuditStore {
                 Ok(file) => file,
                 Err(_) => {
                     self.last_write_error =
-                        Some("部分审计记录无法读取；请检查应用日志目录权限。".into());
+                        Some("Some audit records could not be read; check application log directory permissions.".into());
                     continue;
                 }
             };
             for line in BufReader::new(file).lines() {
                 let Ok(line) = line else {
                     self.last_write_error =
-                        Some("部分审计记录无法读取；请检查应用日志目录权限。".into());
+                        Some("Some audit records could not be read; check application log directory permissions.".into());
                     continue;
                 };
                 if !raw_line_may_match(
@@ -189,8 +189,10 @@ impl ToolAuditStore {
                     continue;
                 }
                 let Ok(record) = serde_json::from_str::<ToolAuditRecord>(&line) else {
-                    self.last_write_error =
-                        Some("发现无法解析的审计记录；其他可读记录仍可查看。".into());
+                    self.last_write_error = Some(
+                        "Found unparseable audit records; other readable records remain available."
+                            .into(),
+                    );
                     continue;
                 };
 
@@ -307,7 +309,7 @@ impl ToolAuditStore {
         }
         if self.prune_expired(now_ms, retention_days).is_err() {
             self.last_write_error =
-                Some("自动清理过期审计记录失败；请检查应用日志目录权限和磁盘空间。".into());
+                Some("Automatic cleanup of expired audit records failed; check log directory permissions and disk space.".into());
         }
     }
 

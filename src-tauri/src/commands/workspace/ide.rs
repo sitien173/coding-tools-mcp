@@ -152,7 +152,7 @@ fn detect_installed_ides_blocking() -> Vec<DetectedIde> {
 pub async fn detect_installed_ides() -> AppResult<Vec<DetectedIde>> {
     tauri::async_runtime::spawn_blocking(detect_installed_ides_blocking)
         .await
-        .map_err(|err| AppError::Message(format!("检测 IDE 失败: {err}")))
+        .map_err(|err| AppError::Message(format!("Failed to detect IDEs: {err}")))
 }
 
 #[tauri::command]
@@ -165,12 +165,12 @@ pub async fn open_workspace_in_ide(
     let ide = IDE_DEFINITIONS
         .iter()
         .find(|ide| ide.id == ide_id)
-        .ok_or_else(|| AppError::Message(format!("不支持的 IDE: {ide_id}")))?;
+        .ok_or_else(|| AppError::Message(format!("Unsupported IDE: {ide_id}")))?;
 
     tauri::async_runtime::spawn_blocking(move || {
         if !root.is_dir() {
             return Err(AppError::Message(format!(
-                "工作区目录不存在: {}",
+                "Workspace directory does not exist: {}",
                 root.display()
             )));
         }
@@ -183,7 +183,7 @@ pub async fn open_workspace_in_ide(
                 .spawn()
                 .map(|_| ())
                 .map_err(|err| {
-                    AppError::Message(format!("无法使用 {} 打开工作区: {err}", ide.name))
+                    AppError::Message(format!("Failed to open workspace with {}: {err}", ide.name))
                 });
         }
 
@@ -192,15 +192,17 @@ pub async fn open_workspace_in_ide(
         let cli_path = cli_path.or_else(|| resolve_cli_via_login_shell(ide.cli));
 
         let Some(executable) = cli_path else {
-            return Err(AppError::Message(format!("未检测到 {}", ide.name)));
+            return Err(AppError::Message(format!("{} was not detected", ide.name)));
         };
 
         background_command(&executable)
             .arg(&root)
             .spawn()
             .map(|_| ())
-            .map_err(|err| AppError::Message(format!("无法使用 {} 打开工作区: {err}", ide.name)))
+            .map_err(|err| {
+                AppError::Message(format!("Failed to open workspace with {}: {err}", ide.name))
+            })
     })
     .await
-    .map_err(|err| AppError::Message(format!("打开 IDE 任务失败: {err}")))?
+    .map_err(|err| AppError::Message(format!("Failed to launch IDE: {err}")))?
 }

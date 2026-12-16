@@ -8,8 +8,8 @@ use crate::util::hash::sha256_hex;
 
 use super::model::{CheckpointRecord, InitialInputRecord};
 
-const CHECKPOINT_HEADING: &str = "## 本轮检查点";
-const INITIAL_INPUT_HEADING: &str = "## 首次用户输入";
+const CHECKPOINT_HEADING: &str = "## Turn Checkpoint";
+const INITIAL_INPUT_HEADING: &str = "## Initial User Input";
 
 pub fn metadata(content: &str, label: &str) -> Option<String> {
     let prefix = format!("**{label}:**");
@@ -26,12 +26,12 @@ pub fn document_title(content: &str, number: u64) -> String {
     content
         .lines()
         .find_map(|line| line.trim().strip_prefix("# "))
-        .and_then(|line| line.split_once('：').map(|(_, title)| title.trim()))
+        .and_then(|line| line.split_once(':').map(|(_, title)| title.trim()))
         .filter(|title| !title.is_empty())
-        .unwrap_or("开发会话")
+        .unwrap_or("Dev Session")
         .to_string()
-        .replace(&format!("会话 {number}"), "")
-        .trim_matches(['：', ':', ' '])
+        .replace(&format!("Session {number}"), "")
+        .trim_matches([':', ' '])
         .to_string()
 }
 
@@ -43,12 +43,12 @@ pub fn render_document(
     initial_input: Option<&InitialInputRecord>,
 ) -> String {
     let title = if title.trim().is_empty() {
-        "开发会话"
+        "Dev Session"
     } else {
         title.trim()
     };
     let mut output = format!(
-        "# 会话 {number}：{title}\n\n\
+        "# Session {number}: {title}\n\n\
 **Session key:** {session_key}\n\
 **Created:** {created_at}\n\
 **Updated:** {created_at}\n\
@@ -58,7 +58,7 @@ pub fn render_document(
     if let Some(input) = initial_input {
         push_json_block(&mut output, "initial-input revision-1", input);
     } else {
-        output.push_str("未提供首次用户输入；服务端无法读取未作为工具参数传入的聊天内容。\n\n");
+        output.push_str("No initial user input provided; the server cannot read chat content that was not passed via tool arguments.\n\n");
     }
     output.push_str(CHECKPOINT_HEADING);
     output.push_str("\n\n");

@@ -17,15 +17,15 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
                     .unwrap_or_default();
             let all = WorkspaceRegistry::default().list()?;
             if all.is_empty() {
-                println!("当前尚未注册任何工作区。可使用 `coding-tools-mcp workspace add <目录>` 或 `workspace auto-root add <父目录>` 添加。");
+                println!("No workspaces registered yet. Use `coding-tools-mcp workspace add <dir>` or `workspace auto-root add <parent-dir>`.");
                 return Ok(());
             }
-            println!("共 {} 个可用工作区：", all.len());
+            println!("Found {} available workspace(s):", all.len());
             for item in all {
                 let source = if persisted_ids.contains(&item.id) {
-                    "已注册"
+                    "registered"
                 } else {
-                    "自动发现"
+                    "auto-discovered"
                 };
                 println!(
                     "  - {}  [{}]  {}  ({})",
@@ -36,7 +36,7 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
         }
         "add" => {
             let Some(path) = args.get(1) else {
-                return Err("用法: coding-tools-mcp workspace add <目录> [--name <名称>]".into());
+                return Err("Usage: coding-tools-mcp workspace add <dir> [--name <name>]".into());
             };
             let mut custom_name: Option<&str> = None;
             let mut idx = 2;
@@ -45,11 +45,11 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
                     "--name" | "-n" => {
                         let val = args
                             .get(idx + 1)
-                            .ok_or_else(|| "`--name` 需要提供工作区显示名称".to_string())?;
+                            .ok_or_else(|| "`--name` requires a workspace display name".to_string())?;
                         custom_name = Some(val.as_str());
                         idx += 2;
                     }
-                    other => return Err(format!("`workspace add` 不支持参数 `{other}`")),
+                    other => return Err(format!("`workspace add` does not support argument `{other}`")),
                 }
             }
             let (profile, created) =
@@ -60,12 +60,12 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
             .await;
             if created {
                 println!(
-                    "已添加工作区 `{}` (ID: {}) -> {}",
+                    "Added workspace `{}` (ID: {}) -> {}",
                     profile.name, profile.id, profile.path
                 );
             } else {
                 println!(
-                    "工作区已存在 `{}` (ID: {}) -> {}",
+                    "Workspace already exists `{}` (ID: {}) -> {}",
                     profile.name, profile.id, profile.path
                 );
             }
@@ -73,20 +73,20 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
         }
         "remove" | "rm" | "delete" => {
             let Some(target) = args.get(1) else {
-                return Err("用法: coding-tools-mcp workspace remove <ID|名称|目录路径>".into());
+                return Err("Usage: coding-tools-mcp workspace remove <id|name|dir-path>".into());
             };
             let removed = remove_workspace_by_target(target).map_err(|e| e.to_string())?;
             let _ = try_send_daemon(&LocalDaemonRequest::Reload {
                 tunnel_changed: false,
             })
             .await;
-            println!("已移除工作区 `{}` (ID: {})", removed.name, removed.id);
+            println!("Removed workspace `{}` (ID: {})", removed.name, removed.id);
             Ok(())
         }
         "scan" => {
             let report = sync_auto_discovered_workspaces().map_err(|e| e.to_string())?;
             println!(
-                "扫描完成：新增持久化 {} 个工作区，当前共 {} 个工作区。",
+                "Scan complete: persisted {} new workspace(s), {} total.",
                 report.added.len(),
                 report.total_workspaces
             );
@@ -97,7 +97,7 @@ pub async fn cmd_workspace(args: &[String]) -> Result<(), String> {
         }
         "auto-root" | "roots" => cmd_auto_root(&args[1..]).await,
         other => Err(format!(
-            "未知 `workspace` 子命令 `{other}`（支持: list, add, remove, scan, auto-root）"
+            "Unknown `workspace` subcommand `{other}` (supported: list, add, remove, scan, auto-root)"
         )),
     }
 }
@@ -109,9 +109,9 @@ async fn cmd_auto_root(args: &[String]) -> Result<(), String> {
             let roots = DataStore::read_file(|d| Ok(d.workspace_auto_roots.clone()))
                 .map_err(|e| e.to_string())?;
             if roots.is_empty() {
-                println!("当前未配置自动发现父目录。可使用 `coding-tools-mcp workspace auto-root add ~/code` 添加。");
+                println!("No auto-discovery roots configured. Use `coding-tools-mcp workspace auto-root add ~/code`.");
             } else {
-                println!("已配置 {} 个自动发现父目录：", roots.len());
+                println!("Configured {} auto-discovery root(s):", roots.len());
                 for root in roots {
                     println!("  - {root}");
                 }
@@ -120,7 +120,7 @@ async fn cmd_auto_root(args: &[String]) -> Result<(), String> {
         }
         "add" => {
             let Some(dir) = args.get(1) else {
-                return Err("用法: coding-tools-mcp workspace auto-root add <父目录>".into());
+                return Err("Usage: coding-tools-mcp workspace auto-root add <parent-dir>".into());
             };
             let (canon, report) = add_auto_root(dir).map_err(|e| e.to_string())?;
             let _ = try_send_daemon(&LocalDaemonRequest::Reload {
@@ -128,7 +128,7 @@ async fn cmd_auto_root(args: &[String]) -> Result<(), String> {
             })
             .await;
             println!(
-                "已注册自动发现父目录 `{canon}`（本次同步新增 {} 个 .git 仓库，总计 {} 个工作区）",
+                "Registered auto-discovery root `{canon}` (added {} .git repo(s), {} total workspace(s))",
                 report.added.len(),
                 report.total_workspaces
             );
@@ -136,18 +136,20 @@ async fn cmd_auto_root(args: &[String]) -> Result<(), String> {
         }
         "remove" | "rm" => {
             let Some(dir) = args.get(1) else {
-                return Err("用法: coding-tools-mcp workspace auto-root remove <父目录>".into());
+                return Err(
+                    "Usage: coding-tools-mcp workspace auto-root remove <parent-dir>".into(),
+                );
             };
             let removed = remove_auto_root(dir).map_err(|e| e.to_string())?;
             if removed {
-                println!("已移除自动发现父目录 `{dir}`");
+                println!("Removed auto-discovery root `{dir}`");
             } else {
-                println!("未找到匹配的自动发现父目录 `{dir}`");
+                println!("No matching auto-discovery root found: `{dir}`");
             }
             Ok(())
         }
         other => Err(format!(
-            "未知 `workspace auto-root` 动作 `{other}`（支持: list, add, remove）"
+            "Unknown `workspace auto-root` action `{other}` (supported: list, add, remove)"
         )),
     }
 }

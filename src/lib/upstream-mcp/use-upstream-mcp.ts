@@ -26,7 +26,6 @@ import {
   type UpstreamServerOverviewDto,
 } from "$lib/api/upstream-mcp";
 import { showToast } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 import {
   buildSavePayloadFromDraft,
   buildUpstreamDraftFromConfig,
@@ -206,17 +205,17 @@ export function useUpstreamMcp() {
 
   async function restoreBackup(record: HarnessTakeoverBackupRecord) {
     const confirmed = await ask(
-      t("upstream.takeover.restoreConfirm", { source: record.sourceLabel, path: record.displayPath }),
-      { title: t("upstream.takeover.restoreTitle"), kind: "warning" },
+      `Restore ${record.sourceLabel} (${record.displayPath}) to its original configuration file before takeover? This will overwrite current changes in that file.`,
+      { title: "Restore Original Client Config", kind: "warning" },
     );
     if (!confirmed) return;
     restoringBackupId.value = record.id;
     try {
       await restoreUpstreamMcpTakeoverBackup(record.id);
       takeoverBackups.value = await listUpstreamMcpTakeoverBackups();
-      showToast(t("upstream.takeover.restoreSuccess", { source: record.sourceLabel }), { kind: "success" });
+      showToast(`Restored ${record.sourceLabel} configuration to pre-takeover version`, { kind: "success" });
     } catch (error) {
-      showToast(t("upstream.takeover.restoreFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Restore failed: ${String(error)}`, { kind: "error" });
     } finally {
       restoringBackupId.value = null;
     }
@@ -237,9 +236,9 @@ export function useUpstreamMcp() {
         alwaysExposeProxyTools,
         options,
       );
-      showToast(t("upstream.toast.globalSaved"), { kind: "success" });
+      showToast("Updated MCP Hub global settings", { kind: "success" });
     } catch (error) {
-      showToast(t("upstream.toast.updateFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Update failed: ${String(error)}`, { kind: "error" });
     } finally {
       globalBusy.value = false;
     }
@@ -267,8 +266,8 @@ export function useUpstreamMcp() {
       editorOpen.value = false;
       showToast(
         isNew
-          ? t("upstream.toast.added", { name: server.name })
-          : t("upstream.toast.saved", { name: server.name }),
+          ? `Added upstream MCP "${server.name}". Click "Test & Sync" to fetch its tool list.`
+          : `Saved upstream MCP "${server.name}"`,
         { kind: "success" },
       );
     } catch (error) {
@@ -284,12 +283,12 @@ export function useUpstreamMcp() {
       overview.value = await setUpstreamMcpServerEnabled(item.config.id, enabled);
       showToast(
         enabled
-          ? t("upstream.toast.enabled", { name: item.config.name })
-          : t("upstream.toast.disabled", { name: item.config.name }),
+          ? `Enabled "${item.config.name}"`
+          : `Disabled "${item.config.name}"`,
         { kind: "success" },
       );
     } catch (error) {
-      showToast(t("upstream.toast.toggleFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Toggle failed: ${String(error)}`, { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -302,12 +301,12 @@ export function useUpstreamMcp() {
       overview.value = await setUpstreamMcpServerMode(item.config.id, mode);
       showToast(
         mode === "proxy"
-          ? t("upstream.toast.modeProxy", { name: item.config.name })
-          : t("upstream.toast.modeDirect", { name: item.config.name }),
+          ? `"${item.config.name}" switched to Proxy mode (dedicated facade exposed and change notification sent)`
+          : `"${item.config.name}" switched to Direct mode (tools/list_changed notification sent)`,
         { kind: "success" },
       );
     } catch (error) {
-      showToast(t("upstream.toast.modeSwitchFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Failed to switch exposure mode: ${String(error)}`, { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -320,24 +319,17 @@ export function useUpstreamMcp() {
       overview.value = await getUpstreamMcpOverview();
       if (res.ok) {
         showToast(
-          t("upstream.toast.syncOk", {
-            name: item.config.name,
-            count: res.toolCount,
-            latency: res.latencyMs,
-          }),
+          `"${item.config.name}" connected · ${res.toolCount} tools (${res.latencyMs} ms)`,
           { kind: "success" },
         );
       } else {
         showToast(
-          t("upstream.toast.syncError", {
-            name: item.config.name,
-            error: res.error ?? t("upstream.toast.unknownError"),
-          }),
+          `"${item.config.name}" connection failed: ${res.error ?? "Unknown error"}`,
           { kind: "error" },
         );
       }
     } catch (error) {
-      showToast(t("upstream.toast.testFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Test failed: ${String(error)}`, { kind: "error" });
     } finally {
       testingServerId.value = null;
     }
@@ -351,14 +343,14 @@ export function useUpstreamMcp() {
       const okCount = results.filter((r) => r.ok).length;
       const failCount = results.length - okCount;
       if (results.length === 0) {
-        showToast(t("upstream.toast.syncAllEmpty"), { kind: "info" });
+        showToast("No enabled upstream MCP servers to sync", { kind: "info" });
       } else if (failCount === 0) {
-        showToast(t("upstream.toast.syncAllOk", { count: okCount }), { kind: "success" });
+        showToast(`Synced all ${okCount} enabled upstream MCP servers`, { kind: "success" });
       } else {
-        showToast(t("upstream.toast.syncAllPartial", { ok: okCount, fail: failCount }), { kind: "warning" });
+        showToast(`Sync completed: ${okCount} succeeded, ${failCount} failed`, { kind: "warning" });
       }
     } catch (error) {
-      showToast(t("upstream.toast.syncAllFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Batch sync failed: ${String(error)}`, { kind: "error" });
     } finally {
       syncingAll.value = false;
     }
@@ -366,8 +358,8 @@ export function useUpstreamMcp() {
 
   async function removeServer(item: UpstreamServerOverviewDto) {
     const confirmed = await ask(
-      t("upstream.toast.removeConfirm", { name: item.config.name, alias: item.config.alias }),
-      { title: t("upstream.toast.removeTitle"), kind: "warning" },
+      `Remove upstream MCP "${item.config.name} (${item.config.alias})"? Associated encrypted credentials and tool cache will also be cleared.`,
+      { title: "Remove Upstream MCP", kind: "warning" },
     );
     if (!confirmed) return;
     busyServerId.value = item.config.id;
@@ -376,9 +368,9 @@ export function useUpstreamMcp() {
       if (toolsModalServerId.value === item.config.id) {
         toolsModalServerId.value = null;
       }
-      showToast(t("upstream.toast.removed", { name: item.config.name }), { kind: "success" });
+      showToast(`Removed "${item.config.name}"`, { kind: "success" });
     } catch (error) {
-      showToast(t("upstream.toast.removeFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Remove failed: ${String(error)}`, { kind: "error" });
     } finally {
       busyServerId.value = null;
     }
@@ -400,10 +392,10 @@ export function useUpstreamMcp() {
         disabledTools,
         pinnedDirectTools,
       );
-      showToast(t("upstream.toast.toolsSaved"), { kind: "success" });
+      showToast("Saved tool filter and pinned direct-exposure settings", { kind: "success" });
       toolsModalServerId.value = null;
     } catch (error) {
-      showToast(t("upstream.toast.saveFailed", { error: String(error) }), { kind: "error" });
+      showToast(`Save failed: ${String(error)}`, { kind: "error" });
     } finally {
       toolsSaving.value = false;
     }
@@ -436,7 +428,7 @@ export function useUpstreamMcp() {
 
   async function runParseJson() {
     if (!importJsonText.value.trim()) {
-      importError.value = t("upstream.import.pasteJsonRequired");
+      importError.value = "Please paste a standard mcpServers JSON configuration";
       return;
     }
     parsingJson.value = true;
@@ -469,20 +461,19 @@ export function useUpstreamMcp() {
   async function submitImport() {
     const selections = buildCurrentImportSelections();
     if (selections.length === 0) {
-      importError.value = t("upstream.import.selectOneRequired");
+      importError.value = "Select at least one valid entry to import";
       return;
     }
     const shouldReplace = importTab.value === "scan" && replaceSourceConfigs.value;
     if (shouldReplace) {
       const targetNames = takeoverPreview.value
         .map((p) => `${p.sourceLabel} (${p.displayPath})`)
-        .join(t("common.listSeparator"));
+        .join(", ");
       const confirmed = await ask(
-        t("upstream.import.takeoverConfirm", {
-          count: selections.length,
-          targets: targetNames || t("upstream.import.selectedClientsFallback"),
-        }),
-        { title: t("upstream.import.takeoverConfirmTitle"), kind: "warning" },
+        `About to import ${selections.length} upstream MCP server(s), automatically back up, and rewrite the following client configs: ${targetNames || "selected clients"}.
+
+Taken-over legacy MCP entries will be replaced with a unified Coding Tools MCP entry and can be restored anytime in "MCP Hub". Continue?`,
+        { title: "Confirm Aggregate & Replace Client Configs", kind: "warning" },
       );
       if (!confirmed) return;
     }
@@ -506,31 +497,21 @@ export function useUpstreamMcp() {
 
       if (shouldReplace && res.replaceErrors.length > 0) {
         showToast(
-          t("upstream.toast.importReplacePartial", {
-            imported: res.importedCount,
-            replaced: res.replacedFiles.length,
-            error: res.replaceErrors[0],
-          }),
+          `Imported ${res.importedCount} item(s) and took over ${res.replacedFiles.length} client(s), but some replacements failed: ${res.replaceErrors[0]}`,
           { kind: "warning" },
         );
       } else if (shouldReplace && res.replacedFiles.length > 0) {
         showToast(
-          t("upstream.toast.importReplaceOk", {
-            imported: res.importedCount,
-            replaced: res.replacedFiles.length,
-          }),
+          `Aggregate & replace complete: imported ${res.importedCount} item(s) and took over ${res.replacedFiles.length} client(s) (original configs backed up automatically)`,
           { kind: "success" },
         );
       } else if (res.skipped.length > 0) {
         showToast(
-          t("upstream.toast.importSkipped", {
-            imported: res.importedCount,
-            skipped: res.skipped.length,
-          }),
+          `Imported ${res.importedCount} upstream MCP server(s), skipped ${res.skipped.length}`,
           { kind: "warning" },
         );
       } else {
-        showToast(t("upstream.toast.importOk", { imported: res.importedCount }), { kind: "success" });
+        showToast(`Imported ${res.importedCount} upstream MCP server(s). Click "Test & Sync All" to fetch tools.`, { kind: "success" });
       }
     } catch (error) {
       importError.value = String(error);

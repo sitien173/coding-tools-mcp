@@ -194,8 +194,8 @@ pub fn authorize_post(oauth: &OAuthRuntime, form: AuthorizeForm, server_url: &st
     } else {
         '?'
     };
-    // 授权页面通过 POST 表单提交，但客户端回调必须使用 GET。
-    // 307 会保留 POST 并把表单体转发到 ChatGPT connector，导致 Bad Request。
+    // The consent page submits via POST form, but the client callback must use GET.
+    // 307 preserves POST and forwards the form body to the ChatGPT connector, causing Bad Request.
     Redirect::to(&format!("{}{}{}", form.redirect_uri, sep, qs)).into_response()
 }
 

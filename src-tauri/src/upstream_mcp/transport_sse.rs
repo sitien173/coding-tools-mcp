@@ -31,7 +31,7 @@ impl LegacySseTransport {
         on_tools_changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<Self, String> {
         let base_url = reqwest::Url::parse(config.url.trim())
-            .map_err(|err| format!("无效的 SSE URL `{}`: {err}", config.url))?;
+            .map_err(|err| format!("Invalid SSE URL `{}`: {err}", config.url))?;
         let client = build_http_client(config.use_proxy, &config.proxy)?;
         let headers = build_static_headers(
             &config.headers,
@@ -50,18 +50,25 @@ impl LegacySseTransport {
         .await
         .map_err(|_| {
             format!(
-                "连接 Legacy SSE MCP `{}` 超过 {} 秒未返回响应头",
+                "Connecting to Legacy SSE MCP `{}` exceeded {}s without response headers",
                 config.url,
                 SSE_HANDSHAKE_TIMEOUT.as_secs()
             )
         })?
-        .map_err(|err| format!("连接 Legacy SSE MCP `{}` 失败: {err}", config.url))?;
+        .map_err(|err| {
+            format!(
+                "Failed to connect to Legacy SSE MCP `{}`: {err}",
+                config.url
+            )
+        })?;
 
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();
             let preview = crate::util::text::truncate_utf8(body.trim(), 240);
-            return Err(format!("Legacy SSE 握手返回状态 {status}: {preview}"));
+            return Err(format!(
+                "Legacy SSE handshake returned status {status}: {preview}"
+            ));
         }
 
         let pending = PendingRpcMap::new();
@@ -85,9 +92,11 @@ impl LegacySseTransport {
 
         let endpoint_result = match tokio::time::timeout(SSE_HANDSHAKE_TIMEOUT, endpoint_rx).await {
             Ok(Ok(res)) => res,
-            Ok(Err(_)) => Err("Legacy SSE 流在返回 endpoint 事件前断开".into()),
+            Ok(Err(_)) => {
+                Err("Legacy SSE stream disconnected before returning an endpoint event".into())
+            }
             Err(_) => Err(format!(
-                "等待 Legacy SSE `endpoint` 事件超时（>{} 秒）",
+                "Timed out waiting for Legacy SSE `endpoint` event (>{}s)",
                 SSE_HANDSHAKE_TIMEOUT.as_secs()
             )),
         };
@@ -122,7 +131,7 @@ impl LegacySseTransport {
         timeout: Duration,
     ) -> Result<Value, String> {
         if !self.is_alive() {
-            return Err("Legacy SSE 长连接已断开".into());
+            return Err("Legacy SSE persistent connection disconnected".into());
         }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let payload = json!({
@@ -149,7 +158,7 @@ impl LegacySseTransport {
             Err(err) => {
                 self.pending.remove(id);
                 return Err(format!(
-                    "Legacy SSE POST `{}` 失败: {err}",
+                    "Legacy SSE POST `{}` failed: {err}",
                     self.message_endpoint
                 ));
             }
@@ -160,7 +169,9 @@ impl LegacySseTransport {
             self.pending.remove(id);
             let body = response.text().await.unwrap_or_default();
             let preview = crate::util::text::truncate_utf8(body.trim(), 240);
-            return Err(format!("Legacy SSE POST 返回状态 {status}: {preview}"));
+            return Err(format!(
+                "Legacy SSE POST returned status {status}: {preview}"
+            ));
         }
 
         // Some hybrid servers reply synchronously with JSON on POST while others push on SSE.
@@ -183,11 +194,13 @@ impl LegacySseTransport {
 
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(result)) => result,
-            Ok(Err(_)) => Err("Legacy SSE 连接在收到响应前断开".into()),
+            Ok(Err(_)) => {
+                Err("Legacy SSE connection disconnected before receiving a response".into())
+            }
             Err(_) => {
                 self.pending.remove(id);
                 Err(format!(
-                    "Legacy SSE 调用 `{method}` 超时（>{} 秒）",
+                    "Legacy SSE call `{method}` timed out (>{}s)",
                     timeout.as_secs()
                 ))
             }
@@ -196,7 +209,7 @@ impl LegacySseTransport {
 
     pub async fn send_notification(&self, method: &str, params: Value) -> Result<(), String> {
         if !self.is_alive() {
-            return Err("Legacy SSE 长连接已断开".into());
+            return Err("Legacy SSE persistent connection disconnected".into());
         }
         let payload = json!({
             "jsonrpc": "2.0",
@@ -212,16 +225,19 @@ impl LegacySseTransport {
             .json(&payload)
             .send()
             .await
-            .map_err(|err| format!("发送 Legacy SSE 通知失败: {err}"))?;
+            .map_err(|err| format!("Failed to send Legacy SSE notification: {err}"))?;
         if !resp.status().is_success() {
-            return Err(format!("Legacy SSE 通知返回异常状态 {}", resp.status()));
+            return Err(format!(
+                "Legacy SSE notification returned unexpected status {}",
+                resp.status()
+            ));
         }
         Ok(())
     }
 
     pub fn shutdown(&self) {
         self.closed.store(true, Ordering::SeqCst);
-        self.pending.fail_all("Legacy SSE 连接已主动关闭");
+        self.pending.fail_all("Legacy SSE connection closed");
         self.stream_task.abort();
     }
 }
@@ -288,7 +304,7 @@ async fn run_sse_reader(
             Ok(None) => break,
             Err(err) => {
                 if let Some(tx) = endpoint_tx.take() {
-                    let _ = tx.send(Err(format!("Legacy SSE 读取错误: {err}")));
+                    let _ = tx.send(Err(format!("Legacy SSE read error: {err}")));
                 }
                 break;
             }
@@ -297,9 +313,11 @@ async fn run_sse_reader(
 
     closed.store(true, Ordering::SeqCst);
     if let Some(tx) = endpoint_tx.take() {
-        let _ = tx.send(Err("Legacy SSE 流在收到 endpoint 前结束".into()));
+        let _ = tx.send(Err(
+            "Legacy SSE stream ended before receiving an endpoint".into()
+        ));
     }
-    pending.fail_all("Legacy SSE 长连接已断开");
+    pending.fail_all("Legacy SSE persistent connection disconnected");
 }
 
 fn dispatch_sse_event(
@@ -341,11 +359,11 @@ fn resolve_endpoint_url(base_url: &reqwest::Url, raw_endpoint: &str) -> Result<S
             return Ok(abs.to_string());
         }
         return Err(format!(
-            "Legacy SSE endpoint 使用不支持的协议: {raw_endpoint}"
+            "Legacy SSE endpoint uses an unsupported protocol: {raw_endpoint}"
         ));
     }
     base_url
         .join(raw_endpoint)
         .map(|u| u.to_string())
-        .map_err(|err| format!("无法解析 Legacy SSE endpoint `{raw_endpoint}`: {err}"))
+        .map_err(|err| format!("Unable to parse Legacy SSE endpoint `{raw_endpoint}`: {err}"))
 }

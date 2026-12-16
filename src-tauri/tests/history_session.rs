@@ -34,7 +34,7 @@ fn compact_bootstrap_returns_index_metadata_without_workflow_prompt() {
     let boot = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "compact-session", "initial_user_input": "建立精简历史"}),
+        json!({"session_key": "compact-session", "initial_user_input": "create compact history"}),
     );
 
     assert_eq!(boot["context_mode"], "compact");
@@ -53,7 +53,7 @@ fn compact_checkpoint_lazily_creates_session_without_bootstrap() {
         "history_session_checkpoint",
         json!({
             "turn_id": "lazy-1",
-            "raw_user_input": "直接保存当前任务，不先 bootstrap",
+            "raw_user_input": "save current task directly without bootstrap",
             "files_changed": ["src/history.rs"]
         }),
     );
@@ -71,7 +71,7 @@ fn disabled_recording_does_not_write_a_checkpoint() {
     let checkpoint = invoke_ok(
         &ctx,
         "history_session_checkpoint",
-        json!({"raw_user_input": "不要记录这次会话"}),
+        json!({"raw_user_input": "do not record this session"}),
     );
 
     assert_eq!(checkpoint["recorded"], false);
@@ -85,7 +85,7 @@ fn selected_history_context_is_bounded_and_does_not_include_archive_body() {
     invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "selected-session", "initial_user_input": "历史选择项"}),
+        json!({"session_key": "selected-session", "initial_user_input": "history selection item"}),
     );
     invoke_ok(
         &ctx,
@@ -93,7 +93,7 @@ fn selected_history_context_is_bounded_and_does_not_include_archive_body() {
         json!({
             "session_key": "selected-session",
             "turn_id": "selected-1",
-            "raw_user_input": "这里是精选片段",
+            "raw_user_input": "selected snippet content",
             "files_changed": ["src/important.rs"]
         }),
     );
@@ -113,15 +113,17 @@ fn selected_history_context_is_bounded_and_does_not_include_archive_body() {
         .to_string()
         .contains("src/important.rs"));
     assert!(snapshot["selected_snippets"].is_array());
-    assert!(snapshot.to_string().contains("这里是精选片段"));
-    assert!(!snapshot.to_string().contains(&"历史选择项".repeat(20)));
+    assert!(snapshot.to_string().contains("selected snippet content"));
+    assert!(!snapshot
+        .to_string()
+        .contains(&"history selection item".repeat(20)));
     assert!(workspace.path().join("docs/history-session/1.md").is_file());
 }
 
 #[test]
 fn bootstrap_prefers_host_session_and_preserves_initial_input() {
     let (workspace, _harness, ctx) = test_context();
-    let first_request = "修复 bootstrap，首轮输入必须完整保存";
+    let first_request = "fix bootstrap so first turn input is preserved completely";
     let boot = invoke(
         &ctx,
         "history_session_bootstrap",
@@ -151,7 +153,7 @@ fn bootstrap_prefers_host_session_and_preserves_initial_input() {
     let archive = fs::read_to_string(workspace.path().join("docs/history-session/1.md"))
         .expect("read archive");
     assert!(archive.contains(first_request));
-    assert!(!archive.contains("继承的历史摘要"));
+    assert!(!archive.contains("inherited history summary"));
     assert!(workspace
         .path()
         .join("docs/history-session/memory/state.json")
@@ -187,18 +189,18 @@ fn bootstrap_retry_keeps_old_initial_input_and_appends_a_revision() {
     assert_ok(&invoke(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "initial-revision", "initial_user_input": "原始首轮请求"}),
+        json!({"session_key": "initial-revision", "initial_user_input": "original first turn request"}),
     ));
     let retry = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "initial-revision", "initial_user_input": "补充后的首轮请求"}),
+        json!({"session_key": "initial-revision", "initial_user_input": "revised first turn request"}),
     );
     assert_eq!(retry["current_number"], 1);
     let archive = fs::read_to_string(workspace.path().join("docs/history-session/1.md"))
         .expect("read archive");
-    assert!(archive.contains("原始首轮请求"));
-    assert!(archive.contains("补充后的首轮请求"));
+    assert!(archive.contains("original first turn request"));
+    assert!(archive.contains("revised first turn request"));
     assert!(archive.contains("initial-input revision-2"));
 }
 
@@ -208,17 +210,17 @@ fn checkpoint_preserves_raw_input_and_superseding_revision_evidence() {
     let boot = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "checkpoint-chat", "initial_user_input": "第一个需求"}),
+        json!({"session_key": "checkpoint-chat", "initial_user_input": "first requirement"}),
     );
     let args = json!({
         "session_key": boot["session_key"],
         "expected_path": boot["current_path"],
         "turn_id": "turn-0001",
-        "raw_user_input": "把历史按需读取，password=hunter2",
-        "user_intent": "实现按需读取",
-        "decisions": ["使用 Bearer super-secret-token"],
+        "raw_user_input": "load history on demand, password=hunter2",
+        "user_intent": "implement on-demand reading",
+        "decisions": ["use Bearer super-secret-token"],
         "files_changed": ["src/history.rs"],
-        "next_actions": ["运行测试"]
+        "next_actions": ["run tests"]
     });
     let first = invoke_ok(&ctx, "history_session_checkpoint", args.clone());
     assert_eq!(first["user_input_captured"], true);
@@ -229,8 +231,9 @@ fn checkpoint_preserves_raw_input_and_superseding_revision_evidence() {
     assert_eq!(duplicate["duplicate_ignored"], true);
 
     let mut changed = args;
-    changed["raw_user_input"] = json!("把历史按需读取，并保留同 turn 修订证据");
-    changed["next_actions"] = json!(["运行完整回归"]);
+    changed["raw_user_input"] =
+        json!("load history on demand and keep same-turn revision evidence");
+    changed["next_actions"] = json!(["run full regression"]);
     let revision = invoke_ok(&ctx, "history_session_checkpoint", changed);
     assert_eq!(revision["duplicate_ignored"], false);
     assert_eq!(revision["revision"], 2);
@@ -243,7 +246,7 @@ fn checkpoint_preserves_raw_input_and_superseding_revision_evidence() {
     assert!(!archive.contains("super-secret-token"));
     assert!(archive.contains("turn-0001 revision-1"));
     assert!(archive.contains("turn-0001 revision-2"));
-    assert!(archive.contains("运行完整回归"));
+    assert!(archive.contains("run full regression"));
 }
 
 #[test]
@@ -252,7 +255,7 @@ fn checkpoint_reports_missing_raw_user_input() {
     let boot = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "missing-turn-input", "initial_user_input": "开始"}),
+        json!({"session_key": "missing-turn-input", "initial_user_input": "start"}),
     );
     let checkpoint = invoke_ok(
         &ctx,
@@ -278,13 +281,16 @@ fn search_and_read_return_precise_lossless_archive_pages() {
     let search = invoke_ok(
         &ctx,
         "history_session_search",
-        json!({"query": "精确记忆", "limit": 1}),
+        json!({"query": "exact memory", "limit": 1}),
     );
     assert_eq!(search["total_matches"], 1);
     let hit = &search["results"][0];
     assert_eq!(hit["number"], 2);
     assert_eq!(hit["path"], "docs/history-session/2.md");
-    assert!(hit["snippet"].as_str().unwrap_or("").contains("精确记忆"));
+    assert!(hit["snippet"]
+        .as_str()
+        .unwrap_or("")
+        .contains("exact memory"));
 
     let first_page = invoke_ok(
         &ctx,
@@ -331,7 +337,7 @@ fn read_without_max_bytes_uses_bounded_lossless_pages() {
         history_file(
             1,
             "large-history",
-            &format!("精确上下文 {}", "x".repeat(80_000)),
+            &format!("exact context {}", "x".repeat(80_000)),
         ),
     )
     .expect("write archive");
@@ -386,14 +392,18 @@ fn search_snippet_handles_unicode_case_expansion_without_invalid_utf8_slicing() 
         history_file(
             1,
             "unicode-search",
-            &format!("İ{} 精确记忆", "x".repeat(100)),
+            &format!("İ{} exact memory", "x".repeat(100)),
         ),
     )
     .expect("write unicode archive");
 
-    let search = invoke_ok(&ctx, "history_session_search", json!({"query": "精确记忆"}));
+    let search = invoke_ok(
+        &ctx,
+        "history_session_search",
+        json!({"query": "exact memory"}),
+    );
     let snippet = search["results"][0]["snippet"].as_str().expect("snippet");
-    assert!(snippet.contains("精确记忆"));
+    assert!(snippet.contains("exact memory"));
 }
 
 #[test]
@@ -404,7 +414,7 @@ fn rebuilds_derived_files_without_changing_existing_archives() {
     let boot = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "new-chat", "initial_user_input": "创建新会话"}),
+        json!({"session_key": "new-chat", "initial_user_input": "create new session"}),
     );
     assert_eq!(boot["current_number"], 3);
     assert_existing_archives_unchanged(workspace.path(), &before);
@@ -431,7 +441,7 @@ fn bootstrap_response_stays_bounded_for_many_large_archives() {
             history_file(
                 number,
                 &format!("old-{number}"),
-                &format!("精确记忆 {number} {marker}"),
+                &format!("exact memory {number} {marker}"),
             ),
         )
         .expect("write archive");
@@ -439,7 +449,7 @@ fn bootstrap_response_stays_bounded_for_many_large_archives() {
     let boot = invoke_ok(
         &ctx,
         "history_session_bootstrap",
-        json!({"session_key": "large-new", "initial_user_input": "新会话"}),
+        json!({"session_key": "large-new", "initial_user_input": "new session"}),
     );
     assert!(serde_json::to_vec(&boot).expect("serialize boot").len() < 64 * 1024);
     assert_eq!(boot["history_count"], 41);
@@ -466,7 +476,7 @@ fn real_history_fixture_preserves_archives_when_opted_in() {
         "history_session_bootstrap",
         json!({
             "session_key": "real-fixture-new-session",
-            "initial_user_input": "验证大规模历史档案不会膨胀 bootstrap 响应"
+            "initial_user_input": "verify large history archives do not bloat bootstrap response"
         }),
     );
     assert_eq!(boot["history_count"], 41);
@@ -675,29 +685,29 @@ fn concurrent_bootstrap_allocates_distinct_numbers() {
 
 fn history_file(number: u64, session_key: &str, marker: &str) -> String {
     format!(
-        "# 会话 {number}：{marker}\n\n\
+        "# Session {number}: {marker}\n\n\
 **Session key:** {session_key}\n\
 **Created:** 2026-07-17T08:00:00+08:00\n\
 **Updated:** 2026-07-17T09:00:00+08:00\n\
 **Status:** completed\n\n\
-## 用户核心目标\n\n{marker}\n\n\
-## 已确认事实\n\n事实-{marker}\n\n\
-## 本轮检查点\n"
+## User Core Goal\n\n{marker}\n\n\
+## Confirmed Facts\n\nfact-{marker}\n\n\
+## Turn Checkpoint\n"
     )
 }
 
 fn prepare_history(root: &std::path::Path) {
     let dir = root.join("docs/history-session");
     fs::create_dir_all(&dir).expect("create history dir");
-    fs::write(dir.join("README.md"), "# 历史归档说明\n").expect("write readme");
+    fs::write(dir.join("README.md"), "# History Archive Guide\n").expect("write readme");
     fs::write(
         dir.join("1.md"),
-        history_file(1, "old-session-1", "第一阶段"),
+        history_file(1, "old-session-1", "phase one"),
     )
     .expect("write 1.md");
     fs::write(
         dir.join("2.md"),
-        history_file(2, "old-session-2", "第二阶段 精确记忆"),
+        history_file(2, "old-session-2", "phase two exact memory"),
     )
     .expect("write 2.md");
 }

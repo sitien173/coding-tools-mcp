@@ -292,11 +292,11 @@ mod tests {
 
     #[test]
     fn parse_skill_supports_folded_and_literal_yaml_block_scalars() {
-        let folded = "---\nname: swarm\ndescription: >-\n  第一行说明。\n  第二行补充。\nmetadata:\n  name: nested-ignored\n---\n\n# Body\nContent";
+        let folded = "---\nname: swarm\ndescription: >-\n  First line description.\n  Second line details.\nmetadata:\n  name: nested-ignored\n---\n\n# Body\nContent";
         let (name, description, body) =
             parse_skill(folded, Path::new("/skills/swarm/SKILL.md")).expect("folded skill");
         assert_eq!(name, "swarm");
-        assert_eq!(description, "第一行说明。 第二行补充。");
+        assert_eq!(description, "First line description. Second line details.");
         assert_eq!(body, "# Body\nContent");
 
         let literal = "---\r\nname: \"cloudflare\"\r\ndescription: |\r\n  Line A\r\n  Line B\r\n---\r\n\r\nBody text";

@@ -92,7 +92,7 @@ pub fn terminate_process_tree(root_pid: u32) -> AppResult<()> {
     terminate_pid(root_pid)
 }
 
-/// 只终止镜像路径完全匹配的进程，避免误杀用户自行运行的其它 frpc。
+/// Terminate only processes with an exact image path match to avoid killing unrelated user frpc processes.
 pub fn terminate_processes_by_image_path(image_path: &Path) -> AppResult<usize> {
     let expected = normalize_image_path(image_path);
     let expected_name = Path::new(&expected)

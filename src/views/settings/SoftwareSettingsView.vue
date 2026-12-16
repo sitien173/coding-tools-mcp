@@ -16,14 +16,13 @@ import {
   type SoftwareStatus,
 } from "$lib/api/software";
 import { showToast } from "$lib/stores/toast";
-import { t } from "$lib/i18n";
 import { useUnsavedChanges } from "$lib/unsaved-changes";
 import { isValidProxyUrl } from "$lib/validators";
 
 const PROXY_OPTIONS = computed(() => [
-  { value: "system", label: t("settings.software.proxySystem") },
-  { value: "none", label: t("settings.software.proxyNone") },
-  { value: "manual", label: t("settings.software.proxyManual") },
+  { value: "system", label: "System proxy (default)" },
+  { value: "none", label: "No proxy" },
+  { value: "manual", label: "Manual proxy URL" },
 ]);
 
 const software = ref<SoftwareStatus[]>([]);
@@ -67,9 +66,9 @@ async function install(kind: string) {
   try {
     await installSoftware(kind);
     await refresh();
-    showToast(t("settings.software.installedToast"), { kind: "success" });
+    showToast("Software installed", { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: t("settings.software.installFailed"), kind: "error" });
+    showToast(String(err), { title: "Install failed", kind: "error" });
   } finally {
     installing.value = null;
   }
@@ -81,9 +80,9 @@ async function uninstall(kind: string) {
   try {
     await uninstallSoftware(kind);
     await refresh();
-    showToast(t("settings.software.uninstalledToast"), { kind: "success" });
+    showToast("Software uninstalled", { kind: "success" });
   } catch (err) {
-    showToast(String(err), { title: t("settings.software.uninstallFailed"), kind: "error" });
+    showToast(String(err), { title: "Uninstall failed", kind: "error" });
   } finally {
     uninstalling.value = null;
   }
@@ -93,12 +92,12 @@ async function saveConfig() {
   if (saving.value) return false;
   if (!dirty.value) return true;
   if (config.proxyMode === "manual" && !isValidProxyUrl(config.proxyUrl)) {
-    error.value = t("settings.software.invalidProxyUrl");
+    error.value = "Please enter a valid HTTP(S) or SOCKS5 proxy URL";
     return false;
   }
   const trimmedMirror = config.githubMirror.trim();
   if (trimmedMirror && !/^https?:\/\//.test(trimmedMirror)) {
-    error.value = t("settings.software.invalidMirrorUrl");
+    error.value = "Please enter a valid HTTP(S) mirror URL";
     return false;
   }
   error.value = "";
@@ -108,7 +107,7 @@ async function saveConfig() {
     await setDownloadConfig(nextConfig);
     Object.assign(config, nextConfig);
     baseline.value = { ...nextConfig };
-    showToast(t("settings.software.saved"), { kind: "success" });
+    showToast("Download settings saved", { kind: "success" });
     return true;
   } catch (e) {
     error.value = String(e);
@@ -118,7 +117,7 @@ async function saveConfig() {
   }
 }
 
-useUnsavedChanges(() => t("settings.software.unsavedLabel"), dirty, saveConfig);
+useUnsavedChanges(() => "Download Settings", dirty, saveConfig);
 onMounted(() => void refresh());
 </script>
 
@@ -126,17 +125,17 @@ onMounted(() => void refresh());
   <div id="settings-software" class="ui-stack">
     <div v-if="loadError" class="ui-banner ui-banner--warning" role="alert">
       <span>{{ loadError }}</span>
-      <BaseButton variant="secondary" @click="refresh">{{ t("common.retry") }}</BaseButton>
+      <BaseButton variant="secondary" @click="refresh">Retry</BaseButton>
     </div>
     <div class="grid gap-4 animate-fade-in-up">
       <GlassCard>
         <div class="mb-4 flex items-center justify-between">
           <div>
-            <h2 class="text-base font-semibold">{{ t("settings.software.clientsTitle") }}</h2>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.clientsDesc") }}</p>
+            <h2 class="text-base font-semibold">Tunnel Clients</h2>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">App-managed binaries are stored in the cache directory without overwriting system installations.</p>
           </div>
           <BaseButton variant="ghost" size="sm" :busy="loading" @click="refresh">
-            <RefreshCw v-if="!loading" :size="13" />{{ t("common.refresh") }}
+            <RefreshCw v-if="!loading" :size="13" />Refresh
           </BaseButton>
         </div>
         <div class="software-grid">
@@ -147,32 +146,32 @@ onMounted(() => void refresh());
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium">{{ item.name }}</p>
               <p class="mt-1 truncate font-mono text-xs text-[var(--ui-text-muted)]">
-                {{ item.installed ? item.path : t("settings.software.notInstalled") }} · {{ item.managed ? t("settings.software.managed") : t("settings.software.systemInstalled") }}
+                {{ item.installed ? item.path : 'Not installed' }} · {{ item.managed ? 'App-managed' : 'System-installed' }}
               </p>
             </div>
             <BaseButton v-if="!item.installed" size="sm" :busy="installing === item.kind" @click="install(item.kind)">
-              <Download v-if="installing !== item.kind" :size="12" />{{ t("settings.software.install") }}
+              <Download v-if="installing !== item.kind" :size="12" />Install
             </BaseButton>
             <BaseButton v-else-if="item.managed" variant="danger" size="sm" :busy="uninstalling === item.kind" @click="uninstall(item.kind)">
-              <Trash2 v-if="uninstalling !== item.kind" :size="12" />{{ t("settings.software.uninstall") }}
+              <Trash2 v-if="uninstalling !== item.kind" :size="12" />Uninstall
             </BaseButton>
-            <span v-else class="text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.systemInstalled") }}</span>
+            <span v-else class="text-xs text-[var(--ui-text-muted)]">System-installed</span>
           </div>
           <p v-if="!loading && software.length === 0" class="col-span-full py-6 text-center text-xs text-[var(--ui-text-muted)]">
-            {{ t("settings.software.empty") }}
+            No software information available.
           </p>
         </div>
       </GlassCard>
 
       <GlassCard>
         <div class="mb-4">
-          <h2 class="text-base font-semibold">{{ t("settings.software.downloadTitle") }}</h2>
-          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("settings.software.downloadDesc") }}</p>
+          <h2 class="text-base font-semibold">Download Settings</h2>
+          <p class="mt-1 text-xs text-[var(--ui-text-muted)]">Used only for software downloads; proxy overrides here do not affect MCP connections.</p>
         </div>
         <fieldset :disabled="saving || loading || !!loadError" class="grid gap-3">
-          <TextField v-model="config.githubMirror" :label="t('settings.software.mirrorLabel')" placeholder="https://gh-proxy.com" :hint="t('settings.software.mirrorHint')" />
-          <SelectField v-model="config.proxyMode" :label="t('settings.software.proxyModeLabel')" :options="PROXY_OPTIONS" />
-          <TextField v-if="config.proxyMode === 'manual'" v-model="config.proxyUrl" :label="t('settings.software.proxyUrlLabel')" placeholder="http://127.0.0.1:7890" />
+          <TextField v-model="config.githubMirror" label="GitHub Mirror" placeholder="https://gh-proxy.com" hint="Leave blank to connect directly to GitHub." />
+          <SelectField v-model="config.proxyMode" label="Download Proxy Mode" :options="PROXY_OPTIONS" />
+          <TextField v-if="config.proxyMode === 'manual'" v-model="config.proxyUrl" label="Proxy URL" placeholder="http://127.0.0.1:7890" />
           <SaveBar :dirty="dirty" :busy="saving" :error="error" @save="saveConfig" />
         </fieldset>
       </GlassCard>

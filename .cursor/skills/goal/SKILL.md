@@ -2,48 +2,48 @@
 name: goal
 description: >-
   Drives Coding Tools MCP desktop development to completion against old/ parity.
-  Use when the user invokes /goal, says 开始开发直到完成, or asks to finish the
+  Use when the user invokes /goal, says start developing until done, or asks to finish the
   rust-desktop-client spec with shared MCP/Actions tool core aligned to old/.
 disable-model-invocation: true
 ---
 
-# /goal — 开发直到完成
+# /goal - Develop Until Done
 
-开始开发吧，直到完成。
+Start developing until complete.
 
-## 架构约束
+## Architecture Constraints
 
-- **工具共用底层**：MCP 与 Actions 必须且只能调用 `tools::call_tool`（一点不能差）；策略校验在 `call_tool` 内统一完成。
-- **Actions 暴露层**：`validate_actions_exposure` 仅判断工具是否在 OpenAPI 白名单，不得重复做 exec/patch 参数校验。
-- **旧版对齐**：工具名、schema、ALLOWED_TOOLS、行为以 `old/coding_tools_mcp/server.py` 与 `old/coding_tools_actions/policies.py` 为准。
-- **exec_command**：禁止默认「整条命令丢进 bash/sh」；优先 **argv 直启**（`Command::new(exe).args(...)`），扩大白名单（pytest/python/cargo/npm/go/msbuild/dotnet/gradle…），与旧版 allowlist 一致并覆盖 Windows 可执行名。
-- **单文件 <500 行**；用 `platform` trait，禁止 PowerShell。
-- **双端口**：MCP 与 Actions 默认 28766，用户可改；占用时弹窗提醒。
+- **Shared tool core**: MCP and Actions must only call `tools::call_tool`; policy validation is unified inside `call_tool`.
+- **Actions exposure layer**: `validate_actions_exposure` only checks whether a tool is on the OpenAPI allowlist; never duplicate exec/patch argument validation.
+- **Legacy parity**: tool names, schemas, `ALLOWED_TOOLS`, and behavior follow `old/coding_tools_mcp/server.py` and `old/coding_tools_actions/policies.py`.
+- **exec_command**: never default to passing the entire command into `bash`/`sh`; prefer direct **argv spawn** (`Command::new(exe).args(...)`) with an expanded allowlist (`pytest`/`python`/`cargo`/`npm`/`go`/`msbuild`/`dotnet`/`gradle`...) aligned to the legacy allowlist and covering Windows executable names.
+- **Single file <500 lines**: use the `platform` trait; no PowerShell.
+- **Dual ports**: MCP and Actions default to 28766 and are user-configurable; alert on port conflict.
 
-## 完成定义（按 tasks.md）
+## Definition of Done (per tasks.md)
 
-**优先级：底层逻辑 > 能跑通 > 测试（可选）**
+**Priority: core logic > working end-to-end > tests (optional)**
 
-1. **阶段 2（核心）**：`tools/` 与旧版行为对齐；MCP/Actions 共用；P0 工具逻辑完整（exec 直启、session、git 全家桶、patch、文件工具）。
-2. **阶段 3**：隧道 FRP + Cloudflare 监督；健康检查 MVP；与 runtime 集成。
-3. **阶段 4**：隧道/认证配置 UI（非旧版布局）。
-4. **验收**：`cargo build` + `npm run check` 通过即可手工验证主路径。
+1. **Phase 2 (Core)**: align `tools/` behavior with `old/`; share across MCP/Actions; complete P0 tool logic (direct exec, session, git suite, patch, file tools).
+2. **Phase 3**: FRP + Cloudflare tunnel supervision; health check MVP; runtime integration.
+3. **Phase 4**: tunnel/auth configuration UI (new layout).
+4. **Acceptance**: `cargo build` + `npm run check` pass, ready for manual happy-path verification.
 
-**测试（低优先级，用户不要求则不做）**：不主动移植 `old/tests/compliance/`；仅在为修 bug 时补最小单测。`cargo test` 有则用，无则不强求全绿。
+**Tests (low priority unless requested)**: do not port `old/tests/compliance/` proactively; add minimal unit tests only when fixing bugs. Use `cargo test` when available.
 
-## 执行流程
+## Execution Flow
 
-1. 读 `docs/specs/rust-desktop-client/tasks.md` 找下一项 `[ ]`。
-2. 读 `old/` 对应证据块，再改 Rust。
-3. 每完成一项：`cargo build`（必须）；测试仅在有回归风险或用户要求时跑。
-4. 未 `cargo build` 绿不停止；阻塞则记到 `docs/specs/rust-desktop-client/blockers.md` 并继续其他项。
-5. 多 agent 时按目录分工：`tools/`、`mcp/`、`actions/`、`tunnel/`、`src/` UI，集成冲突由主 agent 合并。
+1. Read `docs/specs/rust-desktop-client/tasks.md` to find the next `[ ]` item.
+2. Read the corresponding reference in `old/`, then edit Rust.
+3. After each item: run `cargo build` (required); run tests only when there is regression risk or the user asks.
+4. Do not stop while `cargo build` is red; log blockers in `docs/specs/rust-desktop-client/blockers.md` and continue with other items.
+5. With multiple agents, split by directory: `tools/`, `mcp/`, `actions/`, `tunnel/`, `src/` UI; the lead agent merges integration conflicts.
 
-## 参考路径
+## Reference Paths
 
-| 主题 | 旧版 |
+| Topic | Legacy |
 |------|------|
-| 工具注册表 | `old/coding_tools_mcp/server.py` TOOL_REGISTRY |
-| Actions 白名单 | `old/coding_tools_actions/policies.py` |
-| exec 策略 | `old/coding_tools_mcp/server.py` exec_command / _check_command_policy |
-| 合规测试 | `old/tests/compliance/` |
+| Tool registry | `old/coding_tools_mcp/server.py` TOOL_REGISTRY |
+| Actions allowlist | `old/coding_tools_actions/policies.py` |
+| exec policy | `old/coding_tools_mcp/server.py` exec_command / _check_command_policy |
+| Compliance tests | `old/tests/compliance/` |

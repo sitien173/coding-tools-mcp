@@ -72,14 +72,17 @@ pub(crate) fn active() -> bool {
 #[cfg(feature = "desktop-ui")]
 pub(crate) fn local_enable(minutes: u64) -> Result<Value, String> {
     if !(1..=MAX_MINUTES).contains(&minutes) {
-        return Err("临时授权时长必须为 1–10 分钟".into());
+        return Err("Temporary authorization duration must be 1-10 minutes".into());
     }
     let deadline = Instant::now() + Duration::from_secs(minutes * 60);
     {
         let mut state = GRANT.lock().unwrap_or_else(|e| e.into_inner());
         expire(&mut state);
         if state.is_some() {
-            return Err("当前已有授权，请先撤销，不支持直接续期".into());
+            return Err(
+                "An authorization is already active; revoke it first instead of extending directly"
+                    .into(),
+            );
         }
         let (cancel, _) = watch::channel(());
         *state = Some(Lease { deadline, cancel });

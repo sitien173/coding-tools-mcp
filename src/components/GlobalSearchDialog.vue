@@ -2,10 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { CornerDownLeft, FolderGit2, Layers, Search, SlidersHorizontal, X } from "@lucide/vue";
 import type { GlobalSearchEntry, SearchCategory } from "$lib/global-search";
-import { t } from "$lib/i18n";
 import { searchShortcutLabel } from "$lib/platform";
-import { en } from "$src/locales/en";
-import { zhCN } from "$src/locales/zh-CN";
 
 const props = defineProps<{
   open: boolean;
@@ -33,40 +30,20 @@ function focusableElements(): HTMLElement[] {
   ];
 }
 
-type SearchCategoryKey =
-  | "search.category.workspaces"
-  | "search.category.settings"
-  | "search.category.pagesAndActions";
+type SearchCategoryName = "Workspaces" | "Settings" | "Pages & Actions";
 
-function categoryKey(category: SearchCategory): SearchCategoryKey {
-  const value = String(category);
-  if (
-    value === zhCN["search.category.workspaces"] ||
-    value === en["search.category.workspaces"] ||
-    value === "search.category.workspaces"
-  ) {
-    return "search.category.workspaces";
-  }
-  if (
-    value === zhCN["search.category.settings"] ||
-    value === en["search.category.settings"] ||
-    value === "search.category.settings"
-  ) {
-    return "search.category.settings";
-  }
-  return "search.category.pagesAndActions";
+function normalizeCategory(category: SearchCategory): SearchCategoryName {
+  if (category === "Workspaces") return "Workspaces";
+  if (category === "Settings") return "Settings";
+  return "Pages & Actions";
 }
 
 const groupedEntries = computed(() => {
-  const order: SearchCategoryKey[] = [
-    "search.category.workspaces",
-    "search.category.settings",
-    "search.category.pagesAndActions",
-  ];
-  const groups: Array<{ category: SearchCategoryKey; items: Array<{ entry: GlobalSearchEntry; flatIndex: number }> }> = [];
+  const order: SearchCategoryName[] = ["Workspaces", "Settings", "Pages & Actions"];
+  const groups: Array<{ category: SearchCategoryName; items: Array<{ entry: GlobalSearchEntry; flatIndex: number }> }> = [];
   let cursor = 0;
   for (const cat of order) {
-    const matched = props.entries.filter((e) => categoryKey(e.category) === cat);
+    const matched = props.entries.filter((e) => normalizeCategory(e.category) === cat);
     if (!matched.length) continue;
     groups.push({
       category: cat,
@@ -141,9 +118,9 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-function categoryIcon(category: SearchCategoryKey) {
-  if (category === "search.category.workspaces") return FolderGit2;
-  if (category === "search.category.settings") return SlidersHorizontal;
+function categoryIcon(category: SearchCategoryName) {
+  if (category === "Workspaces") return FolderGit2;
+  if (category === "Settings") return SlidersHorizontal;
   return Layers;
 }
 </script>
@@ -159,7 +136,7 @@ function categoryIcon(category: SearchCategoryKey) {
         ref="dialogRef"
         role="dialog"
         aria-modal="true"
-        :aria-label="t('search.dialog.ariaLabel')"
+        aria-label="Global search and quick jump"
         tabindex="-1"
         class="ui-overlay w-full max-w-[640px] overflow-hidden outline-none"
         @keydown="handleKeydown"
@@ -171,15 +148,15 @@ function categoryIcon(category: SearchCategoryKey) {
             ref="inputRef"
             v-model="query"
             type="text"
-            :aria-label="t('search.input.ariaLabel')"
-            :placeholder="t('search.input.placeholder')"
+            aria-label="Global search"
+            placeholder="Search workspaces, settings (e.g. port, Gemini, LAN, allowlist, proxy), or pages…"
             class="h-7 min-w-0 flex-1 bg-transparent text-[14.5px] text-[var(--ui-text)] outline-none placeholder:text-[var(--ui-text-muted)]"
           />
           <button
             v-if="query"
             type="button"
             class="ui-icon-button h-6 w-6"
-            :aria-label="t('search.input.clearAria')"
+            aria-label="Clear query"
             @click="query = ''; inputRef?.focus()"
           >
             <X :size="13" />
@@ -192,13 +169,13 @@ function categoryIcon(category: SearchCategoryKey) {
         <!-- Grouped Results -->
         <div class="max-h-[58vh] overflow-y-auto p-2.5">
           <div v-if="!groupedEntries.length" class="py-12 text-center">
-            <p class="text-sm font-medium text-[var(--ui-text-secondary)]">{{ t("search.empty.title", { query }) }}</p>
-            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">{{ t("search.empty.hint") }}</p>
+            <p class="text-sm font-medium text-[var(--ui-text-secondary)]">{{ `No pages or settings matching "${query}"` }}</p>
+            <p class="mt-1 text-xs text-[var(--ui-text-muted)]">Try searching: port, Gemini, LAN, key, proxy, allowlist, or workspace name</p>
           </div>
 
           <div v-for="group in groupedEntries" :key="group.category" class="mb-3 last:mb-0">
             <div class="px-3 pb-1.5 pt-1 text-[11px] font-semibold tracking-wider text-[var(--ui-text-muted)]">
-              {{ t(group.category) }}
+              {{ group.category }}
             </div>
             <div class="space-y-0.5">
               <button
@@ -251,7 +228,7 @@ function categoryIcon(category: SearchCategoryKey) {
                       : 'text-[var(--ui-text-muted)] opacity-60'
                   "
                 >
-                  <CornerDownLeft :size="11" /> {{ t("search.result.open") }}
+                  <CornerDownLeft :size="11" /> Open
                 </span>
               </button>
             </div>
@@ -261,11 +238,11 @@ function categoryIcon(category: SearchCategoryKey) {
         <!-- Footer Shortcuts Hint -->
         <div class="flex items-center justify-between border-t border-[var(--ui-line)] bg-[var(--ui-surface-subtle)] px-4 py-2 text-[11px] text-[var(--ui-text-muted)]">
           <div class="flex items-center gap-3">
-            <span><kbd class="font-mono">↑↓</kbd> {{ t("search.footer.select") }}</span>
-            <span><kbd class="font-mono">↵</kbd> {{ t("search.footer.open") }}</span>
-            <span><kbd class="font-mono">ESC</kbd> {{ t("search.footer.close") }}</span>
+            <span><kbd class="font-mono">↑↓</kbd> Select</span>
+            <span><kbd class="font-mono">↵</kbd> Open page</span>
+            <span><kbd class="font-mono">ESC</kbd> Close</span>
           </div>
-          <span>{{ t("search.footer.shortcutPrefix") }}<kbd class="font-mono">{{ searchShortcutLabel }}</kbd>{{ t("search.footer.shortcutSuffix") }}</span>
+          <span>{{ 'Press ' }}<kbd class="font-mono">{{ searchShortcutLabel }}</kbd>{{ ' anywhere' }}</span>
         </div>
       </div>
     </div>

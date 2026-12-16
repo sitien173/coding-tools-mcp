@@ -48,14 +48,14 @@ pub(super) fn attach_harness_status(
             serde_json::to_value(status).unwrap_or_else(|_| {
                 json!({
                     "status": "unavailable",
-                    "reason": "无法序列化 Harness 状态"
+                    "reason": "Unable to serialize harness state"
                 })
             }),
         );
         if standalone {
             attach_standalone_metadata(
                 &mut output,
-                "命令未成功；请检查 stderr、exit_code 或调整参数后重试。",
+                "Command did not succeed; check stderr and exit_code or adjust arguments and retry.",
             );
         }
     }

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "可选：上传 DMG 到已存在的 Release，例如 v0.2.1"
+        description: "Optional: upload DMG to an existing release, e.g. v0.2.1"
         required: false
         type: string
 
@@ -27,7 +27,7 @@ jobs:
           node-version: "24"
           cache: pnpm
 
-      - name: 校验版本源与 Release 标签
+      - name: Validate version sources and release tag
         id: version
         env:
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
@@ -58,30 +58,30 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: 安装前端依赖
+      - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: 检查前端
+      - name: Check frontend
         run: |
           pnpm run check
           pnpm run test:ui
 
-      - name: 运行 Rust 测试
+      - name: Run Rust tests
         working-directory: src-tauri
         run: cargo test --locked
 
-      - name: 构建通用 macOS 应用与 DMG
+      - name: Build universal macOS app and DMG
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
         run: node scripts/build-macos-universal.mjs --bundles app,dmg
 
-      - name: 校验 macOS Universal 双架构、签名与 Info.plist 门禁
+      - name: Verify macOS universal binary, signing, and Info.plist
         run: |
           set -euo pipefail
           APP="$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 2 -name '*.app' | head -n 1)"
           bash scripts/verify-macos-bundle.sh --app "$APP"
 
-      - name: 上传 Actions 构建产物
+      - name: Upload Actions build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: coding-tools-mcp-${{ needs.verify-version.outputs.version }}-macos-universal
@@ -99,13 +99,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: 下载 macOS 构建产物
+      - name: Download macOS build artifacts
         uses: actions/download-artifact@v4
         with:
           name: coding-tools-mcp-${{ needs.verify-version.outputs.version }}-macos-universal
           path: dist/macos
 
-      - name: 上传 DMG 到指定 Release
+      - name: Upload DMG to target release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.verify-version.outputs.release_tag }}

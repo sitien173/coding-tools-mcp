@@ -16,7 +16,10 @@ pub fn validate(ctx: &ToolContext, args: &Value) -> WorkspaceResult<Value> {
     let report = storage::scan(&ctx.workspace, &history_dir)?;
     let mut warnings = Vec::<String>::new();
     if !report.duplicate_session_keys.is_empty() {
-        warnings.push("存在重复 session_key，相关映射未写入索引。".into());
+        warnings.push(
+            "Duplicate session_key detected; affected mappings were not written to the index."
+                .into(),
+        );
     }
     let repaired = if repair {
         let manifest = storage::build_manifest(&report);

@@ -35,18 +35,15 @@ pub fn is_exit_armed() -> bool {
 
 /// Build the primary `"main"` WebView window from `tauri.conf.json`.
 pub fn create_main_window_from_config(app: &AppHandle, visible: bool) -> AppResult<WebviewWindow> {
-    let config = app
-        .config()
-        .app
-        .windows
-        .first()
-        .ok_or_else(|| AppError::Message("找不到主窗口配置，无法初始化界面".into()))?;
+    let config = app.config().app.windows.first().ok_or_else(|| {
+        AppError::Message("Main window config not found; unable to initialize UI".into())
+    })?;
     let builder = WebviewWindowBuilder::from_config(app, config)
-        .map_err(|err| AppError::Message(format!("初始化界面失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to initialize UI: {err}")))?;
     builder
         .visible(visible)
         .build()
-        .map_err(|err| AppError::Message(format!("创建主窗口失败: {err}")))
+        .map_err(|err| AppError::Message(format!("Failed to create main window: {err}")))
 }
 
 /// Start the process silently without displaying the main window.
@@ -139,7 +136,7 @@ fn main_window(app: &AppHandle) -> AppResult<WebviewWindow> {
                 .find(|(label, _)| !label.starts_with("__"))
                 .map(|(_, w)| w)
         })
-        .ok_or_else(|| AppError::Message("找不到主窗口".into()))
+        .ok_or_else(|| AppError::Message("Main window not found".into()))
 }
 
 #[tauri::command]
@@ -147,7 +144,7 @@ pub fn hide_to_tray(app: AppHandle) -> AppResult<()> {
     let window = main_window(&app)?;
     window
         .hide()
-        .map_err(|err| AppError::Message(format!("隐藏窗口失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to hide window: {err}")))?;
     Ok(())
 }
 
@@ -183,7 +180,9 @@ pub fn show_main_window(app: AppHandle) -> AppResult<()> {
         // Failed activation must not strand a hidden main WebView.
         if let Err(error) = app.set_activation_policy(ActivationPolicy::Regular) {
             let _ = window.destroy();
-            return Err(AppError::Message(format!("恢复 Dock 图标失败: {error}")));
+            return Err(AppError::Message(format!(
+                "Failed to restore Dock icon: {error}"
+            )));
         }
         COMPACT_MODE.store(false, Ordering::SeqCst);
         window
@@ -195,7 +194,7 @@ pub fn show_main_window(app: AppHandle) -> AppResult<()> {
     let _ = window.unminimize();
     window
         .show()
-        .map_err(|err| AppError::Message(format!("显示窗口失败: {err}")))?;
+        .map_err(|err| AppError::Message(format!("Failed to show window: {err}")))?;
     let _ = window.set_focus();
     Ok(())
 }

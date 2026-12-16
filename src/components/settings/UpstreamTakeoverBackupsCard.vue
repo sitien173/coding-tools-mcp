@@ -4,7 +4,6 @@ import BaseButton from "$src/components/ui/BaseButton.vue";
 import GlassCard from "$src/components/ui/GlassCard.vue";
 import type { HarnessTakeoverBackupRecord } from "$lib/api/upstream-mcp";
 import { formatFullDateTime } from "$lib/formatters";
-import { t } from "$lib/i18n";
 
 defineProps<{
   backups: HarnessTakeoverBackupRecord[];
@@ -22,13 +21,13 @@ const emit = defineEmits<{
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <History :size="15" class="text-[var(--ui-accent)]" />
-          <h3 class="text-sm font-semibold text-[var(--ui-text)]">{{ t("upstream.backups.title") }}</h3>
+          <h3 class="text-sm font-semibold text-[var(--ui-text)]">Taken-Over Client Config Backups</h3>
           <span class="rounded-full bg-[var(--ui-surface-raised)] px-2 py-0.5 font-mono text-[11px] text-[var(--ui-text-muted)]">
             {{ backups.length }}
           </span>
         </div>
         <span class="text-xs text-[var(--ui-text-muted)]">
-          {{ t("upstream.backups.subtitle") }}
+          {{ 'Original file snapshots are saved automatically before "Aggregate & Replace" for lossless one-click restore' }}
         </span>
       </div>
 
@@ -43,18 +42,18 @@ const emit = defineEmits<{
               <span class="text-xs font-semibold text-[var(--ui-text)]">{{ item.sourceLabel }}</span>
               <span class="font-mono text-[11px] text-[var(--ui-text-muted)]">{{ item.displayPath }}</span>
               <span class="rounded-full border border-[var(--ui-line)] px-1.5 py-0.5 text-[10px] text-[var(--ui-text-secondary)]">
-                {{ item.connectMode === 'http' ? t("upstream.backups.modeHttp") : t("upstream.backups.modeStdio") }}
+                {{ item.connectMode === 'http' ? 'HTTP Direct' : 'mcp-stdio Bridge' }}
               </span>
               <span
                 v-if="item.restoredAtMs"
                 class="rounded-full bg-[var(--ui-success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--ui-success)]"
               >
-                {{ t("upstream.backups.restored") }}
+                Restored
               </span>
             </div>
             <p class="text-[11px] text-[var(--ui-text-secondary)]">
-              {{ t("upstream.backups.removedKeys") }} <code class="font-mono">{{ item.removedKeys.join(', ') }}</code>
-              · {{ t("upstream.backups.injectedKey") }} <code class="font-mono">{{ item.injectedKey }}</code>
+              Removed: <code class="font-mono">{{ item.removedKeys.join(', ') }}</code>
+              · Injected entry: <code class="font-mono">{{ item.injectedKey }}</code>
               · {{ formatFullDateTime(item.createdAtMs) }}
             </p>
           </div>
@@ -67,7 +66,7 @@ const emit = defineEmits<{
             @click="emit('restore', item)"
           >
             <RotateCcw v-if="restoringBackupId !== item.id" :size="12" />
-            {{ t("upstream.backups.restore") }}
+            Restore Original
           </BaseButton>
         </div>
       </div>

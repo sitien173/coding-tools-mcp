@@ -1,7 +1,6 @@
 import { computed, ref } from "vue";
 import type { HealthItem } from "$lib/api/health";
 import { isActionableHealthFailure } from "$lib/ui-model";
-import { t } from "../i18n";
 
 const globalHealthItems = ref<HealthItem[]>([]);
 const globalHealthError = ref<string | null>(null);
@@ -12,7 +11,7 @@ export const globalHealthSummary = computed(() => {
   if (globalHealthError.value) {
     return {
       state: "error" as const,
-      label: t("health.state.checkFailed"),
+      label: "Check Failed",
       detail: globalHealthError.value,
       failed,
       total,
@@ -21,8 +20,8 @@ export const globalHealthSummary = computed(() => {
   if (failed.length > 0) {
     return {
       state: "warning" as const,
-      label: t("health.state.needsAttention"),
-      detail: t("health.detail.failedCount", { failed: failed.length, total }),
+      label: "Attention Needed",
+      detail: `${failed.length} / ${total} health checks failed`,
       failed,
       total,
     };
@@ -30,16 +29,16 @@ export const globalHealthSummary = computed(() => {
   if (total > 0) {
     return {
       state: "healthy" as const,
-      label: t("health.state.healthy"),
-      detail: t("health.detail.allPassed", { total }),
+      label: "Connected",
+      detail: `All ${total} health checks passed`,
       failed,
       total,
     };
   }
   return {
     state: "unknown" as const,
-    label: t("health.state.pending"),
-    detail: t("health.detail.notCheckedYet"),
+    label: "Pending Check",
+    detail: "System health has not been checked yet",
     failed,
     total,
   };

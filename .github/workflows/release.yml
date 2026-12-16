@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "要创建或更新的 Release 标签，例如 v0.3.10"
+        description: "Release tag to create or update, e.g. v0.3.10"
         required: true
         type: string
       platform:
-        description: "构建平台（补发时选择缺失的平台）"
+        description: "Target platform (select a missing platform when backfilling)"
         type: choice
         default: all
         options:
@@ -19,18 +19,18 @@ on:
           - linux-headless
           - artifacts-only
       reuse_run_id:
-        description: "artifacts-only 模式：同版本历史发布流水线 Run ID"
+        description: "artifacts-only mode: run ID of a previous release workflow for the same version"
         required: false
         type: string
       macos_runner:
-        description: "macOS 构建机器（Intel 避开 ARM64 排队，可交叉编译通用包）"
+        description: "macOS runner (Intel avoids ARM64 queue and cross-compiles universal packages)"
         type: choice
         default: macos-15-intel
         options:
           - macos-15-intel
           - macos-15
       release_notes:
-        description: "可选的版本更新说明"
+        description: "Optional release notes"
         required: false
         type: string
 
@@ -58,7 +58,7 @@ jobs:
           node-version: "24"
           cache: pnpm
 
-      - name: 校验版本源与 Release 标签
+      - name: Validate version sources and release tag
         id: version
         env:
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
@@ -90,22 +90,22 @@ jobs:
           workspaces: src-tauri
           cache-on-failure: true
 
-      - name: 安装前端依赖
+      - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: 检查前端
+      - name: Check frontend
         run: |
           pnpm run check
           pnpm run test:ui
 
-      - name: 运行 Rust 测试
+      - name: Run Rust tests
         working-directory: src-tauri
         run: cargo test --locked
 
-      - name: 仅构建 Windows NSIS 安装程序
+      - name: Build Windows NSIS installer only
         run: pnpm run tauri build --bundles nsis
 
-      - name: 上传 Windows EXE
+      - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: windows-exe
@@ -135,30 +135,30 @@ jobs:
           workspaces: src-tauri
           cache-on-failure: true
 
-      - name: 安装前端依赖
+      - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: 检查前端
+      - name: Check frontend
         run: |
           pnpm run check
           pnpm run test:ui
 
-      - name: 运行 Rust 测试
+      - name: Run Rust tests
         working-directory: src-tauri
         run: cargo test --locked
 
-      - name: 仅构建通用版 macOS DMG
+      - name: Build universal macOS DMG only
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
         run: node scripts/build-macos-universal.mjs --bundles dmg
 
-      - name: 校验 macOS Universal 双架构、签名与 Info.plist 门禁
+      - name: Verify macOS universal binary, signing, and Info.plist
         run: |
           set -euo pipefail
           DMG="$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)"
           bash scripts/verify-macos-bundle.sh --dmg "$DMG"
 
-      - name: 上传 macOS DMG
+      - name: Upload macOS DMG
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
@@ -172,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装交叉编译工具链
+      - name: Install cross-compilation toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config gcc-aarch64-linux-gnu
@@ -187,11 +187,11 @@ jobs:
           cache-on-failure: true
           key: linux-headless
 
-      - name: 运行无 UI 核心测试
+      - name: Run headless core tests
         working-directory: src-tauri
         run: cargo test --no-default-features --lib --bin coding-tools-mcp --tests --locked
 
-      - name: 构建 Linux Headless (x86_64 & aarch64)
+      - name: Build Linux headless (x86_64 & aarch64)
         working-directory: src-tauri
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
@@ -204,7 +204,7 @@ jobs:
           tar -C target/aarch64-unknown-linux-gnu/release -czf "dist-headless/coding-tools-mcp-v${VERSION}-linux-aarch64-headless.tar.gz" coding-tools-mcp
           (cd dist-headless && sha256sum *.tar.gz > SHA256SUMS.txt)
 
-      - name: 上传 Linux Headless 压缩包与校验清单
+      - name: Upload Linux headless archives and checksums
         uses: actions/upload-artifact@v4
         with:
           name: linux-headless
@@ -220,7 +220,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 Tauri Linux 桌面依赖
+      - name: Install Tauri Linux desktop dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -250,20 +250,20 @@ jobs:
           cache-on-failure: true
           key: linux-desktop
 
-      - name: 安装前端依赖与校验
+      - name: Install frontend dependencies and verify
         run: |
           pnpm install --frozen-lockfile
           pnpm run check
           pnpm run test:ui
 
-      - name: 运行 Linux 桌面 Rust 测试
+      - name: Run Linux desktop Rust tests
         working-directory: src-tauri
         run: cargo test --locked
 
-      - name: 构建 Linux 桌面安装包 (deb + AppImage)
+      - name: Build Linux desktop installers (deb + AppImage)
         run: pnpm run tauri build --bundles deb,appimage
 
-      - name: 上传 Linux 桌面安装包
+      - name: Upload Linux desktop installers
         uses: actions/upload-artifact@v4
         with:
           name: linux-desktop
@@ -293,35 +293,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 下载 Windows EXE
+      - name: Download Windows EXE
         if: needs.build-windows.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: windows-exe
           path: dist/windows
 
-      - name: 下载 macOS DMG
+      - name: Download macOS DMG
         if: needs.build-universal-macos.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: macos-dmg
           path: dist/macos
 
-      - name: 下载 Linux Headless 产物
+      - name: Download Linux headless artifacts
         if: needs.build-linux-headless.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: linux-headless
           path: dist/linux-headless
 
-      - name: 下载 Linux 桌面产物
+      - name: Download Linux desktop artifacts
         if: needs.build-linux-desktop.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: linux-desktop
           path: dist/linux-desktop
 
-      - name: 复用同源码的历史流水线产物
+      - name: Reuse prior workflow artifacts from the same commit
         if: inputs.platform == 'artifacts-only'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -353,7 +353,7 @@ jobs:
             fi
           done
 
-      - name: 收集成功平台的安装包
+      - name: Collect installers from succeeded platforms
         id: assets
         shell: bash
         run: |
@@ -374,7 +374,7 @@ jobs:
             echo EOF
           } >> "$GITHUB_OUTPUT"
 
-      - name: 检查现有标签与构建源码是否一致
+      - name: Verify existing tag matches built commit
         env:
           RELEASE_TAG: ${{ needs.verify-version.outputs.release_tag }}
         shell: bash
@@ -389,7 +389,7 @@ jobs:
             fi
           fi
 
-      - name: 创建或补充 Release（仅成功平台）
+      - name: Create or update release (succeeded platforms only)
         uses: softprops/action-gh-release@v2
         with:
           repository: ${{ github.repository }}

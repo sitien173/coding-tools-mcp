@@ -8,7 +8,6 @@ const { createResource } = await loadTs("src/lib/async-resource.ts");
 const { mergeOwnedChanges } = await loadTs("src/lib/runtime-settings-draft.ts");
 const { createWriteQueue } = await loadTs("src/lib/queued-writes.ts");
 const unsaved = await loadTs("src/lib/unsaved-changes.ts");
-const { locale, setLocale } = await loadTs("src/lib/i18n.ts");
 
 const defer = () => {
   let resolve, reject;
@@ -19,29 +18,17 @@ const defer = () => {
   return { promise, resolve, reject };
 };
 
-test("未知状态保持中性，执行中与待验收和完成分别表达", () => {
-  const prevLocale = locale.value;
-  try {
-    setLocale("en");
-    for (const status of [undefined, "unknown", "unrecognized"]) {
-      assert.equal(statusPresentation(status).tone, "neutral");
-    }
-    const enRunning = statusPresentation("running").label;
-    assert.equal(enRunning, "Running");
-    assert.equal(statusPresentation("awaiting_acceptance").tone, "warning");
-    assert.equal(statusPresentation("completed").tone, "success");
-    assert.equal(statusPresentation("blocked").tone, "danger");
-
-    setLocale("zh-CN");
-    const zhRunning = statusPresentation("running").label;
-    assert.equal(zhRunning, "运行中");
-    assert.notEqual(enRunning, zhRunning);
-  } finally {
-    setLocale(prevLocale);
+test("unknown status stays neutral while running, pending review, completed, and blocked map to distinct tones", () => {
+  for (const status of [undefined, "unknown", "unrecognized"]) {
+    assert.equal(statusPresentation(status).tone, "neutral");
   }
+  assert.equal(statusPresentation("running").label, "Running");
+  assert.equal(statusPresentation("awaiting_acceptance").tone, "warning");
+  assert.equal(statusPresentation("completed").tone, "success");
+  assert.equal(statusPresentation("blocked").tone, "danger");
 });
 
-test("旧设置入口映射到唯一管理位置，导航具有完整五页与五分类", () => {
+test("legacy settings routes map to canonical panels and nav exposes five workspace and settings sections", () => {
   assert.deepEqual(legacySettingsSection("keys"), { section: "connection", panel: "keys" });
   for (const path of ["gateway", "frp"]) {
     assert.equal(legacySettingsSection(path).section, "connection");
@@ -52,7 +39,7 @@ test("旧设置入口映射到唯一管理位置，导航具有完整五页与�
   assert.equal(SETTINGS_NAV.length, 5);
 });
 
-test("同一工作区请求去重，包括强制刷新；不同资源互不覆盖", async () => {
+test("in-flight requests deduplicate including force refresh and separate resources stay isolated", async () => {
   const r = createResource();
   const a = createResource();
   const pending = defer();
@@ -72,7 +59,7 @@ test("同一工作区请求去重，包括强制刷新；不同资源互不覆�
   assert.equal(a.state.value.id, "workspace-B");
 });
 
-test("缓存过期才重新请求；失败保留旧数据且标记过期；重试清除错误", async () => {
+test("expired cache refetches, failures keep stale data, and retries clear errors", async () => {
   let clock = 100;
   const r = createResource(50, () => {}, () => clock);
   await r.get(async () => 1);
@@ -88,7 +75,7 @@ test("缓存过期才重新请求；失败保留旧数据且标记过期；重�
   assert.equal(r.stale(), false);
 });
 
-test("缓存失效后的晚返回结果不能覆盖新请求，也不能结束新请求的 loading", async () => {
+test("late responses after invalidation do not overwrite newer requests or end loading", async () => {
   const r = createResource();
   const old = defer();
   const next = defer();
@@ -105,7 +92,7 @@ test("缓存失效后的晚返回结果不能覆盖新请求，也不能结束�
   assert.equal(r.state.loading, false);
 });
 
-test("用户操作更新缓存后，旧后台错误不能覆盖验收成功结果", async () => {
+test("old background errors do not overwrite user-updated cache state", async () => {
   const r = createResource();
   const old = defer();
   const p = r.get(() => old.promise);
@@ -117,7 +104,7 @@ test("用户操作更新缓存后，旧后台错误不能覆盖验收成功结�
   assert.equal(r.state.loading, false);
 });
 
-test("设置保存仅更新本分类中真正修改的字段，保留其他分类的新值", () => {
+test("saving settings merges only fields changed in the owned section", () => {
   const baseline = { auth: "bearer", restore: true, commands: "git" };
   const draft = { auth: "oauth", restore: true, commands: "old" };
   const latest = { auth: "bearer", restore: false, commands: "git,cargo" };
@@ -126,7 +113,7 @@ test("设置保存仅更新本分类中真正修改的字段，保留其他分�
   assert.equal(latest.auth, "bearer");
 });
 
-test("工作区不同保存分组串行读取最新配置，前一次失败不阻塞后续保存", async () => {
+test("workspace write queue serializes updates and recovers after a failed save", async () => {
   const queue = createWriteQueue();
   let profile = { name: "before", history: true };
   const gate = defer();
@@ -162,70 +149,48 @@ const renderer = createRenderer({
   patchProp() {},
 });
 
-test("草稿保护支持取消、失败保留、保存并离开与放弃；卸载移除登记", async () => {
-  const prevLocale = locale.value;
-  setLocale("en");
-  try {
-    const dirty = ref(true);
-    let failure = true;
-    const app = renderer.createApp({
-      setup() {
-        unsaved.useUnsavedChanges("Test Settings", dirty, async () => {
-          if (failure) return false;
-          dirty.value = false;
-          return true;
-        });
-        return () => null;
-      },
-    });
-    app.mount({});
-    assert.equal(unsaved.hasUnsavedChanges.value, true);
-    let navigation = unsaved.confirmUnsavedChanges();
-    await unsaved.resolveUnsavedChanges("save");
-    assert.equal(unsaved.unsavedDialogOpen.value, true);
-    assert.match(unsaved.unsavedError.value, /Failed to save Test Settings/);
-    assert.equal(dirty.value, true);
-    await unsaved.resolveUnsavedChanges("cancel");
-    assert.equal(await navigation, false);
-    assert.equal(dirty.value, true);
-    failure = false;
-    navigation = unsaved.confirmUnsavedChanges();
-    await unsaved.resolveUnsavedChanges("save");
-    assert.equal(await navigation, true);
-    assert.equal(dirty.value, false);
-    dirty.value = true;
-    await nextTick();
-    navigation = unsaved.confirmUnsavedChanges();
-    await unsaved.resolveUnsavedChanges("discard");
-    assert.equal(await navigation, true);
-    app.unmount();
-    assert.equal(unsaved.hasUnsavedChanges.value, false);
-  } finally {
-    setLocale(prevLocale);
-  }
+test("unsaved changes guard supports cancel, keep on error, save and leave, discard, and unmount cleanup", async () => {
+  const dirty = ref(true);
+  let failure = true;
+  const app = renderer.createApp({
+    setup() {
+      unsaved.useUnsavedChanges("Test Settings", dirty, async () => {
+        if (failure) return false;
+        dirty.value = false;
+        return true;
+      });
+      return () => null;
+    },
+  });
+  app.mount({});
+  assert.equal(unsaved.hasUnsavedChanges.value, true);
+  let navigation = unsaved.confirmUnsavedChanges();
+  await unsaved.resolveUnsavedChanges("save");
+  assert.equal(unsaved.unsavedDialogOpen.value, true);
+  assert.match(unsaved.unsavedError.value, /Failed to save Test Settings/);
+  assert.equal(dirty.value, true);
+  await unsaved.resolveUnsavedChanges("cancel");
+  assert.equal(await navigation, false);
+  assert.equal(dirty.value, true);
+  failure = false;
+  navigation = unsaved.confirmUnsavedChanges();
+  await unsaved.resolveUnsavedChanges("save");
+  assert.equal(await navigation, true);
+  assert.equal(dirty.value, false);
+  dirty.value = true;
+  await nextTick();
+  navigation = unsaved.confirmUnsavedChanges();
+  await unsaved.resolveUnsavedChanges("discard");
+  assert.equal(await navigation, true);
+  app.unmount();
+  assert.equal(unsaved.hasUnsavedChanges.value, false);
 });
 
-test("公网未启用和连接未检查保持中性，不表达为连接正常", () => {
-  const prevLocale = locale.value;
-  try {
-    setLocale("en");
-    const enDisabled = connectionHealthPresentation({ ok: true, detail: "公网入口未启用（仅本地模式）" });
-    const enUnchecked = connectionHealthPresentation({ ok: false, detail: "服务已停止，连接未检查。" });
-    assert.deepEqual(enDisabled, { status: "stopped", label: "Disabled" });
-    assert.deepEqual(enUnchecked, { status: "unknown", label: "Unchecked" });
-    assert.equal(connectionHealthPresentation({ ok: true, detail: "HTTP 200" }).label, "Healthy");
-    assert.equal(connectionHealthPresentation({ ok: false, detail: "连接超时" }).label, "Failed");
-
-    setLocale("zh-CN");
-    const zhDisabled = connectionHealthPresentation({ ok: true, detail: "公网入口未启用（仅本地模式）" });
-    const zhUnchecked = connectionHealthPresentation({ ok: false, detail: "服务已停止，连接未检查。" });
-    assert.deepEqual(zhDisabled, { status: "stopped", label: "未启用" });
-    assert.deepEqual(zhUnchecked, { status: "unknown", label: "未检查" });
-    assert.equal(connectionHealthPresentation({ ok: true, detail: "HTTP 200" }).label, "正常");
-    assert.equal(connectionHealthPresentation({ ok: false, detail: "连接超时" }).label, "失败");
-    assert.notEqual(enDisabled.label, zhDisabled.label);
-    assert.notEqual(enUnchecked.label, zhUnchecked.label);
-  } finally {
-    setLocale(prevLocale);
-  }
+test("disabled and unchecked connection health states stay neutral instead of healthy", () => {
+  const disabled = connectionHealthPresentation({ ok: true, detail: "Public endpoint is Disabled (local-only mode)" });
+  const unchecked = connectionHealthPresentation({ ok: false, detail: "Service is stopped; connection Unchecked." });
+  assert.deepEqual(disabled, { status: "stopped", label: "Disabled" });
+  assert.deepEqual(unchecked, { status: "unknown", label: "Unchecked" });
+  assert.equal(connectionHealthPresentation({ ok: true, detail: "HTTP 200" }).label, "Healthy");
+  assert.equal(connectionHealthPresentation({ ok: false, detail: "Connection timed out" }).label, "Failed");
 });

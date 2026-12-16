@@ -42,7 +42,7 @@ pub async fn cmd_upstream(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         other => Err(format!(
-            "未知 upstream 子命令 `{other}`。运行 `coding-tools-mcp upstream --help` 查看用法。"
+            "Unknown upstream subcommand `{other}`. Run `coding-tools-mcp upstream --help` for usage."
         )),
     }
 }
@@ -50,7 +50,7 @@ pub async fn cmd_upstream(args: &[String]) -> Result<(), String> {
 fn print_upstream_help() {
     println!(
         "\
-管理聚合的上游 MCP 服务（Stdio / Streamable HTTP / Legacy SSE）
+Manage aggregated upstream MCP servers (Stdio / Streamable HTTP / Legacy SSE)
 
 USAGE:
   coding-tools-mcp upstream list [--json]
@@ -83,17 +83,17 @@ fn cmd_list(args: &[String]) -> Result<(), String> {
         println!(
             "{}",
             serde_json::to_string_pretty(&overview)
-                .map_err(|err| format!("序列化输出失败: {err}"))?
+                .map_err(|err| format!("Failed to serialize output: {err}"))?
         );
         return Ok(());
     }
 
     println!(
-        "MCP 聚合状态 : {}（内置 {} + 直出/置顶 {} + 单服门面 {} + 全局代理 {} = 共 {} 工具 · 告警阈值 {}）",
+        "MCP Hub Status: {} (builtin {} + direct/pinned {} + per-server facade {} + global proxy {} = {} tools total · warning threshold {})",
         if overview.enabled {
-            "已开启"
+            "enabled"
         } else {
-            "已关闭"
+            "disabled"
         },
         overview.builtin_tool_count,
         overview.direct_exposed_tool_count,
@@ -101,13 +101,13 @@ fn cmd_list(args: &[String]) -> Result<(), String> {
         overview.proxy_meta_tool_count,
         overview.total_exposed_tool_count,
         if overview.direct_tools_warning_threshold == 0 {
-            "已关闭".to_string()
+            "disabled".to_string()
         } else {
             overview.direct_tools_warning_threshold.to_string()
         }
     );
     if overview.servers.is_empty() {
-        println!("尚未配置任何上游 MCP 服务。可使用 `coding-tools-mcp upstream add` 或 `upstream import --scan` 添加。");
+        println!("No upstream MCP servers configured yet. Use `coding-tools-mcp upstream add` or `upstream import --scan`.");
         return Ok(());
     }
     println!();
@@ -133,7 +133,7 @@ fn cmd_list(args: &[String]) -> Result<(), String> {
                 format!("{}/{}", item.enabled_tool_count, item.total_tool_count)
             }
         } else {
-            "未同步".to_string()
+            "not synced".to_string()
         };
         println!(
             "{:<18} {:<15} {:<14} {:<8} {:<14} {}",
@@ -189,16 +189,18 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
             "--stdio" => {
                 parsed.stdio_cmd = Some(
                     args.get(idx + 1)
-                        .ok_or("`--stdio` 需要指定可执行命令")?
+                        .ok_or("`--stdio` requires an executable command")?
                         .clone(),
                 );
                 idx += 2;
             }
             "--arg" => {
                 // Single repeatable argument flag: preserves values starting with `--` (e.g. `--port`).
-                parsed
-                    .stdio_args
-                    .push(args.get(idx + 1).ok_or("`--arg` 需要指定参数值")?.clone());
+                parsed.stdio_args.push(
+                    args.get(idx + 1)
+                        .ok_or("`--arg` requires an argument value")?
+                        .clone(),
+                );
                 idx += 2;
             }
             "--args" => {
@@ -214,21 +216,25 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
                 break;
             }
             "--cwd" => {
-                parsed.cwd = Some(args.get(idx + 1).ok_or("`--cwd` 需要指定目录")?.clone());
+                parsed.cwd = Some(
+                    args.get(idx + 1)
+                        .ok_or("`--cwd` requires a directory")?
+                        .clone(),
+                );
                 idx += 2;
             }
             "--http" => {
-                parsed.http_url = Some(args.get(idx + 1).ok_or("`--http` 需要指定 URL")?.clone());
+                parsed.http_url = Some(args.get(idx + 1).ok_or("`--http` requires a URL")?.clone());
                 idx += 2;
             }
             "--sse" => {
-                parsed.sse_url = Some(args.get(idx + 1).ok_or("`--sse` 需要指定 URL")?.clone());
+                parsed.sse_url = Some(args.get(idx + 1).ok_or("`--sse` requires a URL")?.clone());
                 idx += 2;
             }
             "--bearer" => {
                 parsed.bearer = Some(
                     args.get(idx + 1)
-                        .ok_or("`--bearer` 需要指定 Token")?
+                        .ok_or("`--bearer` requires a token")?
                         .clone(),
                 );
                 idx += 2;
@@ -242,10 +248,10 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
                 let flag = args[idx].as_str();
                 let v = args
                     .get(idx + 1)
-                    .ok_or_else(|| format!("`{flag}` 需要 K=V 格式"))?;
+                    .ok_or_else(|| format!("`{flag}` requires KEY=VALUE format"))?;
                 let (k, val) = v
                     .split_once('=')
-                    .ok_or_else(|| format!("无效环境变量 `{v}`，应为 KEY=VALUE"))?;
+                    .ok_or_else(|| format!("Invalid env entry `{v}`; expected KEY=VALUE"))?;
                 if force_secret || is_sensitive_key(k) {
                     parsed
                         .env_secret
@@ -262,10 +268,10 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
                 let flag = args[idx].as_str();
                 let v = args
                     .get(idx + 1)
-                    .ok_or_else(|| format!("`{flag}` 需要 Key:Value 格式"))?;
+                    .ok_or_else(|| format!("`{flag}` requires Key:Value format"))?;
                 let (k, val) = v
                     .split_once(':')
-                    .ok_or_else(|| format!("无效 Header `{v}`，应为 Key:Value"))?;
+                    .ok_or_else(|| format!("Invalid header `{v}`; expected Key:Value"))?;
                 if force_secret || is_sensitive_key(k) {
                     parsed
                         .headers_secret
@@ -278,22 +284,28 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
                 idx += 2;
             }
             "--mode" => {
-                let v = args.get(idx + 1).ok_or("`--mode` 需要 direct 或 proxy")?;
+                let v = args
+                    .get(idx + 1)
+                    .ok_or("`--mode` requires direct or proxy")?;
                 parsed.mode = UpstreamExposeMode::parse_str(v)?;
                 idx += 2;
             }
             "--name" => {
-                parsed.name = Some(args.get(idx + 1).ok_or("`--name` 需要名称")?.clone());
+                parsed.name = Some(args.get(idx + 1).ok_or("`--name` requires a name")?.clone());
                 idx += 2;
             }
             "--desc" | "--description" => {
                 parsed.description = args
                     .get(idx + 1)
-                    .ok_or("`--description` 需要说明文本")?
+                    .ok_or("`--description` requires a description")?
                     .clone();
                 idx += 2;
             }
-            other => return Err(format!("`upstream add` 不支持参数 `{other}`")),
+            other => {
+                return Err(format!(
+                    "`upstream add` does not support argument `{other}`"
+                ))
+            }
         }
     }
     Ok(parsed)
@@ -301,7 +313,7 @@ fn parse_add_args(args: &[String]) -> Result<ParsedAddArgs, String> {
 
 async fn cmd_add(args: &[String]) -> Result<(), String> {
     let Some(alias_raw) = args.first().map(String::as_str) else {
-        return Err("缺少 <ALIAS>。运行 `coding-tools-mcp upstream --help` 查看用法。".into());
+        return Err("Missing <ALIAS>. Run `coding-tools-mcp upstream --help` for usage.".into());
     };
     if alias_raw == "-h" || alias_raw == "--help" {
         print_upstream_help();
@@ -333,7 +345,7 @@ async fn cmd_add(args: &[String]) -> Result<(), String> {
         },
         _ => {
             return Err(
-                "必须且只能指定一种传输类型：`--stdio <CMD>`、`--http <URL>` 或 `--sse <URL>`"
+                "Specify exactly one transport: `--stdio <CMD>`, `--http <URL>`, or `--sse <URL>`"
                     .into(),
             );
         }
@@ -372,14 +384,14 @@ async fn cmd_add(args: &[String]) -> Result<(), String> {
     notify_daemon_upstream_reload().await;
 
     println!(
-        "已添加上游 MCP `{}`（id: {} · 模式: {} · 传输: {}）",
+        "Added upstream MCP `{}` (id: {} · mode: {} · transport: {})",
         saved.alias,
         saved.id,
         saved.expose_mode.as_str(),
         saved.transport.kind_label()
     );
     println!(
-        "提示：运行 `coding-tools-mcp upstream test {}` 以验证连接并同步工具清单。",
+        "Tip: run `coding-tools-mcp upstream test {}` to verify the connection and sync tools.",
         saved.alias
     );
     Ok(())
@@ -387,7 +399,7 @@ async fn cmd_add(args: &[String]) -> Result<(), String> {
 
 async fn cmd_remove(args: &[String]) -> Result<(), String> {
     let Some(target) = args.first().map(String::as_str) else {
-        return Err("请指定要移除的上游别名或 ID".into());
+        return Err("Specify the upstream alias or ID to remove".into());
     };
     let settings = AppSettings::load_or_default();
     let srv = find_server(&settings, target)?;
@@ -396,7 +408,7 @@ async fn cmd_remove(args: &[String]) -> Result<(), String> {
     hub.disconnect_server(&srv.id, true).await;
     notify_daemon_upstream_reload().await;
     println!(
-        "已移除上游 MCP `{}`（{}）并清理关联凭据。",
+        "Removed upstream MCP `{}` ({}) and cleared associated credentials.",
         srv.alias, srv.id
     );
     Ok(())
@@ -404,7 +416,7 @@ async fn cmd_remove(args: &[String]) -> Result<(), String> {
 
 async fn cmd_set_enabled(args: &[String], enabled: bool) -> Result<(), String> {
     let Some(target) = args.first().map(String::as_str) else {
-        return Err("请指定上游别名或 ID".into());
+        return Err("Specify an upstream alias or ID".into());
     };
     let settings = AppSettings::load_or_default();
     let mut srv = find_server(&settings, target)?;
@@ -413,8 +425,8 @@ async fn cmd_set_enabled(args: &[String], enabled: bool) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     notify_daemon_upstream_reload().await;
     println!(
-        "已{}上游 MCP `{}`。",
-        if enabled { "启用" } else { "停用" },
+        "{} upstream MCP `{}`.",
+        if enabled { "Enabled" } else { "Disabled" },
         srv.alias
     );
     Ok(())
@@ -422,7 +434,7 @@ async fn cmd_set_enabled(args: &[String], enabled: bool) -> Result<(), String> {
 
 async fn cmd_set_mode(args: &[String]) -> Result<(), String> {
     let (Some(target), Some(raw_mode)) = (args.first(), args.get(1)) else {
-        return Err("用法: `coding-tools-mcp upstream mode <ALIAS_OR_ID> <direct|proxy>`".into());
+        return Err("Usage: `coding-tools-mcp upstream mode <ALIAS_OR_ID> <direct|proxy>`".into());
     };
     let mode = UpstreamExposeMode::parse_str(raw_mode)?;
     let settings = AppSettings::load_or_default();
@@ -432,7 +444,7 @@ async fn cmd_set_mode(args: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     notify_daemon_upstream_reload().await;
     println!(
-        "已将上游 MCP `{}` 暴露模式切换为 `{}`。",
+        "Switched upstream MCP `{}` exposure mode to `{}`.",
         srv.alias,
         mode.as_str()
     );
@@ -443,7 +455,9 @@ fn parse_on_off(raw: &str, flag: &str) -> Result<bool, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "on" | "true" | "1" | "yes" => Ok(true),
         "off" | "false" | "0" | "no" => Ok(false),
-        other => Err(format!("`{flag}` 不支持值 `{other}`（可选 on / off）")),
+        other => Err(format!(
+            "`{flag}` does not support value `{other}` (expected on / off)"
+        )),
     }
 }
 
@@ -451,11 +465,11 @@ async fn cmd_config(args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         let cfg = AppSettings::load_or_default().upstream_mcp;
         println!(
-            "全局聚合开关      : {}",
+            "Global Hub        : {}",
             if cfg.enabled { "on" } else { "off" }
         );
         println!(
-            "单服专属门面      : {} (<alias>__mcp)",
+            "Per-Server Facade : {} (<alias>__mcp)",
             if cfg.expose_per_server_proxy_tools {
                 "on"
             } else {
@@ -463,7 +477,7 @@ async fn cmd_config(args: &[String]) -> Result<(), String> {
             }
         );
         println!(
-            "始终暴露全局代理  : {}",
+            "Always Proxy Tools: {}",
             if cfg.always_expose_proxy_tools {
                 "on"
             } else {
@@ -471,9 +485,9 @@ async fn cmd_config(args: &[String]) -> Result<(), String> {
             }
         );
         println!(
-            "直出告警阈值      : {}",
+            "Direct Threshold  : {}",
             if cfg.direct_tools_warning_threshold == 0 {
-                "0 (已关闭)".to_string()
+                "0 (disabled)".to_string()
             } else {
                 cfg.direct_tools_warning_threshold.to_string()
             }
@@ -489,34 +503,39 @@ async fn cmd_config(args: &[String]) -> Result<(), String> {
     while idx < args.len() {
         match args[idx].as_str() {
             "--enabled" => {
-                let v = args.get(idx + 1).ok_or("`--enabled` 需要 on 或 off")?;
+                let v = args.get(idx + 1).ok_or("`--enabled` requires on or off")?;
                 enabled = Some(parse_on_off(v, "--enabled")?);
                 idx += 2;
             }
             "--per-server-proxy" => {
                 let v = args
                     .get(idx + 1)
-                    .ok_or("`--per-server-proxy` 需要 on 或 off")?;
+                    .ok_or("`--per-server-proxy` requires on or off")?;
                 per_server_proxy = Some(parse_on_off(v, "--per-server-proxy")?);
                 idx += 2;
             }
             "--always-proxy" => {
-                let v = args.get(idx + 1).ok_or("`--always-proxy` 需要 on 或 off")?;
+                let v = args
+                    .get(idx + 1)
+                    .ok_or("`--always-proxy` requires on or off")?;
                 always_proxy = Some(parse_on_off(v, "--always-proxy")?);
                 idx += 2;
             }
             "--direct-threshold" => {
                 let v = args
                     .get(idx + 1)
-                    .ok_or("`--direct-threshold` 需要整数（0=关闭，或 5~200）")?;
-                let parsed = v
-                    .trim()
-                    .parse::<usize>()
-                    .map_err(|_| format!("无效阈值 `{v}`，请提供整数（0 或 5~200）"))?;
+                    .ok_or("`--direct-threshold` requires an integer (0=disabled, or 5..=200)")?;
+                let parsed = v.trim().parse::<usize>().map_err(|_| {
+                    format!("Invalid threshold `{v}`; provide an integer (0 or 5..=200)")
+                })?;
                 direct_threshold = Some(clamp_direct_tools_warning_threshold(parsed));
                 idx += 2;
             }
-            other => return Err(format!("`upstream config` 不支持参数 `{other}`")),
+            other => {
+                return Err(format!(
+                    "`upstream config` does not support argument `{other}`"
+                ))
+            }
         }
     }
 
@@ -529,7 +548,7 @@ async fn cmd_config(args: &[String]) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     notify_daemon_upstream_reload().await;
     println!(
-        "已更新 MCP 聚合全局配置（单服门面: {} · 始终全局代理: {} · 直出告警阈值: {}）。",
+        "Updated global MCP Hub config (per-server facade: {} · always proxy: {} · direct threshold: {}).",
         if updated.expose_per_server_proxy_tools {
             "on"
         } else {
@@ -559,14 +578,14 @@ fn maybe_print_large_direct_hint(alias: &str, tool_count: usize, settings: &AppS
         .is_some_and(|s| s.expose_mode == UpstreamExposeMode::Direct);
     if is_direct {
         println!(
-            "提示：`{alias}` 共 {tool_count} 个工具（超过直出告警阈值 {threshold}）。可运行 `coding-tools-mcp upstream mode {alias} proxy` 切为代理模式（自动暴露专属门面 `{alias}__mcp`），再用 `upstream tools {alias} --pin <TOOL>` 置顶高频工具。"
+            "Tip: `{alias}` has {tool_count} tools (above direct warning threshold {threshold}). Run `coding-tools-mcp upstream mode {alias} proxy` to switch to proxy mode (exposing `{alias}__mcp`) and pin frequent tools with `upstream tools {alias} --pin <TOOL>`."
         );
     }
 }
 
 async fn cmd_test(args: &[String]) -> Result<(), String> {
     let Some(target) = args.first().map(String::as_str) else {
-        return Err("请指定要测试的上游别名或 ID".into());
+        return Err("Specify the upstream alias or ID to test".into());
     };
     let settings = AppSettings::load_or_default();
     let hub = UpstreamHub::new();
@@ -575,7 +594,7 @@ async fn cmd_test(args: &[String]) -> Result<(), String> {
     if res.ok {
         notify_daemon_upstream_reload().await;
         println!(
-            "连接成功 ✓  {} ({}) · {} ms · 协议 {} · 发现 {} 个工具",
+            "Connected ✓  {} ({}) · {} ms · protocol {} · {} tool(s) discovered",
             res.alias,
             if res.server_name.is_empty() {
                 "upstream"
@@ -589,14 +608,14 @@ async fn cmd_test(args: &[String]) -> Result<(), String> {
         maybe_print_large_direct_hint(&res.alias, res.tool_count, &settings);
         Ok(())
     } else {
-        let err = res.error.unwrap_or_else(|| "未知错误".into());
+        let err = res.error.unwrap_or_else(|| "Unknown error".into());
         if !res.stderr_tail.is_empty() {
-            eprintln!("最近 stderr 输出:");
+            eprintln!("Recent stderr output:");
             for line in res.stderr_tail.iter().rev().take(6).rev() {
                 eprintln!("  {line}");
             }
         }
-        Err(format!("测试上游 MCP `{target}` 失败: {err}"))
+        Err(format!("Failed to test upstream MCP `{target}`: {err}"))
     }
 }
 
@@ -615,7 +634,7 @@ async fn cmd_sync(args: &[String]) -> Result<(), String> {
             .collect()
     };
     if targets.is_empty() {
-        println!("没有需要同步的启用上游 MCP。");
+        println!("No enabled upstream MCP servers to sync.");
         return Ok(());
     }
     let mut failed = 0usize;
@@ -624,16 +643,16 @@ async fn cmd_sync(args: &[String]) -> Result<(), String> {
         let res = hub.test_and_sync_server(&srv.id, Some(&settings)).await;
         if res.ok {
             println!(
-                "  ✓ {:<18} {} 个工具 ({} ms)",
+                "  ✓ {:<18} {} tool(s) ({} ms)",
                 res.alias, res.tool_count, res.latency_ms
             );
             large_direct.push((res.alias, res.tool_count));
         } else {
             failed += 1;
             println!(
-                "  ✗ {:<18} 失败: {}",
+                "  ✗ {:<18} failed: {}",
                 res.alias,
-                res.error.unwrap_or_else(|| "未知错误".into())
+                res.error.unwrap_or_else(|| "Unknown error".into())
             );
         }
     }
@@ -643,7 +662,9 @@ async fn cmd_sync(args: &[String]) -> Result<(), String> {
         maybe_print_large_direct_hint(&alias, count, &settings);
     }
     if failed > 0 {
-        Err(format!("同步完成，但有 {failed} 个上游失败"))
+        Err(format!(
+            "Sync finished with {failed} failed upstream server(s)"
+        ))
     } else {
         Ok(())
     }
@@ -652,7 +673,7 @@ async fn cmd_sync(args: &[String]) -> Result<(), String> {
 async fn cmd_tools(args: &[String]) -> Result<(), String> {
     let Some(target) = args.first().map(String::as_str) else {
         return Err(
-            "用法: `coding-tools-mcp upstream tools <ALIAS_OR_ID> [--enable <T> | --disable <T> | --pin <T> | --unpin <T>]`"
+            "Usage: `coding-tools-mcp upstream tools <ALIAS_OR_ID> [--enable <T> | --disable <T> | --pin <T> | --unpin <T>]`"
                 .into(),
         );
     };
@@ -667,26 +688,32 @@ async fn cmd_tools(args: &[String]) -> Result<(), String> {
     while idx < args.len() {
         match args[idx].as_str() {
             "--enable" => {
-                let t = args.get(idx + 1).ok_or("`--enable` 需要指定工具名")?;
+                let t = args.get(idx + 1).ok_or("`--enable` requires a tool name")?;
                 enable_list.push(t.clone());
                 idx += 2;
             }
             "--disable" => {
-                let t = args.get(idx + 1).ok_or("`--disable` 需要指定工具名")?;
+                let t = args
+                    .get(idx + 1)
+                    .ok_or("`--disable` requires a tool name")?;
                 disable_list.push(t.clone());
                 idx += 2;
             }
             "--pin" => {
-                let t = args.get(idx + 1).ok_or("`--pin` 需要指定工具名")?;
+                let t = args.get(idx + 1).ok_or("`--pin` requires a tool name")?;
                 pin_list.push(t.clone());
                 idx += 2;
             }
             "--unpin" => {
-                let t = args.get(idx + 1).ok_or("`--unpin` 需要指定工具名")?;
+                let t = args.get(idx + 1).ok_or("`--unpin` requires a tool name")?;
                 unpin_list.push(t.clone());
                 idx += 2;
             }
-            other => return Err(format!("`upstream tools` 不支持参数 `{other}`")),
+            other => {
+                return Err(format!(
+                    "`upstream tools` does not support argument `{other}`"
+                ))
+            }
         }
     }
 
@@ -717,7 +744,7 @@ async fn cmd_tools(args: &[String]) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         notify_daemon_upstream_reload().await;
         println!(
-            "已更新 `{}` 的工具过滤与置顶配置（禁用 {} 个 · 置顶直出 {} 个）。",
+            "Updated tool filters and pinned tools for `{}` ({} disabled · {} pinned direct).",
             srv.alias,
             srv.disabled_tools.len(),
             srv.pinned_direct_tools.len()
@@ -728,11 +755,11 @@ async fn cmd_tools(args: &[String]) -> Result<(), String> {
     let hub = UpstreamHub::new();
     let overview = hub.overview(None);
     let Some(item) = overview.servers.into_iter().find(|s| s.config.id == srv.id) else {
-        return Err(format!("未找到上游 `{target}`"));
+        return Err(format!("Upstream server not found: `{target}`"));
     };
     if item.tools.is_empty() {
         println!(
-            "上游 `{}` 尚未缓存工具列表。请先运行 `coding-tools-mcp upstream test {}`。",
+            "Upstream `{}` has no cached tool list yet. Run `coding-tools-mcp upstream test {}` first.",
             srv.alias, srv.alias
         );
         return Ok(());
@@ -796,12 +823,14 @@ fn parse_import_args(args: &[String]) -> Result<ImportCliOptions, String> {
             "--connect-mode" => {
                 let raw = args
                     .get(idx + 1)
-                    .ok_or("`--connect-mode` 需要指定 auto / http / stdio")?;
+                    .ok_or("`--connect-mode` requires auto, http, or stdio")?;
                 opts.connect_mode = TakeoverConnectMode::parse_str(raw)?;
                 idx += 2;
             }
             "--file" | "-f" => {
-                let p = args.get(idx + 1).ok_or("`--file` 需要指定 JSON 文件路径")?;
+                let p = args
+                    .get(idx + 1)
+                    .ok_or("`--file` requires a JSON file path")?;
                 opts.file_path = Some(p.clone());
                 idx += 2;
             }
@@ -809,7 +838,11 @@ fn parse_import_args(args: &[String]) -> Result<ImportCliOptions, String> {
                 opts.from_stdin = true;
                 idx += 1;
             }
-            other => return Err(format!("`upstream import` 不支持参数 `{other}`")),
+            other => {
+                return Err(format!(
+                    "`upstream import` does not support argument `{other}`"
+                ))
+            }
         }
     }
     Ok(opts)
@@ -823,30 +856,30 @@ fn load_import_candidates(
     if opts.scan {
         Ok(scan_local_mcp_clients(existing_aliases, loop_ctx))
     } else if let Some(path) = opts.file_path.as_deref() {
-        let raw =
-            std::fs::read_to_string(path).map_err(|err| format!("读取 `{path}` 失败: {err}"))?;
-        parse_mcp_servers_json(&raw, "json", "JSON 文件", path, existing_aliases, loop_ctx)
+        let raw = std::fs::read_to_string(path)
+            .map_err(|err| format!("Failed to read `{path}`: {err}"))?;
+        parse_mcp_servers_json(&raw, "json", "JSON File", path, existing_aliases, loop_ctx)
     } else if opts.from_stdin {
         let mut raw = String::new();
         std::io::stdin()
             .read_to_string(&mut raw)
-            .map_err(|err| format!("读取 stdin 失败: {err}"))?;
+            .map_err(|err| format!("Failed to read stdin: {err}"))?;
         parse_mcp_servers_json(&raw, "json", "STDIN", "", existing_aliases, loop_ctx)
     } else {
-        Err("请指定 `--scan`、`--file <PATH>` 或 `--stdin`".into())
+        Err("Specify `--scan`, `--file <PATH>`, or `--stdin`".into())
     }
 }
 
 fn print_scan_preview(candidates: &[crate::upstream_mcp::ImportedUpstreamCandidate]) {
     println!(
-        "扫描到 {} 个候选上游 MCP（加 `--yes` 导入，或加 `--yes --replace` 聚合并替换原客户端配置）：",
+        "Found {} candidate upstream MCP server(s) (pass `--yes` to import, or `--yes --replace` to aggregate and replace client configs):",
         candidates.len()
     );
     for item in candidates {
         let note = if let Some(reason) = &item.blocked_reason {
-            format!(" [已拦截: {reason}]")
+            format!(" [blocked: {reason}]")
         } else if item.already_exists_alias {
-            format!(" [别名冲突 -> 建议改为 {}]", item.suggested_alias)
+            format!(" [alias conflict -> suggested: {}]", item.suggested_alias)
         } else {
             String::new()
         };
@@ -861,7 +894,7 @@ fn apply_cli_takeovers(
     imported_by_client: &BTreeMap<String, Vec<String>>,
     connect_mode: TakeoverConnectMode,
 ) -> Result<(), String> {
-    let home = dirs::home_dir().ok_or("无法定位用户主目录")?;
+    let home = dirs::home_dir().ok_or("Failed to locate user home directory")?;
     let backup_dir = default_backup_dir().map_err(|e| e.to_string())?;
     let latest_settings = AppSettings::load_or_default();
     let needs_stdio = imported_by_client.keys().any(|client| {
@@ -887,7 +920,7 @@ fn apply_cli_takeovers(
     );
     for item in &applied {
         println!(
-            "  ✓ 已接管 {} ({}) · 移除 {} 项 · 注入 `{}` ({}) · 备份 ID: {}",
+            "  ✓ Replaced {} ({}) · removed {} · injected `{}` ({}) · backup ID: {}",
             item.source_label,
             item.display_path,
             item.removed_keys.len(),
@@ -897,11 +930,11 @@ fn apply_cli_takeovers(
         );
     }
     for err in &errs {
-        eprintln!("  ✗ 替换失败: {err}");
+        eprintln!("  ✗ Replace failed: {err}");
     }
     if !applied.is_empty() {
         println!(
-            "提示：如需恢复原配置文件，随时运行 `coding-tools-mcp upstream restore <BACKUP_ID>`。"
+            "Tip: restore the original config anytime with `coding-tools-mcp upstream restore <BACKUP_ID>`."
         );
     }
     Ok(())
@@ -920,7 +953,7 @@ async fn cmd_import(args: &[String]) -> Result<(), String> {
     let candidates = load_import_candidates(&opts, &existing_aliases, &loop_ctx)?;
 
     if candidates.is_empty() {
-        println!("未发现可导入的上游 MCP 配置。");
+        println!("No importable upstream MCP configurations found.");
         return Ok(());
     }
     if opts.scan && !opts.yes {
@@ -934,14 +967,14 @@ async fn cmd_import(args: &[String]) -> Result<(), String> {
     let mut current_servers = settings.upstream_mcp.servers.clone();
     for mut item in candidates {
         if let Some(reason) = item.blocked_reason {
-            eprintln!("  跳过 `{}`: {reason}", item.original_key);
+            eprintln!("  Skipped `{}`: {reason}", item.original_key);
             skipped += 1;
             continue;
         }
         if let Err(err) =
             validate_and_normalize_server(&mut item.config, &current_servers, &loop_ctx)
         {
-            eprintln!("  跳过 `{}`: {err}", item.original_key);
+            eprintln!("  Skipped `{}`: {err}", item.original_key);
             skipped += 1;
             continue;
         }
@@ -950,7 +983,7 @@ async fn cmd_import(args: &[String]) -> Result<(), String> {
         let saved = DataStore::save_upstream_server_file(item.config, item.secret_patch)
             .map_err(|e| e.to_string())?;
         println!(
-            "  ✓ 导入 `{}` ({})",
+            "  ✓ Imported `{}` ({})",
             saved.alias,
             saved.transport.kind_label()
         );
@@ -965,7 +998,7 @@ async fn cmd_import(args: &[String]) -> Result<(), String> {
     if imported > 0 {
         notify_daemon_upstream_reload().await;
     }
-    println!("导入完成：成功 {imported} 个，跳过 {skipped} 个。");
+    println!("Import complete: {imported} imported, {skipped} skipped.");
 
     if opts.scan && opts.replace && !imported_by_client.is_empty() {
         apply_cli_takeovers(&imported_by_client, opts.connect_mode)?;
@@ -977,7 +1010,7 @@ fn cmd_backups() -> Result<(), String> {
     let backup_dir = default_backup_dir().map_err(|e| e.to_string())?;
     let records = list_takeover_backups_at(&backup_dir);
     if records.is_empty() {
-        println!("暂无客户端接管备份记录。");
+        println!("No client takeover backup records yet.");
         return Ok(());
     }
     println!(
@@ -986,12 +1019,12 @@ fn cmd_backups() -> Result<(), String> {
     );
     for rec in records {
         let status = if rec.restored_at_ms.is_some() {
-            "已还原"
+            "restored"
         } else {
-            "可还原"
+            "restorable"
         };
         println!(
-            "{:<28} {:<15} {:<8} {:<10} {} (移除: {})",
+            "{:<28} {:<15} {:<8} {:<10} {} (removed: {})",
             rec.id,
             rec.source_label,
             rec.connect_mode,
@@ -1006,14 +1039,15 @@ fn cmd_backups() -> Result<(), String> {
 fn cmd_restore(args: &[String]) -> Result<(), String> {
     let Some(backup_id) = args.first().map(String::as_str) else {
         return Err(
-            "请指定要还原的 <BACKUP_ID>（运行 `coding-tools-mcp upstream backups` 查看）".into(),
+            "Specify a <BACKUP_ID> to restore (run `coding-tools-mcp upstream backups` to list)"
+                .into(),
         );
     };
-    let home = dirs::home_dir().ok_or("无法定位用户主目录")?;
+    let home = dirs::home_dir().ok_or("Failed to locate user home directory")?;
     let backup_dir = default_backup_dir().map_err(|e| e.to_string())?;
     let restored = restore_takeover_backup_at(&home, &backup_dir, backup_id)?;
     println!(
-        "已将 {} ({}) 完整还原为接管前的原配置文件（备份 ID: {}）。",
+        "Restored {} ({}) to its pre-takeover config (backup ID: {}).",
         restored.source_label, restored.display_path, restored.id
     );
     Ok(())
@@ -1027,7 +1061,9 @@ fn find_server(settings: &AppSettings, key: &str) -> Result<UpstreamServerConfig
         .find(|s| s.alias.eq_ignore_ascii_case(key) || s.id == key)
         .cloned()
         .ok_or_else(|| {
-            format!("未找到上游 MCP `{key}`（可使用 `coding-tools-mcp upstream list` 查看）")
+            format!(
+                "Upstream MCP `{key}` not found (run `coding-tools-mcp upstream list` to inspect)"
+            )
         })
 }
 
